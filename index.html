@@ -6921,9 +6921,9 @@ function gameKeyDown(e,replay=false){
  if(e.ctrlKey||e.metaKey||e.altKey)return;
  if(!replay&&!e.repeat){
    chordKeys.add(e.code);
-   if(!engaged&&ready&&heroId==='luis'&&!berkutUnlocked&&['KeyS','KeyU'].includes(e.code)){
+   if(!engaged&&ready&&heroId==='luis'&&!berkutUnlocked&&['Digit4','Digit7','Numpad4','Numpad7'].includes(e.code)){
      e.preventDefault();pendingMenuKeys.set(e.code,e);
-     if(chordKeys.has('KeyS')&&chordKeys.has('KeyU')){
+     if((chordKeys.has('Digit4')||chordKeys.has('Numpad4'))&&(chordKeys.has('Digit7')||chordKeys.has('Numpad7'))){
        pendingMenuKeys.clear();berkutUnlocked=true;try{localStorage.setItem('dusk.su47','1');}catch{}
        $('hangar').dataset.cls='';setMode('jet');sfx('roll');$('tipText').textContent='SU-47 BERKUT UNLOCKED';
      }
