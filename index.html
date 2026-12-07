@@ -1602,9 +1602,19 @@ function buildSecretKits(){
    m.loft([[-10.8,x,.05,.79,.69],[-8,x,.12,.98,.85],[1,x,.1,1,1],[3,x,0,.68,.65]],[grey,black,slate],8);
    discZ(m,x,.05,-10.82,.64,.54,'1b1920',-1);
    finPlate(m,[[x,.65,-5.7],[side*2.7,3.8,-8.7],[side*2.8,3.85,-10],[x,.7,-9.8]],.16,slate,black);
+   // Flaperons follow the forward sweep; intake lips stand proud of the nacelles.
+   slab(m,[[side*3,.34,-5.7],[side*8.9,.34,-.9],[side*8.8,.34,-1.15],[side*3,.34,-6.15]],.07,'49515b',black,grey);
+   m.loft([[2.6,x,.06,.77,.71],[3.6,x,.1,.76,.58]],[grey],8);
+   discZ(m,x,.1,3.62,.65,.46,'101822',1,8);
+   m.loft([[-11.35,x,.05,.74,.62],[-10.8,x,.05,.81,.7]],['616873'],12);
+   discZ(m,x,.05,-11.37,.60,.49,'30262a',-1,12);
+   discZ(m,x,.05,-11.39,.36,.28,'a66c51',-1,10);
+   finPlate(m,[[side*2.52,3.38,-8.5],[side*2.7,3.78,-8.85],[side*2.8,3.82,-9.9],[side*2.55,3.38,-9.9]],.20,'a2a3a1');
    const star=Array.from({length:10},(_,i)=>{const a=i*Math.PI/5,r=i%2?.34:.84;return [side*7.7+r*Math.sin(a),.35,-.35+r*Math.cos(a)];});
    for(let i=0;i<10;i++)m.face([[side*7.7,.35,-.35],star[i],star[(i+1)%10]],'d7474a',[0,1,0]);
   }
+  m.loft([[4.85,0,1.3,.81,.73],[5.06,0,1.3,.81,.73]],[grey],10);
+  m.loft([[-7.4,0,.92,.46,.20],[-2,0,1.12,.70,.38],[3.4,0,1.18,.54,.32]],[slate,black],8);
   KITS.jet.su47={hull:m.finish(),engines:[[-1.52,.05,-10.85],[1.52,.05,-10.85]],tip:[9.8,.32,1],rails:[[-4,-.4,-2],[4,-.4,-2],[-6,-.4,-1],[6,-.4,-1]]};}
  // NF-35 Talon: chined body, one big engine, canted twin fins. It lives on the Citadel's deck.
  {const m=new Mesh(),lt='9aa3ad',sk='848d98',dk='656d78',ink='2b2f38';
@@ -3196,8 +3206,10 @@ function openSight(from,to){
  return true;
 }
 
+function cobraRearAssist(){return aircraft.cobra?.rear>.85&&!aircraft.cobra.recovery&&chordKeys.has('CapsLock');}
 function findCombatLock(){
  if(!engaged)return null;
+ const rear=cobraRearAssist();
  let selected=null,best=2;
  for(const e of enemies){
    if(!e.hp)continue;
@@ -3205,7 +3217,7 @@ function findCombatLock(){
    if(range<23||range>lockRange)continue;
    const heading=Math.abs(angle(Math.atan2(d[0],d[2])-aircraft.aimYaw));
    const pitch=Math.abs(Math.atan2(d[1],Math.hypot(d[0],d[2]))-aircraft.aimPitch);
-   const width=JET?(e.air?.23:.31):e.air?.24:.27,height=view===0?(JET?.76:3):JET?(e.air?.22:.52):.3;
+   const width=rear?.70:JET?(e.air?.23:.31):e.air?.24:.27,height=rear?.65:view===0?(JET?.76:3):JET?(e.air?.22:.52):.3;
    if(heading>width||pitch>height)continue;
    const score=heading/width+.64*pitch/height+.19*range/lockRange;
    if(score<best&&openSight(aircraft.p,point)){selected=e;best=score;}
@@ -3864,6 +3876,12 @@ function raidHud(){
 
 let chaseYaw=aircraft.yaw,chasePitch=aircraft.pitch,chaseBank=aircraft.bank,burnWas=false,formView=0;
 function desiredCamera(mode){
+ const c=aircraft.cobra;
+ if(JET&&c&&raid.hp){
+   const yaw=c.yaw+Math.PI*c.rear,off=mul(basis(yaw,0,0).f,-46);
+   off[1]=19;
+   return {off,...basis(yaw,-.34,0),tan:.59,panel:0,plane:1,sight:0};
+ }
  const r=[Math.cos(chaseYaw),0,-Math.sin(chaseYaw)],f=[Math.sin(chaseYaw),0,Math.cos(chaseYaw)];
  if(HELI){
    if(mode===0)return {off:[0,88,0],r:[1,0,0],u:[0,0,1],f:[0,-1,0],tan:.62,panel:0,plane:1,sight:0};
@@ -3957,11 +3975,11 @@ function simulate(dt){if(engaged&&!raid.hp&&raid.deathAt){simulateWreck(dt);step
 function startCobra(){
  const a=aircraft;
  if(!engaged||!raid.hp||a.cobra||a.spin>=0)return;
- a.cobra={start:clock,pitch:a.pitch,speed:a.speed};a.boost=0;sfx('roll');notifyCombat('COBRA');
+ a.cobra={start:clock,pitch:a.pitch,speed:a.speed,yaw:a.yaw,rear:0,recovery:null};a.boost=0;sfx('roll');notifyCombat('COBRA');
 }
 function simulateJet(dt){
  clock+=dt;const a=aircraft,wasPitch=a.pitch,wasY=a.p[1],previous=a.p;
- const boosting=!a.cobra&&!(VEH().id==='su47'&&cobraChord())&&(keyBoost||touchBoost||leftDown&&clock-downAt>.19);
+ const boosting=!a.cobra&&(keyBoost||touchBoost||leftDown&&clock-downAt>.19);
  if(boosting&&!burnWas)qaStats.boosts++;burnWas=boosting;
  a.boost=approach(a.boost,boosting?1:0,boosting?3.3:2.9,dt);
  let targetTurn,targetPitch;
@@ -3998,14 +4016,27 @@ function simulateJet(dt){
  let flightPitch=a.pitch;
  if(a.cobra){
    const c=a.cobra,t=clock-c.start;
-   // Pitch the hull independently of momentum, then rejoin level flight.
-   a.pitch=mix(c.pitch,1.76,smooth(0,.45,t))*(1-smooth(.62,1.65,t));
-   a.speed=c.speed*mix(1,.26,smooth(0,.72,t));
-   flightPitch=Math.max(a.guard?targetPitch:0,c.pitch*(1-smooth(0,.65,t)));
-   if(t>=1.65){a.cobra=null;a.cmdPitch=0;}
+   const held=chordKeys.has('CapsLock');
+   a.yaw=c.yaw;a.bank=approach(a.bank,0,9,dt);
+   const rise=smooth(0,.44,t);
+   a.pitch=mix(c.pitch,1.76,rise);
+   a.speed=mix(c.speed,1,rise);
+   if(t>=.62){
+     if(!held&&!c.recovery)c.recovery={at:clock,pitch:wasPitch,rear:c.rear};
+     if(c.recovery){
+       const r=c.recovery,u=smooth(0,.65,clock-r.at);
+       a.pitch=r.pitch*(1-u);c.rear=r.rear*(1-u);
+       a.speed=mix(1,c.speed,u);
+       if(u===1){a.cobra=null;a.cmdPitch=0;}
+     }else{
+       c.rear=smooth(.62,1.12,t);
+       a.pitch=mix(1.76,Math.PI,c.rear);
+     }
+   }
+   flightPitch=Math.max(a.guard?targetPitch:0,c.pitch*(1-rise));
  }
  const B=basis(a.yaw,a.pitch,a.bank+a.roll);body=B;gunB=B;
- a.aimYaw=a.yaw;a.aimPitch=a.pitch;a.turret=a.yaw;
+ a.aimYaw=Math.atan2(B.f[0],B.f[2]);a.aimPitch=Math.asin(clamp(B.f[1],-1,1));a.turret=a.yaw;
  a.p=madv(a.p,flightPitch===a.pitch?B.f:basis(a.yaw,flightPitch,0).f,a.speed*dt);
  // With the player flying, the Vigil's battery rests trained out of the port side.
  if(heavy){gunPivot=turretPivot=modelPoint([-2.5,-.4,-2],a.p,B);gunB=turretB=basis(a.yaw-Math.PI/2,-.42,0);}
@@ -4025,7 +4056,7 @@ function fireJet(){
  const a=aircraft,p=flightRail(rail),target=findCombatLock();
  const forward=[Math.sin(a.yaw),0,Math.cos(a.yaw)];
  let dir=body.f.slice();
- if(target)dir=unit(lerpV(body.f,unit(sub(contactPoint(target),p)),.64));
+ if(target)dir=unit(lerpV(body.f,unit(sub(contactPoint(target),p)),cobraRearAssist()?.95:.64));
  else if(Math.abs(a.pitch)<.095){const dist=clamp(310+a.agl*.65,340,900),dest=madv(p,forward,dist);dest[1]=floorAt(dest[0],dest[2]);dir=unit(sub(dest,p));}
  shots.push({p,dir,target,v:a.speed+37,age:0,trail:[],sample:0,seed:random()*30,dmg:VEH().fire*HERO().fire});
  raid.gunFlash=clock;burstCombat(p,2.7);qaStats.fired++;updateStores();playShot();say('fire');
@@ -6694,7 +6725,7 @@ function showKeys(){
  if(kind==='gunship'){const wasd=['Climb','Left','Dive','Right'].map(k).join('');
    if(piloting())rows.splice(0,rows.length,[wasd+' / MOUSE','Fly'],[k('Boost'),'Boost'],[k('Camera'),'Gunner seat'],[k('Special'),'Camera']);
    else rows.splice(0,rows.length,[wasd,'Move orbit'],['LMB / '+k('Missile'),'105 mm'],['RMB / '+k('Gun'),'25 mm'],[k('Camera'),'Pilot seat'],[k('Special'),'Camera'],[k('Roll')+' / WHEEL','Zoom']);}
- if(VEH().id==='su47')rows.push(['SHIFT + S','Cobra']);
+ if(VEH().id==='su47')rows.push(['CAPS LOCK','Cobra / hold for rear aim']);
  if(kind==='stealth')rows.push([k('Boost'),'Dash']);if(extra)rows.push([k('Special'),extra]);
  const touch=kind==='gunship'?'Camera':extra;$('specialTouch').hidden=!touch;$('specialTouch').textContent=touch?touch.split(' ')[0]:'';
  rows.push([k('Repair'),'Repair']);for(const [a,b] of rows)box.appendChild(hint(a,b));
@@ -6911,7 +6942,6 @@ function storyButton(){const b=document.createElement('button');b.id='storyBtn';
 // While it plays, the keyboard belongs to the cinematic: nothing reaches the menu behind it.
 window.addEventListener('keydown',e=>{if(!story.on)return;e.stopImmediatePropagation();if(e.code==='Escape'){e.preventDefault();storyStop();}else if(e.code!=='Tab'&&e.code!=='Enter'&&e.code!=='Space')e.preventDefault();},true);
 const chordKeys=new Set(),pendingMenuKeys=new Map();
-const cobraChord=()=>chordKeys.has('KeyS')&&(chordKeys.has('ShiftLeft')||chordKeys.has('ShiftRight'));
 function gameKeyDown(e,replay=false){
  if(!$('armory').hidden){if(e.code==='Escape'){e.preventDefault();closeArmory();}return;}
  if(!menu.hidden){if(e.code==='Escape'){e.preventDefault();if(listen){listen='';showKeys();}else closeKeys();return;}
@@ -6929,7 +6959,7 @@ function gameKeyDown(e,replay=false){
      }
      return;
    }
-   if(engaged&&VEH().id==='su47'&&['KeyS','ShiftLeft','ShiftRight'].includes(e.code)&&cobraChord()){
+   if(engaged&&VEH().id==='su47'&&e.code==='CapsLock'){
      e.preventDefault();startCobra();return;
    }
  }
