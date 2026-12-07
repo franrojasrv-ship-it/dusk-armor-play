@@ -3975,7 +3975,7 @@ function simulate(dt){if(engaged&&!raid.hp&&raid.deathAt){simulateWreck(dt);step
 function startCobra(){
  const a=aircraft;
  if(!engaged||!raid.hp||a.cobra||a.spin>=0)return;
- a.cobra={start:clock,pitch:a.pitch,speed:a.speed,yaw:a.yaw,rear:0,recovery:null};a.boost=0;sfx('roll');notifyCombat('COBRA');
+ a.cobra={start:clock,pitch:a.pitch,forward:a.speed*Math.cos(a.pitch),vertical:a.speed*Math.sin(a.pitch),yaw:a.yaw,rear:0,recovery:null};a.boost=0;sfx('roll');notifyCombat('COBRA');
 }
 function simulateJet(dt){
  clock+=dt;const a=aircraft,wasPitch=a.pitch,wasY=a.p[1],previous=a.p;
@@ -4010,31 +4010,35 @@ function simulateJet(dt){
  a.cmdPitch=a.guard?clamp(targetPitch,-.64,.89):approach(a.cmdPitch??a.pitch,clamp(targetPitch,-.64,.89),3.8,dt);
  a.pitch=approach(a.pitch,a.cmdPitch,a.guard?5.5:3.2,dt);
  if(a.spin>=0){a.spin+=dt/1.03;a.roll=a.rollSign*TAU*smooth(0,1,a.spin);if(a.spin>=1){a.spin=-1;a.roll=0;}}
- a.speed=approach(a.speed,2*(86+62*a.boost*modF(playerMods,'engine',.5,0))*VEH().speed*HERO().speed*modF(playerMods,'engine',.85,.65)-11*Math.sin(a.pitch),1.20,dt);
- // Mega turbo: a flat 6000 km/h, whatever the airframe or the hero.
- if(armTurbo()>1)a.speed=approach(a.speed,6000/3.6,4,dt);
+ const cruise=2*(86+62*a.boost*modF(playerMods,'engine',.5,0))*VEH().speed*HERO().speed*modF(playerMods,'engine',.85,.65)-11*Math.sin(a.pitch);
  let flightPitch=a.pitch;
- if(a.cobra){
+ if(!a.cobra){
+   a.speed=approach(a.speed,cruise,1.20,dt);
+   if(armTurbo()>1)a.speed=approach(a.speed,6000/3.6,4,dt);
+ }else{
    const c=a.cobra,t=clock-c.start;
    const held=chordKeys.has('CapsLock');
    a.yaw=c.yaw;a.bank=approach(a.bank,0,9,dt);
    const rise=smooth(0,.44,t);
    a.pitch=mix(c.pitch,1.76,rise);
-   const cobraSpeed=c.speed*.15;
-   a.speed=mix(c.speed,cobraSpeed,rise);
+   // The velocity follows the entry heading even when the nose points aft.
+   c.forward*=Math.exp(-(.10+.58*Math.abs(Math.sin(wasPitch)))*dt);
+   c.vertical=(c.vertical-9.81*dt)*Math.exp(-.09*dt);
    if(t>=.62){
      if(!held&&!c.recovery)c.recovery={at:clock,pitch:wasPitch,rear:c.rear};
      if(c.recovery){
        const r=c.recovery,u=smooth(0,.65,clock-r.at);
        a.pitch=r.pitch*(1-u);c.rear=r.rear*(1-u);
-       a.speed=mix(cobraSpeed,c.speed,u);
+       c.forward=approach(c.forward,cruise,1.2*u,dt);
+       c.vertical=approach(c.vertical,0,6*u,dt);
        if(u===1){a.cobra=null;a.cmdPitch=0;}
      }else{
        c.rear=smooth(.62,1.12,t);
        a.pitch=mix(1.76,Math.PI,c.rear);
      }
    }
-   flightPitch=Math.max(a.guard?targetPitch:0,c.pitch*(1-rise));
+   a.speed=Math.hypot(c.forward,c.vertical);
+   flightPitch=Math.atan2(c.vertical,c.forward);
  }
  const B=basis(a.yaw,a.pitch,a.bank+a.roll);body=B;gunB=B;
  a.aimYaw=Math.atan2(B.f[0],B.f[2]);a.aimPitch=Math.asin(clamp(B.f[1],-1,1));a.turret=a.yaw;
@@ -4042,11 +4046,11 @@ function simulateJet(dt){
  // With the player flying, the Vigil's battery rests trained out of the port side.
  if(heavy){gunPivot=turretPivot=modelPoint([-2.5,-.4,-2],a.p,B);gunB=turretB=basis(a.yaw-Math.PI/2,-.42,0);}
  const groundY=ground(a.p[0],a.p[2]),bottom=Math.max(0,groundY),limit=groundY<=0?5.4:10;
- if(a.p[1]<bottom+limit){a.p[1]=bottom+limit;a.pitch=Math.max(a.pitch,0);a.guard=true;}a.p[1]=Math.min(a.p[1],2000);
+ if(a.p[1]<bottom+limit){if(a.cobra)a.cobra.vertical=Math.max(0,a.cobra.vertical);a.p[1]=bottom+limit;a.pitch=Math.max(a.pitch,0);a.guard=true;}a.p[1]=Math.min(a.p[1],2000);
  a.agl=a.p[1]-bottom;a.vs=approach(a.vs,(a.p[1]-wasY)/dt,3.2,dt);
  a.g=approach(a.g,clamp(1/Math.max(.50,Math.cos(a.bank))+(a.pitch-wasPitch)*a.speed/(Math.max(.001,dt)*9.81),-.75,6.8),3,dt);
  a.slip=approach(a.slip,clamp(a.turn-a.bank*1.0,-.44,.44),2.9,dt);
- for(let i=0;i<2;i++)a.rpm[i]=approach(a.rpm[i],72+24*a.boost+.042*(a.speed-83)+.82*Math.sin(clock*(1.6+i*.2)+i),2.4,dt);
+ for(let i=0;i<2;i++)a.rpm[i]=approach(a.rpm[i],a.cobra&&!a.cobra.recovery?0:72+24*a.boost+.042*(a.speed-83)+.82*Math.sin(clock*(1.6+i*.2)+i),2.4,dt);
  qaStats.minClearance=Math.min(qaStats.minClearance,a.agl);flapSahur(dt);cameraStep(dt);stepCombat(dt,previous);raidStep(dt,previous);stepEffects(dt,groundY);updateStores();updateAudio();
 }
 function fireJet(){
@@ -4880,7 +4884,7 @@ function drawFX(){
      band(trail[j-1].p,trail[j].p,wid,wid,color('e2dfd7'),aa,aa);
    }
    const engines=sahurMode?[[-1.35,-.20,-13.6],[1.35,-.20,-13.6]]:playerMeshes().engines;
-   if(cam.plane>.08&&(!sahurMode||a.boost>.035)&&k<engines.length){
+   if((!a.cobra||a.cobra.recovery)&&cam.plane>.08&&(!sahurMode||a.boost>.035)&&k<engines.length){
      const nozzle=modelPoint(engines[k],a.p,body),flame=sahurMode?a.boost:1;
      coneFlame(nozzle,body,(1.5+4.7*a.boost)*(.94+.09*Math.sin(clock*41+k)),.60+.19*a.boost,cam.plane*flame);
    }
@@ -6269,7 +6273,7 @@ async function toggleSound(){
 }
 function updateAudio(){
  if(!sound.enabled||!sound.ac)return;const t=sound.ac.currentTime,b=aircraft.boost,r=aircraft.rpm[0];
- sound.filter.frequency.setTargetAtTime((view===2?220:320)+r*4+b*420,t,.18);sound.volume.gain.setTargetAtTime(.14+r*.0025+b*.12,t,.14);
+ sound.filter.frequency.setTargetAtTime((view===2?220:320)+r*4+b*420,t,.18);sound.volume.gain.setTargetAtTime(aircraft.cobra&&!aircraft.cobra.recovery?0:.14+r*.0025+b*.12,t,.14);
  sound.rumble.frequency.setTargetAtTime(22+r*.42,t,.2);sound.jet.frequency.setTargetAtTime(58+r*1.1,t,.19);
 }
 function playShot(volume=.55,buffer=sound.shot){
