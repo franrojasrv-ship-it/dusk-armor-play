@@ -4031,7 +4031,11 @@ function simulateJet(dt){
        a.pitch=r.pitch*(1-u);c.rear=r.rear*(1-u);
        c.forward=approach(c.forward,cruise,1.2*u,dt);
        c.vertical=approach(c.vertical,0,6*u,dt);
-       if(u===1){a.cobra=null;a.cmdPitch=0;}
+       if(u===1){
+         // Ease from the last Cobra framing into the selected flight view.
+         transition={start:clock,from:{...cam}};
+         a.cobra=null;a.cmdPitch=0;
+       }
      }else{
        c.rear=smooth(.62,1.12,t);
        a.pitch=mix(1.76,Math.PI,c.rear);
