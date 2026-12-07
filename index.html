@@ -3206,7 +3206,7 @@ function openSight(from,to){
  return true;
 }
 
-function cobraRearAssist(){return aircraft.cobra?.rear>.85&&!aircraft.cobra.recovery&&chordKeys.has('CapsLock');}
+function cobraRearAssist(){return aircraft.cobra?.rearView&&aircraft.cobra.cameraRear>.85&&!aircraft.cobra.recovery&&chordKeys.has('CapsLock');}
 function findCombatLock(){
  if(!engaged)return null;
  const rear=cobraRearAssist();
@@ -3879,7 +3879,7 @@ function desiredCamera(mode){
  const c=aircraft.cobra;
  if(JET&&c&&raid.hp){
    const sweep=Math.sin(Math.PI*c.cameraRear);
-   const yaw=c.yaw+Math.PI*c.cameraRear,off=mul(basis(yaw,0,0).f,-46);
+   const yaw=aircraft.yaw+Math.PI*c.cameraRear,off=mul(basis(yaw,0,0).f,-46);
    off[1]=19+2*sweep;
    return {off,...basis(yaw,-.34,.045*sweep),tan:.59,panel:0,plane:1,sight:0};
  }
@@ -3930,7 +3930,7 @@ function toggleZoom(){if(!sighted()||view!==2)return;sightZoom=1-sightZoom;sfx('
 function cameraStep(dt){
  const a=aircraft;chaseYaw+=angle(a.turret-chaseYaw)*(1-Math.exp(-5.2*dt));chasePitch=approach(chasePitch,a.aimPitch,3.9,dt);chaseBank=approach(chaseBank,a.bank,3.2,dt);
  formView=approach(formView,Number(sahurMode),5.4,dt);
- if(a.cobra)a.cobra.cameraRear=approach(a.cobra.cameraRear,a.cobra.rear,18,dt);
+ if(a.cobra)a.cobra.cameraRear=approach(a.cobra.cameraRear,Number(a.cobra.rearView&&!a.cobra.recovery),5,dt);
  let d=desiredCamera(view);
  if(transition){const elapsed=(clock-transition.start)/(transition.duration??1.02),t=smooth(0,1,elapsed),old=transition.from;
     d={off:lerpV(old.off,d.off,t),...blendBasis(old,d,t),tan:mix(old.tan,d.tan,t),panel:mix(old.panel,d.panel,t),plane:mix(old.plane,d.plane,t),sight:mix(old.sight||0,d.sight,t)};
@@ -3978,7 +3978,7 @@ function startCobra(){
  const a=aircraft;
  if(!engaged||!raid.hp||a.cobra||a.spin>=0)return;
  transition={start:clock,duration:.58,from:{...cam,off:sub(cam.p,a.p)}};
- a.cobra={start:clock,pitch:a.pitch,forward:a.speed*Math.cos(a.pitch),vertical:a.speed*Math.sin(a.pitch),yaw:a.yaw,rear:0,cameraRear:0,recovery:null};a.boost=0;sfx('roll');notifyCombat('COBRA');
+ a.cobra={forward:a.speed*Math.cos(a.pitch),vertical:a.speed*Math.sin(a.pitch),yaw:a.yaw,rearView:false,cameraRear:0,recovery:null};a.boost=0;sfx('roll');notifyCombat('COBRA');
 }
 function simulateJet(dt){
  clock+=dt;const a=aircraft,wasPitch=a.pitch,wasY=a.p[1],previous=a.p;
@@ -3997,6 +3997,7 @@ function simulateJet(dt){
     const response=v=>Math.sign(v)*Math.pow(Math.max(0,Math.abs(v)-.045)/.955,1.30);
     targetTurn=response(steering.x)*1.02;targetPitch=-response(steering.y)*.62;
  }
+ if(a.cobra)targetTurn=piloted?steering.x*1.25:0;
  a.guard=false;const ahead=[Math.sin(a.yaw),Math.cos(a.yaw)];
  for(const span of [.24,.65,1.2,1.9,2.55]){
     const d=a.speed*span,x=a.p[0]+ahead[0]*d,z=a.p[2]+ahead[1]*d,groundY=floorAt(x,z);
@@ -4014,34 +4015,30 @@ function simulateJet(dt){
  a.pitch=approach(a.pitch,a.cmdPitch,a.guard?5.5:3.2,dt);
  if(a.spin>=0){a.spin+=dt/1.03;a.roll=a.rollSign*TAU*smooth(0,1,a.spin);if(a.spin>=1){a.spin=-1;a.roll=0;}}
  const cruise=2*(86+62*a.boost*modF(playerMods,'engine',.5,0))*VEH().speed*HERO().speed*modF(playerMods,'engine',.85,.65)-11*Math.sin(a.pitch);
- let flightPitch=a.pitch;
+ let flightPitch=a.pitch,flightYaw=a.yaw;
  if(!a.cobra){
    a.speed=approach(a.speed,cruise,1.20,dt);
    if(armTurbo()>1)a.speed=approach(a.speed,6000/3.6,4,dt);
  }else{
-   const c=a.cobra,t=clock-c.start;
+   const c=a.cobra;
    const held=chordKeys.has('CapsLock');
-   a.yaw=c.yaw;a.bank=approach(a.bank,0,9,dt);
-   const rise=smooth(0,.44,t);
-   a.pitch=mix(c.pitch,1.76,rise);
+   // The stick controls the airframe; the unpowered glide keeps its entry course.
+   flightYaw=c.yaw;
+   const stickPitch=piloted?-steering.y:0;
+   a.pitch=approach(wasPitch,2.78+stickPitch*.72,3.8,dt);
    // The velocity follows the entry heading even when the nose points aft.
    c.forward*=Math.exp(-(.10+.58*Math.abs(Math.sin(wasPitch)))*dt);
    c.vertical=(c.vertical-9.81*dt)*Math.exp(-.09*dt);
-   if(t>=.62){
-     if(!held&&!c.recovery)c.recovery={at:clock,pitch:wasPitch,rear:c.rear};
-     if(c.recovery){
-       const r=c.recovery,u=smooth(0,.65,clock-r.at);
-       a.pitch=r.pitch*(1-u);c.rear=r.rear*(1-u);
-       c.forward=approach(c.forward,cruise,1.2*u,dt);
-       c.vertical=approach(c.vertical,0,6*u,dt);
-       if(u===1){
-         // Ease from the last Cobra framing into the selected flight view.
-         transition={start:clock,from:{...cam}};
-         a.cobra=null;a.cmdPitch=0;
-       }
-     }else{
-       c.rear=smooth(.62,1.12,t);
-       a.pitch=mix(1.76,Math.PI,c.rear);
+   if(!held||c.recovery){
+     if(!c.recovery)c.recovery={at:clock,pitch:wasPitch};
+     const r=c.recovery,u=smooth(0,.65,clock-r.at);
+     a.pitch=r.pitch*(1-u);flightYaw=angle(c.yaw+angle(a.yaw-c.yaw)*u);
+     c.forward=approach(c.forward,cruise,1.2*u,dt);
+     c.vertical=approach(c.vertical,0,6*u,dt);
+     if(u===1){
+       // Ease from the last Cobra framing into the selected flight view.
+       transition={start:clock,from:{...cam}};
+       a.cobra=null;a.cmdPitch=0;
      }
    }
    a.speed=Math.hypot(c.forward,c.vertical);
@@ -4049,7 +4046,7 @@ function simulateJet(dt){
  }
  const B=basis(a.yaw,a.pitch,a.bank+a.roll);body=B;gunB=B;
  a.aimYaw=Math.atan2(B.f[0],B.f[2]);a.aimPitch=Math.asin(clamp(B.f[1],-1,1));a.turret=a.yaw;
- a.p=madv(a.p,flightPitch===a.pitch?B.f:basis(a.yaw,flightPitch,0).f,a.speed*dt);
+ a.p=madv(a.p,flightPitch===a.pitch&&flightYaw===a.yaw?B.f:basis(flightYaw,flightPitch,0).f,a.speed*dt);
  // With the player flying, the Vigil's battery rests trained out of the port side.
  if(heavy){gunPivot=turretPivot=modelPoint([-2.5,-.4,-2],a.p,B);gunB=turretB=basis(a.yaw-Math.PI/2,-.42,0);}
  const groundY=ground(a.p[0],a.p[2]),bottom=Math.max(0,groundY),limit=groundY<=0?5.4:10;
@@ -6737,7 +6734,7 @@ function showKeys(){
  if(kind==='gunship'){const wasd=['Climb','Left','Dive','Right'].map(k).join('');
    if(piloting())rows.splice(0,rows.length,[wasd+' / MOUSE','Fly'],[k('Boost'),'Boost'],[k('Camera'),'Gunner seat'],[k('Special'),'Camera']);
    else rows.splice(0,rows.length,[wasd,'Move orbit'],['LMB / '+k('Missile'),'105 mm'],['RMB / '+k('Gun'),'25 mm'],[k('Camera'),'Pilot seat'],[k('Special'),'Camera'],[k('Roll')+' / WHEEL','Zoom']);}
- if(VEH().id==='su47')rows.push(['CAPS LOCK','Cobra / hold for rear aim']);
+ if(VEH().id==='su47')rows.push(['CAPS LOCK','Hold for Cobra'],['C','Rear view in Cobra']);
  if(kind==='stealth')rows.push([k('Boost'),'Dash']);if(extra)rows.push([k('Special'),extra]);
  const touch=kind==='gunship'?'Camera':extra;$('specialTouch').hidden=!touch;$('specialTouch').textContent=touch?touch.split(' ')[0]:'';
  rows.push([k('Repair'),'Repair']);for(const [a,b] of rows)box.appendChild(hint(a,b));
@@ -6970,6 +6967,9 @@ function gameKeyDown(e,replay=false){
        $('hangar').dataset.cls='';setMode('jet');sfx('roll');$('tipText').textContent='SU-47 BERKUT UNLOCKED';
      }
      return;
+   }
+   if(engaged&&aircraft.cobra&&!aircraft.cobra.recovery&&chordKeys.has('CapsLock')&&e.code==='KeyC'){
+     e.preventDefault();aircraft.cobra.rearView=!aircraft.cobra.rearView;return;
    }
    if(engaged&&VEH().id==='su47'&&e.code==='CapsLock'){
      e.preventDefault();startCobra();return;
