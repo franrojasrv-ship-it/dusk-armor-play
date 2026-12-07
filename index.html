@@ -4020,13 +4020,14 @@ function simulateJet(dt){
    a.yaw=c.yaw;a.bank=approach(a.bank,0,9,dt);
    const rise=smooth(0,.44,t);
    a.pitch=mix(c.pitch,1.76,rise);
-   a.speed=mix(c.speed,1,rise);
+   const cobraSpeed=c.speed*.15;
+   a.speed=mix(c.speed,cobraSpeed,rise);
    if(t>=.62){
      if(!held&&!c.recovery)c.recovery={at:clock,pitch:wasPitch,rear:c.rear};
      if(c.recovery){
        const r=c.recovery,u=smooth(0,.65,clock-r.at);
        a.pitch=r.pitch*(1-u);c.rear=r.rear*(1-u);
-       a.speed=mix(1,c.speed,u);
+       a.speed=mix(cobraSpeed,c.speed,u);
        if(u===1){a.cobra=null;a.cmdPitch=0;}
      }else{
        c.rear=smooth(.62,1.12,t);
