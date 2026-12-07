@@ -3878,9 +3878,10 @@ let chaseYaw=aircraft.yaw,chasePitch=aircraft.pitch,chaseBank=aircraft.bank,burn
 function desiredCamera(mode){
  const c=aircraft.cobra;
  if(JET&&c&&raid.hp){
-   const yaw=c.yaw+Math.PI*c.rear,off=mul(basis(yaw,0,0).f,-46);
-   off[1]=19;
-   return {off,...basis(yaw,-.34,0),tan:.59,panel:0,plane:1,sight:0};
+   const sweep=Math.sin(Math.PI*c.cameraRear);
+   const yaw=c.yaw+Math.PI*c.cameraRear,off=mul(basis(yaw,0,0).f,-46);
+   off[1]=19+2*sweep;
+   return {off,...basis(yaw,-.34,.045*sweep),tan:.59,panel:0,plane:1,sight:0};
  }
  const r=[Math.cos(chaseYaw),0,-Math.sin(chaseYaw)],f=[Math.sin(chaseYaw),0,Math.cos(chaseYaw)];
  if(HELI){
@@ -3929,8 +3930,9 @@ function toggleZoom(){if(!sighted()||view!==2)return;sightZoom=1-sightZoom;sfx('
 function cameraStep(dt){
  const a=aircraft;chaseYaw+=angle(a.turret-chaseYaw)*(1-Math.exp(-5.2*dt));chasePitch=approach(chasePitch,a.aimPitch,3.9,dt);chaseBank=approach(chaseBank,a.bank,3.2,dt);
  formView=approach(formView,Number(sahurMode),5.4,dt);
+ if(a.cobra)a.cobra.cameraRear=approach(a.cobra.cameraRear,a.cobra.rear,18,dt);
  let d=desiredCamera(view);
- if(transition){const elapsed=(clock-transition.start)/1.02,t=smooth(0,1,elapsed),old=transition.from;
+ if(transition){const elapsed=(clock-transition.start)/(transition.duration??1.02),t=smooth(0,1,elapsed),old=transition.from;
     d={off:lerpV(old.off,d.off,t),...blendBasis(old,d,t),tan:mix(old.tan,d.tan,t),panel:mix(old.panel,d.panel,t),plane:mix(old.plane,d.plane,t),sight:mix(old.sight||0,d.sight,t)};
     if(elapsed>=1)transition=null;
  }
@@ -3975,7 +3977,8 @@ function simulate(dt){if(engaged&&!raid.hp&&raid.deathAt){simulateWreck(dt);step
 function startCobra(){
  const a=aircraft;
  if(!engaged||!raid.hp||a.cobra||a.spin>=0)return;
- a.cobra={start:clock,pitch:a.pitch,forward:a.speed*Math.cos(a.pitch),vertical:a.speed*Math.sin(a.pitch),yaw:a.yaw,rear:0,recovery:null};a.boost=0;sfx('roll');notifyCombat('COBRA');
+ transition={start:clock,duration:.58,from:{...cam,off:sub(cam.p,a.p)}};
+ a.cobra={start:clock,pitch:a.pitch,forward:a.speed*Math.cos(a.pitch),vertical:a.speed*Math.sin(a.pitch),yaw:a.yaw,rear:0,cameraRear:0,recovery:null};a.boost=0;sfx('roll');notifyCombat('COBRA');
 }
 function simulateJet(dt){
  clock+=dt;const a=aircraft,wasPitch=a.pitch,wasY=a.p[1],previous=a.p;
