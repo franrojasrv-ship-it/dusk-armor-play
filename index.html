@@ -5437,20 +5437,36 @@ function city(x,z,u,v,n2,n3,n4,n5,n6){
   if(cut>0&&h>-8)h+=(-8-h)*cut;
   H=h;F=woodsAt(u,v)-.05-.5*(1-smooth(300,800,c));
 }
-// Little St James: a small hilly island of coves in open sea, Great St James across the channel to the north-west.
-// Lobes are [centre x, centre z, radius x, radius z]; levelled terraces are [x, z, radius, height] for the mansion, the temple point, the helipad and the landing.
-const SJ=[[0,0,1150,520],[-1050,330,440,300],[1000,-150,480,420],[-200,-420,520,300],[450,380,420,260],[-2300,-1900,1150,620],[-1500,-2300,600,420]];
-const SJ_FLAT=[[150,-60,135,38],[-1050,330,75,50],[520,-200,60,30],[-450,60,110,22]];
+// Little St James, its shore traced from an aerial photograph at 6 m to a pixel, north up: the great house on the
+// western point above a sandy bay, rocky shores to the east, a north beach, and the hills of the eastern head.
+// Great St James lies across the channel to the north-west. Terraces are [x, z, radius, height]: the great house,
+// the temple, the helipad, the tennis court and the landing.
+const SJ_SHORE=[[18,262],[30,240],[60,222],[100,212],[140,198],[170,178],[195,155],[215,128],[240,100],[262,78],[290,58],[318,66],[345,88],[352,120],[335,150],[315,185],[308,215],[318,250],[330,285],[345,320],[352,360],[348,395],[330,420],[300,428],[260,432],[220,438],[180,442],[165,425],[150,395],[132,360],[108,328],[80,300],[50,282],[25,276]].map(([px,py])=>[(px-190)*6,(250-py)*6]);
+const SJ_GREAT=[[-1550,1950,1000,500],[-700,2250,480,320],[-2350,1650,600,420]];
+const SJ_FLAT=[[-708,18,105,14],[168,-198,62,40],[816,870,42,28],[300,-432,42,31],[-852,-200,34,3]];
+function shoreDist(x,z){
+ if(x<-1350||x>1300||z<-1500||z>1500)return -Math.max(-1350-x,x-1300,-1500-z,z-1500,300);
+ let inside=false,best=1e18;
+ for(let i=0,j=SJ_SHORE.length-1;i<SJ_SHORE.length;j=i++){
+   const [ax,az]=SJ_SHORE[j],[bx,bz]=SJ_SHORE[i];
+   if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)inside=!inside;
+   const dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz))),ex=ax+dx*t-x,ez=az+dz*t-z,d=ex*ex+ez*ez;if(d<best)best=d;
+ }
+ best=Math.sqrt(best);return inside?best:-best;
+}
 function stjames(x,z,u,v,n2,n3,n4,n5,n6){
-  let inside=-1e9;
-  for(const [cx,cz,rx,rz] of SJ){const dx=(x-cx)/rx,dz=(z-cz)/rz,d=(1-Math.sqrt(dx*dx+dz*dz))*Math.min(rx,rz);if(d>inside)inside=d;}
-  inside+=(n3-.5)*120+(n4-.5)*55;
+  let inside=shoreDist(x,z);
+  for(const [cx,cz,rx,rz] of SJ_GREAT){const dx=(x-cx)/rx,dz=(z-cz)/rz,d=(1-Math.sqrt(dx*dx+dz*dz))*Math.min(rx,rz)+(n3-.5)*120;if(d>inside)inside=d;}
+  inside+=(n4-.5)*26+(n5-.5)*12;
   F=0;
-  if(inside<0){H=Math.max(-118,inside*.13)+1.5*(n5-.5);return;}
-  let h=Math.min(inside*.1,6.5)+smooth(70,340,inside)*(14+34*n2+26*ridgeAt(u,v,n2,n3))+smooth(60,200,inside)*(10*(n4-.5)+5*(n5-.5)),open=0;
+  if(inside<0){H=Math.max(-118,inside*.16)+1.5*(n5-.5);return;}
+  // Sand shelves gently into the south-west bay and onto the north beach; everywhere else the shore is rock.
+  const beach=Math.max(smooth(560,240,Math.hypot(x+560,z+560)),smooth(260,110,Math.hypot(x+30,z-540)),smooth(160,60,Math.hypot(x+930,z+120)));
+  let h=Math.min(inside*(.32-.27*beach),9-5.4*beach)+smooth(40,300,inside)*(15+18*n2+16*ridgeAt(u,v,n2,n3))+smooth(60,200,inside)*(8*(n4-.5)+4*(n5-.5)),open=0;
   for(const [cx,cz,r,top] of SJ_FLAT){const t=smooth(r,r*.55,Math.hypot(x-cx,z-cz));h+=(top-h)*t*.95;open=Math.max(open,t);}
   H=h+.4*(n6-.5);
-  F=woodsAt(u,v)+.1-.5*smooth(150,40,inside)-open;
+  // Mostly open grass with scattered trees, as in the photograph; woods only in the hollows of the western half.
+  F=woodsAt(u,v)-.2+.18*smooth(300,-500,x)-.5*smooth(150,40,inside)-open-.25*beach;
 }
 // Real relief around Embajadores: a 401 x 401 grid every 16 m over 6.4 km, centred on the ETSIDI, north up,
 // in decimetres above 564.9 m. Mapzen Terrarium elevation tiles (zoom 14), lightly smoothed when unpacked.
@@ -5583,7 +5599,7 @@ function bake(y0,y1,heights,woods){
         }
       }
       if(MAP==='iwo'&&h>60&&n>.62&&detail>.45)colors=palettes.sulphur;
-      if(MAP==='stjames'&&species){colors=palettes.fir;species=4;}
+      if(MAP==='stjames'&&species){colors=palettes.fir;species=5;}
       if(MAP==='madrid'&&Math.max(Math.abs(near(i*CELL)),Math.abs(near(j*CELL)))<800){colors=palettes.urban;furrow=0;species=0;crown=0;}
       if(MAP==='city'&&h>8){const X=near(i*CELL),Z=near(j*CELL);if(X>-560&&X<1010&&Z>-1736&&Z<744){colors=palettes.urban;furrow=0;species=0;crown=0;}}
       const terrace=(Math.floor(h/13)%2===0?.026:-.016)*Math.min(slope*3,1);
@@ -7618,19 +7634,43 @@ function layCity(){
  const low=buildings.filter(b=>b.T===T.flat||b.T===T.slab);
  for(let i=0;i<14&&low.length;i++){const b=low[Math.floor(rng()*low.length)];if(b.fallAt!==null)continue;b.hp=0;b.fallAt=-100;mapFires.push([b.p[0],b.p[1]+2,b.p[2]]);}
 }
-// Little St James: the great house on its hilltop terrace with guest villas round it, a helipad, and the striped temple on the summit of the western hill, joined by sand roads.
+// Little St James after the aerial photographs: the great house on the western point facing the bay, with its pool,
+// cabanas, lawn and stone wall, a guest house and a landing below; the striped temple on its hill; sand roads over the
+// grassy hills to the helipad on the eastern head, a tennis court and a pond. Places are given in photo pixels.
 let sjTemple=null;
-const SJ_MANSION=[150,-60],SJ_TEMPLE=[-1050,330];
+const sjAt=(px,py)=>[(px-190)*6,(250-py)*6];
+const SJ_MANSION=[-708,18],SJ_TEMPLE=[168,-198],SJ_HELI=[816,870],SJ_COURT=[300,-432],SJ_POND=[456,-876];
+// The house faces south-east, over the bay.
+const SJ_YAW=Math.atan2(138,-588);
+const sjL=(lx,lz)=>{const c=Math.cos(SJ_YAW),s=Math.sin(SJ_YAW);return [SJ_MANSION[0]+lx*c+lz*s,SJ_MANSION[1]-lx*s+lz*c];};
+const SJ_ROADS=[
+ [[80,248],[110,240],[140,228],[170,220],[200,238],[215,262],[218,280]],
+ [[170,220],[185,195],[205,170],[230,140],[255,112],[280,92],[300,78]],
+ [[218,280],[230,305],[240,330],[250,362],[262,392],[285,418],[310,420]],
+ [[200,238],[235,228],[268,215],[295,195],[312,160],[322,128],[326,108]],
+ [[230,305],[262,300],[295,290],[318,272]],
+ [[240,330],[212,345],[190,372],[175,405],[172,425]]
+].map(r=>r.map(([x,y])=>sjAt(x,y)));
+// Walk every road in steps of about four metres.
+function sjRoadWalk(fn){for(const r of SJ_ROADS)for(let i=1;i<r.length;i++){const [ax,az]=r[i-1],[bx,bz]=r[i],n=Math.ceil(Math.hypot(bx-ax,bz-az)/4);for(let k=0;k<n;k++)fn(mix(ax,bx,k/n),mix(az,bz,k/n),Math.atan2(bx-ax,bz-az));}}
 function layStJames(){
- const T=BT,rng=seeded(0x57a3),road=[214,200,168],pad=[120,122,128],ringInk=[236,232,220];
- const path=(x0,z0,x1,z1)=>{const n=Math.ceil(Math.hypot(x1-x0,z1-z0)/4);for(let i=0;i<=n;i++){const k=i/n,x=mix(x0,x1,k)+18*Math.sin(k*9),z=mix(z0,z1,k)+18*Math.sin(k*7);for(const d of [-4,0,4])tintGround(x+d,z+d*.5,road,.85);}};
- path(150,10,520,-200);path(150,10,-450,60);path(-450,60,-1050,370);
- for(let dz=-24;dz<=24;dz+=4)for(let dx=-24;dx<=24;dx+=4){const r=Math.hypot(dx,dz);if(r<=24)tintGround(520+dx,-200+dz,r>17&&r<23?ringInk:pad,.92);}
- addBuilding(T.mansion,...SJ_MANSION,0,6);
- for(const [x,z,yaw] of [[40,-140,.4],[260,-140,-.4],[30,30,2.6],[270,30,-2.6],[150,-165,0]])addBuilding(T.villa,x,z,yaw,6);
+ const T=BT,rng=seeded(0x57a3);
+ // Ground first, while it can still be tinted: sand roads, the lawn, the helipad, the tennis court.
+ sjRoadWalk((x,z,yaw)=>{const c=Math.cos(yaw),s=Math.sin(yaw);for(const d of [-3,0,3])tintGround(x+c*d,z-s*d,[214,200,168],.85);});
+ for(let lx=-44;lx<=44;lx+=4)for(let lz=18;lz<=36;lz+=4)tintGround(...sjL(lx,lz),[92,150,66],.8);
+ for(let dz=-26;dz<=26;dz+=4)for(let dx=-26;dx<=26;dx+=4){const r=Math.hypot(dx,dz);if(r<=26)tintGround(SJ_HELI[0]+dx,SJ_HELI[1]+dz,r>18&&r<24?[236,232,220]:[120,122,128],.92);}
+ for(let a=-20;a<=20;a+=4)for(let b=-11;b<=11;b+=4)tintGround(SJ_COURT[0]+a*Math.cos(.35)+b*Math.sin(.35),SJ_COURT[1]-a*Math.sin(.35)+b*Math.cos(.35),[72,122,112],.92);
+ // The compound: the great house, the guest house on its right, four cabanas round the pool on its left.
+ const put=(type,lx,lz,turn=0,minH=4)=>{const [x,z]=sjL(lx,lz);return addBuilding(type,x,z,SJ_YAW+turn,minH);};
+ put(T.mansion,0,0);put(T.guesthouse,52,8,-.15);
+ for(const [lx,lz] of [[-72,-14],[-58,-16],[-44,-16],[-76,10]])put(T.cabana,lx,lz);
  sjTemple=addBuilding(T.temple,...SJ_TEMPLE,.6,6);
- // Staff houses and stores scattered over the rest of the island.
- for(let i=0;i<60;i++){const x=-1400+rng()*2900,z=-650+rng()*1300,h=ground(x,z);if(h<9||h>70)continue;addBuilding(rng()<.6?T.villa:T.shed,x,z,rng()*TAU,7);}
+ // Out-buildings along the roads: houses on the north side and the eastern head, sheds by the court and the pond.
+ for(const [px,py,type,yaw] of [[175,212,'guesthouse',.3],[152,230,'cabana',.2],[205,258,'guesthouse',-.5],[300,74,'guesthouse',.9],[172,416,'cabana',0],[226,296,'shed',.4],[266,404,'shed',1.1],[318,270,'cabana',-.6],[286,96,'shed',.2]]){const [x,z]=sjAt(px,py);addBuilding(T[type],x,z,yaw,5);}
+ // Palms crowd the compound and line the drive; elsewhere they stand in loose groups.
+ for(let i=0;i<90;i++){const lx=-90+rng()*170,lz=-34+rng()*80;if(lx>-78&&lx<-32&&lz>-22&&lz<16||Math.abs(lx)<10&&lz>18||Math.abs(lx-46)<5&&lz>18)continue;const [x,z]=sjL(lx,lz);addBuilding(T.palm,x,z,rng()*TAU,3.5);}
+ let k=0;sjRoadWalk((x,z,yaw)=>{if(k++%5||rng()<.35)return;const side=rng()<.5?-1:1,o=6+rng()*4;addBuilding(T.palm,x+Math.cos(yaw)*o*side,z-Math.sin(yaw)*o*side,rng()*TAU,4);});
+ for(let i=0;i<70;i++){const x=-1000+rng()*1950,z=-1100+rng()*2200,h=ground(x,z);if(h<4||h>60)continue;for(let j=0;j<3;j++)addBuilding(T.palm,x+rng()*24-12,z+rng()*24-12,rng()*TAU,4);}
 }
 // The temple throws a golden ray straight up, seen from all over the island, for as long as it stands.
 function drawTempleRay(){
@@ -7645,8 +7685,8 @@ function drawTempleRay(){
 // The island's three objectives in a land battle: the temple, the great house and the beach below it.
 function stJamesZones(){
  const zone=(name,x,z,r)=>({name,p:[x,ground(x,z),z],r,owner:-1,prog:0,contested:false});
- let bz=380;while(bz<900&&ground(450,bz+8)>3.2)bz+=8;
- return [zone('A',SJ_TEMPLE[0]+Math.sin(.6)*38,SJ_TEMPLE[1]+Math.cos(.6)*38,70),zone('B',SJ_MANSION[0],SJ_MANSION[1]+46,80),zone('C',450,bz,65)];
+ const lawn=sjL(0,30);
+ return [zone('A',SJ_TEMPLE[0]+Math.sin(.6)*38,SJ_TEMPLE[1]+Math.cos(.6)*38,70),zone('B',lawn[0],lawn[1],80),zone('C',-470,-380,65)];
 }
 // Smoke stands over every fire near enough to see.
 function stepFires(dt){
@@ -8303,17 +8343,34 @@ function streetsVillages(){
    }
  });
 }
-// ===== Little St James: a crushed-coral drive with wheel ruts and white-painted edging stones, and an H on the helipad =====
+// ===== Little St James: sand roads, the pool and its deck, the lawn wall, the landing, the helipad, the tennis court and the pond =====
 function streetsStJames(){
- const path=(x0,z0,x1,z1)=>{
-   const at=(k,o)=>{const x=mix(x0,x1,k)+18*Math.sin(k*9),z=mix(z0,z1,k)+18*Math.sin(k*7),k2=Math.min(1,k+.001),x2=mix(x0,x1,k2)+18*Math.sin(k2*9),z2=mix(z0,z1,k2)+18*Math.sin(k2*7),l=Math.hypot(x2-x,z2-z)||1;return [x-(z2-z)/l*o,z+(x2-x)/l*o];};
-   const len=Math.hypot(x1-x0,z1-z0),st=8/len;
-   sMapped(at,0,1,-3,3,'e3d6b8',.18,st);for(const o of [-1.1,1.1])sMapped(at,0,1,o-.3,o+.3,'cbb994',.2,st);
-   for(let k=0;k<=1;k+=3/len)for(const o of [-3.5,3.5]){const [x,z]=at(k,o);sBox(x,z,k*9,.22,.12,.16,0,['f2efe6','dcd8cc','c9c4b8']);}
- };
- path(150,10,520,-200);path(150,10,-450,60);path(-450,60,-1050,370);
- const H=(x0,z0,x1,z1)=>sStrip(520+x0,-200+z0,520+x1,-200+z1,-.6,.6,WHITE,.2,8);
+ // Sand roads with two worn ruts, rounded off at each bend.
+ for(const r of SJ_ROADS)for(let i=1;i<r.length;i++){
+   const [ax,az]=r[i-1],[bx,bz]=r[i];
+   sStrip(ax,az,bx,bz,-3.2,3.2,'dccaa2',.18,8);for(const o of [-1.3,1.3])sStrip(ax,az,bx,bz,o-.35,o+.35,'c4b088',.2,8);
+   sDisc(bx,bz,3.3,'dccaa2',.17,8);
+ }
+ const L=sjL,mapped=(u0,u1,v0,v1,ink,lift)=>sMapped((u,v)=>L(u,v),u0,u1,v0,v1,ink,lift,4);
+ // Terrace and pool: pale stone deck, turquoise water with a darker rim.
+ mapped(-80,-36,-22,16,'e6dcc6',.2);mapped(-66,-44,-4,6,'3aa6c4',.26);mapped(-66,-44,-4,-3.4,'2a7f9a',.28);
+ mapped(-4,4,24,40,'d8ccb0',.22);
+ // The lawn ends at a dry-stone retaining wall, with a path down to the landing.
+ for(let lx=-62;lx<=66;lx+=4){if(Math.abs(lx-46)<4||Math.abs(lx)<4)continue;const [x,z]=L(lx,40);sBox(x,z,SJ_YAW,2.05,.75,.55,-.6,['8f8574','7a7062','655d50']);}
+ const [sx,sz]=L(46,26);let step=0,px=sx,pz=sz;const fx=Math.sin(SJ_YAW),fz=Math.cos(SJ_YAW);
+ while(step<160&&ground(px,pz)>.4){sStrip(px,pz,px+fx*4,pz+fz*4,-1.3,1.3,'d8ccb0',.2,4);px+=fx*4;pz+=fz*4;step+=4;}
+ // The landing: a timber pier on piles into the bay, a roofed hut at its head and a white launch alongside.
+ const wood=['b08a5e','8e6e4a','7a5c3c'],roof=['c8a070','a8845a','8c6c48'];
+ for(let d=0;d<=52;d+=4){const x=px+fx*d,z=pz+fz*d;sBox(x,z,SJ_YAW,1.8,.14,2.05,1,wood,0);if(d%8===0)for(const o of [-1.6,1.6])sBox(x+fz*o,z-fx*o,SJ_YAW,.18,1.6,.18,-2.2,wood,0);}
+ for(let d=-6;d<=6;d+=4){const x=px+fx*(56+d),z=pz+fz*(56+d);sBox(x+fz*3,z-fx*3,SJ_YAW,5,.14,2.05,1,wood,0);}
+ const hx=px+fx*58,hz=pz+fz*58;sBox(hx,hz,SJ_YAW,3.2,1.4,3.2,1.3,['f2eee4','dcd6c8','c4beb0'],0);sBox(hx,hz,SJ_YAW,4.4,.35,4.4,4.1,roof,0);sBox(hx,hz,SJ_YAW,2.6,.4,2.6,4.8,roof,0);
+ const bx=px+fx*40+fz*5,bz=pz+fz*40-fx*5;sBox(bx,bz,SJ_YAW,1.4,.5,5,.2,['f6f6f2','e2e2dc','cfcfc8'],0);sBox(bx,bz,SJ_YAW,1,.45,1.8,1.2,['f6f6f2','dcdcd6','9fb6c4'],0);
+ // Helipad H, tennis court lines, the pond.
+ const H=(x0,z0,x1,z1)=>sStrip(SJ_HELI[0]+x0,SJ_HELI[1]+z0,SJ_HELI[0]+x1,SJ_HELI[1]+z1,-.6,.6,WHITE,.2,8);
  H(-4,-5,-4,5);H(4,-5,4,5);H(-4,0,4,0);
+ const C=(a,b)=>[SJ_COURT[0]+a*Math.cos(.35)+b*Math.sin(.35),SJ_COURT[1]-a*Math.sin(.35)+b*Math.cos(.35)],line=(a0,b0,a1,b1)=>{const [x0,z0]=C(a0,b0),[x1,z1]=C(a1,b1);sStrip(x0,z0,x1,z1,-.12,.12,WHITE,.22,8);};
+ for(const b of [-5.5,5.5])line(-12,b,12,b);for(const a of [-12,12,-6.4,6.4])line(a,-5.5,a,5.5);line(-6.4,0,6.4,0);
+ line(0,-6,0,6);sDisc(...SJ_POND,20,'35684e',.12,12,.25,7);sDisc(...SJ_POND,14,'2e5a46',.14,10,.2,9);
 }
 // ===== Iwo Jima: an airbase along the main runway: markings, taxiway and apron, hangars, tower, huts, barracks, fuel and water, radar, revetments and parked aircraft, gun pits, tents, trucks and stores =====
 const iwoAt=(a,b)=>{const bb=b+250*smooth(-800,1200,a);return [a*.574+bb*.819,a*.819-bb*.574];};
@@ -8420,28 +8477,47 @@ function initBuildings(){
  make('spire',m=>{block(m,[0,33,0],[13,37,13],glass);floors(m,13,13,70,4.4,6,4);block(m,[0,86,0],[8.5,16,8.5],['a3c0d2','7f9fb4','668298']);
    for(let y=74,r=0;y<100;y+=4.4,r++)for(const s of [-1,1])pane(m,-7.5,7.5,y,y+2,s*8.55,s,r%4?'3f4a5a':'ffd98a');
    block(m,[0,108,0],[.25,6,.25],darkTop);},13.3,13.3,102,17,tall(13,13,102));
- // Little St James: the great house with its turquoise roofs and towers, guest villas, and the blue-and-white striped temple under a golden dome.
+ // Little St James: the white great house under pale blue hipped roofs with its arcade, the guest house and pool cabanas, staff villas, and the blue-and-white striped temple under a golden dome.
  const teal=['3f8f9a','5fb0b8'],teal4=['3f8f9a','5fb0b8','4a9ca6','6abcc4'],coral=['f2e6cc','dccfb4','bfb298'],blueS=['2f6fb0','285f98','204e80'],whiteS=['f4f1e8','dcd8cc','c0bcb0'],paving=['d8ccb0','c4b89c','a89c84'],gold3=['e8c05a','c99a3a','a87c2a'],gold4=['f2cf6a','d8a840','b48a2c','d8a840'];
+ // Hipped roofs in pale sky blue over white walls, as on the island: four slopes to a ridge (a point when square).
+ const sjSky=['a6d8e6','86c0d2','6aa6ba'],sjWhite=['f6f3ea','dedacf','c4c0b4'],sjGlass='4e5c66',sjShade='b8b2a4';
+ const sjHip=(m,x,y,z,w,d,h,inks=sjSky)=>{
+   const a=[x-w,y,z-d],b=[x+w,y,z-d],c=[x+w,y,z+d],e=[x-w,y,z+d];
+   if(w>=d){const r=w-d,R1=[x-r,y+h,z],R2=[x+r,y+h,z];
+     m.face([e,c,R2,R1],inks[0],[0,.7,1]);m.face([b,a,R1,R2],inks[0],[0,.7,-1]);m.face([a,e,R1],inks[1],[-1,.7,0]);m.face([c,b,R2],inks[1],[1,.7,0]);}
+   else{const q=d-w,R1=[x,y+h,z-q],R2=[x,y+h,z+q];
+     m.face([e,c,R2],inks[0],[0,.7,1]);m.face([b,a,R1],inks[0],[0,.7,-1]);m.face([a,e,R2,R1],inks[1],[-1,.7,0]);m.face([c,b,R1,R2],inks[1],[1,.7,0]);}
+ };
+ // An arcade along the front (+z) of a wall: piers, round heads suggested by stepped blocks, shaded recess behind.
+ const sjArcade=(m,x0,x1,z,top,n)=>{
+   pane(m,x0,x1,-1,top-.2,z-.6,1,sjShade);const w=(x1-x0)/n;
+   for(let i=0;i<=n;i++)block(m,[x0+i*w,(top-1.5)/2-.25,z],[.42,(top+1.5)/2-.25,.42],sjWhite);
+   for(let i=0;i<n;i++){const cx=x0+(i+.5)*w;block(m,[cx,top-.35,z],[w/2,.35,.42],sjWhite);block(m,[cx-w*.36,top-.95,z],[w*.14,.3,.4],sjWhite);block(m,[cx+w*.36,top-.95,z],[w*.14,.3,.4],sjWhite);}
+   block(m,[(x0+x1)/2,top+.25,z],[(x1-x0)/2+.5,.25,.6],sjWhite);
+ };
+ const sjWin=(m,x0,x1,y,z,n,tall=1.7)=>{const w=(x1-x0)/n;for(let i=0;i<n;i++){const cx=x0+(i+.5)*w;pane(m,cx-.75,cx+.75,y-.12,y+tall+.12,z,1,sjWhite[0]);pane(m,cx-.6,cx+.6,y,y+tall,z+.03,1,i%3===1?'ffd98a':sjGlass);}};
  make('mansion',m=>{
-   // Three storeys in the middle, two-storey wings, a round tower at each front corner.
-   gabled(m,20,12,13,19,coral,teal);for(const s of [-1,1])gabled(m,11,9,8.5,13,coral,teal,s*31,0);
-   for(const y of [1.3,5.3,9.3])windowRow(m,20,12,y,9,y>5?2:3,0,1.7);
-   for(const s of [-1,1])for(const y of [1.3,5.1])windowRow(m,11,9,y,5,2,s*31,1.6);
-   for(const s of [-1,1]){
-     carvedForm(m,[[[s*20,-1.5,13],3.6,3.6],[[s*20,16,13],3.6,3.6]],[coral[0],coral[1],coral[2],coral[1]],10);
-     carvedForm(m,[[[s*20,16,13],4.3,4.3],[[s*20,23,13],.2,.2]],teal4,10);
-     block(m,[s*20,24,13],[.12,1.4,.12],gold3);
-   }
-   // A two-storey colonnade under a white pediment, broad steps down to the terrace.
-   block(m,[0,10.4,15],[13,.5,3.2],whiteS);for(let i=0;i<8;i++)block(m,[-11.9+i*3.4,4.7,17.4],[.5,5.2,.5],whiteS);
-   prism(m,[[12,10.9],[15,14],[18.2,10.9]],-13,13,whiteS[1],[whiteS[0],whiteS[1],'3c4a56']);
-   pane(m,-1.6,1.6,0,4,12.05,1,'5a4038');
-   for(let i=0;i<3;i++)block(m,[0,-.35-i*.4,19.5+i*1.2],[9,.2,1.2],whiteS);
-   block(m,[0,-1.5,4],[44,1.1,22],paving);
-   // A fountain on the terrace and a gilded finial on the main roof.
-   carvedForm(m,[[[0,-.4,23],3.2,3.2],[[0,.5,23],3.2,3.2]],[whiteS[0],whiteS[1],whiteS[2],whiteS[1]],10);block(m,[0,1.3,23],[.35,1.3,.35],gold3);
-   block(m,[0,20.2,0],[.15,1.6,.15],gold3);
- },44,23,19,30,{chips:['f2e6cc','5fb0b8'],ext:Math.hypot(44,23)+24});
+   // A raised stone terrace, the two-storey house under a long hipped roof, single-storey wings at each end.
+   block(m,[0,-.6,3],[34,.9,19],['e2d8c2','cfc4ac','b4a890']);
+   block(m,[0,3,-3],[18,4.6,9],sjWhite);sjHip(m,0,7.6,-3,19.2,10.2,4.6);
+   for(const s of [-1,1]){block(m,[s*25,1.6,-2],[7,3.2,7.5],sjWhite);sjHip(m,s*25,4.8,-2,7.9,8.4,3.4);sjWin(m,s*25-5,s*25+5,.6,5.55,3,1.9);}
+   // Ground floor: an sjArcade of seven arches across the front; above it French sjWin and a centre dormer.
+   sjArcade(m,-14,14,6.9,3.6,7);sjWin(m,-15,15,4.7,6.05,7,1.8);
+   block(m,[0,8.6,6.2],[2.6,1.2,1.6],sjWhite);sjHip(m,0,9.8,6.2,3,2,1.6);pane(m,-1.1,1.1,7.8,9.4,7.85,1,sjGlass);
+   // Steps down the terrace to the lawn, and a low balustrade along its edge.
+   for(let i=0;i<3;i++)block(m,[0,.1-i*.3,22.5+i*.9],[6,.15,.45],sjWhite);
+   for(const s of [-1,1])block(m,[s*20,-.15,21.6],[13,.45,.35],sjWhite);
+ },34,20,14,30,{chips:['f6f3ea','a6d8e6'],ext:Math.hypot(34,20)+14});
+ make('guesthouse',m=>{
+   block(m,[0,-.5,1.5],[12,.8,9.5],['e2d8c2','cfc4ac','b4a890']);
+   block(m,[0,1.8,-1],[9,3.4,6],sjWhite);sjHip(m,0,5.2,-1,9.9,6.9,3.3);
+   sjArcade(m,-7,7,5.4,3.5,4);sjWin(m,-8,8,3.8,5.05,4,1.2);for(let i=0;i<3;i++)block(m,[0,.1-i*.3,11.4+i*.9],[4,.15,.45],sjWhite);
+ },12,9,8.5,6,{chips:['f6f3ea','a6d8e6']});
+ make('cabana',m=>{
+   block(m,[0,1.1,0],[3.4,2.6,3.4],sjWhite);sjHip(m,0,3.7,0,4.1,4.1,2.7);
+   for(const [n,o] of [[[0,0,1],[0,3.45]],[[0,0,-1],[0,-3.45]]])m.face([[-1.1,-.4,o[1]],[1.1,-.4,o[1]],[1.1,2.4,o[1]],[-1.1,2.4,o[1]]],sjGlass,n);
+   for(const s of [-1,1])m.face([[s*3.45,-.4,-1.1],[s*3.45,-.4,1.1],[s*3.45,2.4,1.1],[s*3.45,2.4,-1.1]],sjGlass,[s,0,0]);
+ },4.1,4.1,6.4,2,{chips:['f6f3ea','a6d8e6']});
  make('villa',m=>{gabled(m,5,4,3,5.6,coral,teal);windowRow(m,5,4,1.1,3,2);pane(m,-.65,.65,0,2.1,4.04,1,'5a4038');},5.5,4.5,5.6,2,{chips:['f2e6cc','5fb0b8']});
  make('temple',m=>{
    // Two paved tiers, the striped cube, a cornice, and the golden dome with its lantern.
@@ -9187,8 +9263,8 @@ function initBattle(){
  // Armor battles are fought over the nearest village when there is one in reach.
  if(cls==='tank'){let bd=1e9,to=null;for(const v of villages){if(!v.size)continue;const dx=wrapW(v.x-a.p[0]),dz=wrapW(v.z-a.p[2]),d=Math.hypot(dx,dz);if(d>330&&d<760&&d<bd){bd=d;to=[dx,dz];}}
    if(to){th=Math.atan2(to[0],to[1]);R=clamp(bd*2,800,1400);}}
- // On St James a land battle runs the length of the island, between the north shore and the east head.
- const fixed=MAP==='stjames'&&!sea?[[-200,-470],[1000,-150]]:null;if(fixed)th=Math.atan2(fixed[1][0]-fixed[0][0],fixed[1][1]-fixed[0][1]);
+ // On St James a land battle runs the length of the island, from the great house to the eastern hills.
+ const fixed=MAP==='stjames'&&!sea?[[-560,40],[700,-250]]:null;if(fixed)th=Math.atan2(fixed[1][0]-fixed[0][0],fixed[1][1]-fixed[0][1]);
  const f=[Math.sin(th),Math.cos(th)],r=[Math.cos(th),-Math.sin(th)];
  // A jet starts over land: the fleet's base is the nearest open water under it.
  const home=o;
