@@ -8080,7 +8080,27 @@ function mkPalace(m,hw,hd,h,wall,trim,nx,nz,ny,roof=MK.slate){mkBox(m,-hw,hw,0,h
  for(const s of [-1,1]){mkFacade(m,-hw+2,hw-2,0,h,s*hd,s,nx,ny,wall,trim);mkFacadeX(m,-hd+2,hd-2,0,h,s*hw,s,nz,ny,trim);}
  mkBox(m,-hw,hw,h,h+1.1,-hd,-hd+.6,trim,trim);mkBox(m,-hw,hw,h,h+1.1,hd-.6,hd,trim,trim);mkBox(m,-hw,-hw+.6,h,h+1.1,-hd,hd,trim,trim);mkBox(m,hw-.6,hw,h,h+1.1,-hd,hd,trim,trim);}
 
+// Pixel letters for the signs on the campus fronts: each glyph is five rows of three bits, drawn as small raised squares on a +z wall.
+const MK_FONT={A:[2,5,7,5,5],B:[6,5,6,5,6],D:[6,5,5,5,6],E:[7,4,7,4,7],I:[7,2,2,2,7],J:[1,1,1,5,7],N:[5,7,7,5,5],R:[6,5,6,5,5],S:[7,4,7,1,7],T:[7,2,2,2,2]};
+function mkText(m,str,cx,y,z,px,col){const w=str.length*4-1;for(let k=0;k<str.length;k++){const g=MK_FONT[str[k]];if(!g)continue;
+ for(let row=0;row<5;row++)for(let c=0;c<3;c++)if(g[row]>>(2-c)&1){const x=cx+(k*4+c-w/2)*px,yy=y+(4-row)*px;mkBox(m,x,x+px*.9,yy,yy+px*.9,z,z+.18,col,col);}}}
 const MAD_MARKS=[
+ {n:'ETSIDI',x:22,z:-35,yaw:340,hw:52,hd:55,h:24,mk(m){
+   // The UPM's school of industrial design engineering on Ronda de Valencia, where the map begins: four brick wings round a courtyard,
+   // white concrete bands at every floor, a glazed entrance block with a canopy and the school's name in big letters over the door.
+   const brick='a4573f',band='e4dccb';
+   for(const [x0,x1,z0,z1] of [[-52,52,41,55],[-52,52,-55,-41],[-52,-38,-41,41],[38,52,-41,41]]){mkBox(m,x0,x1,0,20,z0,z1,MK.slate,brick,brick);for(let y=4;y<20;y+=4)mkBox(m,x0-.1,x1+.1,y,y+.6,z0-.1,z1+.1,band,band);}
+   for(const s of [-1,1]){winZ(m,-50,50,.6,20,s*55,s,20,5,MK.glass,.62,.5);winX(m,-53,53,.6,20,s*52,s,20,5,MK.glass,.62,.5);winZ(m,-36,36,.6,20,s*41,-s,14,5,MK.glass,.62,.5);winX(m,-39,39,.6,20,s*38,-s,14,5,MK.glass,.62,.5);}
+   mkBox(m,-37.9,37.9,.02,.12,-40.9,40.9,'8fa36f','8fa36f');for(const [x,z] of [[-20,-18],[18,-15],[-14,20],[22,16]])mkDome(m,x,2.6,z,3.4,4,'4f7a3a',8),mkCyl(m,x,z,0,2.6,.35,MK.wood||'6b4a33',5);
+   mkBox(m,-12,12,0,8,55,60,band,MK.glassL,MK.glass);mkBox(m,-14,14,8,8.8,55,62,band,band);mkBox(m,-15,15,20,23,48,55.4,band,band);
+   mkText(m,'ETSIDI',0,20.4,55.4,.5,'1d5aa8');
+   for(const x of [-9,-6,-3])mkCyl(m,x,66,0,11,.12,MK.iron,4);mkBox(m,-9,-7.4,9.4,10.6,66,66.06,'c8463e','f2c94c');mkBox(m,-6,-4.4,9.4,10.6,66,66.06,'2f5fb0','2f5fb0');mkBox(m,-3,-1.4,9.4,10.6,66,66.06,'b8463e','f2f2f2');}},
+ {n:'Universidad Nebrija · Princesa',x:-1161,z:2645,yaw:28,hw:19,hd:8,h:18,mk(m){
+   // Nebrija's Princesa campus on Santa Cruz de Marcenado: four floors of pale stone and glass, the university's blue band with its name, banners by the door.
+   const blue='1f4f9c';mkBox(m,-19,19,0,16,-8,8,MK.slate,MK.stone,MK.stone);mkBox(m,-19.1,19.1,0,4,-8.1,8.1,MK.granite,MK.granite);
+   for(const s of [-1,1]){winZ(m,-18,18,4,16,s*8,s,9,3,MK.glass,.7,.6);winX(m,-7,7,4,16,s*19,s,3,3,MK.glass,.7,.6);}
+   winZ(m,-18,18,.4,4,8,1,6,1,MK.glassL,.8,.8);mkBox(m,-19.2,19.2,16,18.6,-8.2,8.2,MK.slate,blue);mkText(m,'NEBRIJA',0,16.2,8.2,.45,'ffffff');
+   mkBox(m,-3,3,0,3.6,8,10,blue,MK.glassL,blue);for(const x of [-6,6]){mkCyl(m,x,8.6,4,12,.08,MK.iron,4);mkBox(m,x-.05,x+.05,6,11.5,8.65,9.9,blue,blue);}}},
  {n:'Palacio Real',x:-1186,z:1453,yaw:185,hw:68,hd:68,h:36,ex:[-1192,1383,5,140,84],mk(m){
    // The royal palace: a square of granite and white Colmenar stone around a courtyard, giant columns on every front, statues on the balustrade.
    mkBox(m,-68,68,0,9,-68,68,MK.granite,MK.granite);mkBox(m,-66,66,9,36,-66,66,MK.slate,MK.white,MK.white);mkBox(m,-30,30,36.1,36.3,-30,30,MK.sand,MK.sand);
