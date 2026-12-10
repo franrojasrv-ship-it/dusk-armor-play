@@ -31,7 +31,7 @@ footer{height:52px;justify-content:space-between;gap:12px;border-top:1px solid #
 @media(max-width:620px){header,footer{padding-left:12px;padding-right:12px}.brandFallback{width:88px;height:11px}}
 #bindingsMenu{position:absolute;z-index:10;top:50%;left:50%;transform:translate(-50%,-50%);width:min(400px,94%);max-height:96%;overflow:auto;background:#222632;color:#eddfc1;border:2px solid #aa8c63;padding:16px;box-shadow:5px 5px #25212b}#bindingsMenu h2{font-size:18px;margin:0}#bindingsMenu p{font-size:12px}#bindList{display:grid;grid-template-columns:1fr 1fr;gap:4px}#bindingsMenu button{border:1px solid #665b55;background:#353542;color:#ffe2a8;padding:6px;font-size:12px}#bindList button{text-align:left}.menufoot{display:flex;justify-content:space-between;margin-top:10px}#armory{position:absolute;z-index:10;top:50%;left:50%;transform:translate(-50%,-50%);width:min(640px,96%);max-height:94%;overflow:auto;background:#222632;color:#eddfc1;border:2px solid #aa8c63;padding:16px;box-shadow:5px 5px #25212b}#armory h2{font-size:18px;margin:0}#pauseMenu{position:absolute;z-index:11;top:50%;left:50%;transform:translate(-50%,-50%);width:min(300px,92%);text-align:center;background:#222632;color:#eddfc1;border:2px solid #aa8c63;padding:18px;box-shadow:5px 5px #25212b}#pauseMenu h2{font-size:20px;margin:0;letter-spacing:.12em}#pauseMenu p{font-size:12px;margin:6px 0 10px}#pauseMenu button{display:block;width:100%;margin-top:8px;border:1px solid #665b55;background:#353542;color:#ffe2a8;padding:9px;font-size:13px}#pauseMenu button:hover,#pauseMenu button:focus{border-color:#fff1cd;background:#3a3326}.skinBar{display:flex;gap:3px;margin-top:4px}.skinBar span{width:22px;height:5px;background:#3a3b43}.skinBar span.on{background:#f4c37e}.skinTotal{height:6px;background:#3a3b43;margin:0 0 8px}.skinTotal span{display:block;height:100%;background:#f4c37e}.skinPicks{flex-wrap:wrap}.skinPicks button{flex:1 1 30%;min-height:40px}#armory .skinPicks button:disabled{opacity:.42}#armory p{font-size:12px;margin:6px 0}#armory h3{font-size:10px;letter-spacing:.18em;color:#b9ad9c;margin:12px 0 5px}#armory button{border:1px solid #665b55;background:#353542;color:#ffe2a8;padding:6px;font-size:12px}.armRow{display:flex;gap:10px;align-items:center;padding:6px;margin-bottom:6px;background:#1b1e28;border:1px solid #3a3b43}.armHead{flex:0 0 150px}.armHead canvas{display:block;width:120px;height:70px;image-rendering:pixelated}.armHead b{display:block;font-size:11px;color:#f3ddb2}.armHead i{display:block;font-style:normal;font-size:9px;color:#a99f93}.armPicks{flex:1;display:flex;gap:6px}.armPicks button{flex:1;text-align:left;min-height:54px}.armPicks b{display:block;font-size:11px;letter-spacing:.06em}.armPicks i{display:block;font-style:normal;font-size:10px;color:#b7ad9f;margin-top:3px}#armory .armPicks button[aria-checked="true"]{background:#3a3326;border-color:#fff1cd;box-shadow:inset 0 0 0 1px #f4c37e}@media(max-width:560px){.armRow{flex-direction:column;align-items:stretch}.armHead{flex:none}}
 .mode-tank .jetOnly,.mode-heli .jetOnly,.mode-boat .jetOnly,.mode-jet .driveOnly,.mode-jet .heliOnly,.mode-tank .heliOnly,.mode-boat .heliOnly{display:none!important}
-#scene{overflow:clip}#cover:before{content:"";position:absolute;z-index:-1;left:-90px;top:-80px;bottom:-40px;width:min(800px,125vw);background:linear-gradient(90deg,#13131bea 0,#13131bb4 56%,#13131b00);pointer-events:none}
+#scene{overflow:clip}#bigMap{position:absolute;z-index:5;inset:0;margin:auto;height:94%;max-width:94%;aspect-ratio:1/1;width:auto;image-rendering:pixelated;border:2px solid #aa8c63;box-shadow:5px 5px #25212b;background:#222632;pointer-events:none}#cover:before{content:"";position:absolute;z-index:-1;left:-90px;top:-80px;bottom:-40px;width:min(800px,125vw);background:linear-gradient(90deg,#13131bea 0,#13131bb4 56%,#13131b00);pointer-events:none}
 .menuLabel{display:flex;align-items:center;gap:8px;margin:0 0 5px;font-size:9px;font-weight:600;letter-spacing:.18em;color:#b9ad9c}.menuLabel:after{content:"";flex:0 0 46px;height:1px;background:#6d6064}
 #modePick,#battlePick,#hangar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;pointer-events:auto}#hangar{margin-bottom:12px}
 #modePick button,#battlePick button,#hangar button{background:#20222ce0;color:#d6cbb6;border:1px solid #6d6064;box-shadow:2px 2px 0 #50445366;transition:transform .12s,border-color .12s}
@@ -98,7 +98,7 @@ footer{height:52px;justify-content:space-between;gap:12px;border-top:1px solid #
 </style>
 </head><body class="mode-tank">
 <main id="deck">
-<header><div class="identity"><canvas id="logo" class="sigil" width="33" height="21" aria-hidden="true"></canvas><span class="brand" id="brandName" hidden>Dusk Armor</span><canvas id="brandFallback" class="brandFallback" width="76" height="9" aria-label="Dusk Armor"></canvas></div><div class="switches"><button id="modeBtn" class="cam" title="Switch vehicle (restarts the patrol)" aria-label="Switch vehicle">Tank</button><button id="controlsBtn" class="cam" title="Customize controls" aria-label="Customize controls">Keys</button><button id="pauseBtn" class="cam" title="Pause (Esc)" aria-label="Pause">Pause</button><button id="armsBtn" class="cam" title="Weapons hangar" aria-label="Weapons hangar">Hangar</button><button class="cam" id="camBtn" title="Cycle camera (Space)" aria-label="Cycle camera, current view Chase"><canvas id="camIcon" width="16" height="16" aria-hidden="true"></canvas><span id="camText">Chase</span><span class="marks" aria-hidden="true"><i class="on"></i><i></i></span></button><button class="sound" id="soundBtn" aria-label="Toggle sound" aria-pressed="false" title="Toggle sound (M)"><canvas id="soundIcon" width="16" height="16" aria-hidden="true"></canvas><span id="soundText">Sound off</span></button></div></header>
+<header><div class="identity"><canvas id="logo" class="sigil" width="33" height="21" aria-hidden="true"></canvas><span class="brand" id="brandName" hidden>Dusk Armor</span><canvas id="brandFallback" class="brandFallback" width="76" height="9" aria-label="Dusk Armor"></canvas></div><div class="switches"><button id="modeBtn" class="cam" title="Switch vehicle (restarts the patrol)" aria-label="Switch vehicle">Tank</button><button id="controlsBtn" class="cam" title="Customize controls" aria-label="Customize controls">Keys</button><button id="pauseBtn" class="cam" title="Pause (Esc)" aria-label="Pause">Pause</button><button id="armsBtn" class="cam" title="Weapons hangar" aria-label="Weapons hangar">Hangar</button><button class="cam" id="camBtn" title="Cycle camera (Space)" aria-label="Cycle camera, current view Chase"><canvas id="camIcon" width="16" height="16" aria-hidden="true"></canvas><span id="camText">Chase</span><span class="marks" aria-hidden="true"><i class="on"></i><i></i></span></button><button class="sound" id="soundBtn" aria-label="Toggle sound" aria-pressed="false" title="Toggle sound (N)"><canvas id="soundIcon" width="16" height="16" aria-hidden="true"></canvas><span id="soundText">Sound off</span></button></div></header>
 <section id="scene" aria-label="Dusk Patrol play area"><canvas id="world" tabindex="0" aria-label="Jet: fly with the mouse, click to roll, hold to boost, F to launch. Tank: drive with W A S D, aim the turret with the mouse, click to fire. Space changes camera."></canvas><canvas id="glass" aria-hidden="true"></canvas>
 <canvas id="loadingArt" aria-hidden="true"></canvas>
 <div id="cover"><div class="eyebrow"><span id="eyebrowMode">ARMORED PATROL</span> &nbsp;/&nbsp; AMBER LAKES</div><h1><span class="sr" id="titleText">Dusk Armor</span><canvas id="titleArt" width="147" height="56" aria-hidden="true"></canvas></h1><div class="menuLabel">VEHICLE CLASS</div><div id="modePick" role="radiogroup" aria-label="Vehicle"><button data-mode="jet" role="radio" aria-checked="false"><canvas width="40" height="22" aria-hidden="true"></canvas>JET</button><button data-mode="tank" role="radio" aria-checked="true"><canvas width="40" height="22" aria-hidden="true"></canvas>TANK</button><button data-mode="heli" role="radio" aria-checked="false"><canvas width="40" height="22" aria-hidden="true"></canvas>HELI</button><button data-mode="boat" role="radio" aria-checked="false"><canvas width="40" height="22" aria-hidden="true"></canvas>BOAT</button></div><div class="menuLabel">MISSION</div><div id="battlePick" role="radiogroup" aria-label="Mission"><button data-battle="0" role="radio" aria-checked="true"><canvas id="patrolIcon" width="16" height="12" aria-hidden="true"></canvas><span><b>PATROL</b><i>Free roam, hunt contacts</i></span></button><button data-battle="1" role="radio" aria-checked="false"><canvas id="battleIcon" width="16" height="12" aria-hidden="true"></canvas><span><b>LAND BATTLE</b><i>Tanks, helicopters, jets</i></span></button><button data-battle="1" data-front="sea" role="radio" aria-checked="false"><canvas id="seaIcon" width="16" height="12" aria-hidden="true"></canvas><span><b>SEA BATTLE</b><i>Ships and jets</i></span></button></div><div class="menuLabel">MAP</div><div id="mapPick" role="radiogroup" aria-label="Map"><button data-map="dusk" role="radio" aria-checked="true"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>DUSK VALLEY</b><i>The original</i></span></button><button data-map="normandy" role="radio" aria-checked="false"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>NORMANDY</b><i>Landing beaches</i></span></button><button data-map="iwo" role="radio" aria-checked="false"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>IWO JIMA</b><i>Volcanic island</i></span></button><button data-map="city" role="radio" aria-checked="false"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>TEL AVIV</b><i>City under attack</i></span></button><button data-map="stjames" role="radio" aria-checked="false"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>ST JAMES</b><i>Caribbean island</i></span></button><button data-map="madrid" role="radio" aria-checked="false"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>EMBAJADORES</b><i>Madrid · ETSIDI</i></span></button></div><div class="menuLabel">SIDE</div><div id="sidePick" role="radiogroup" aria-label="Side"><button data-side="rebel" role="radio" aria-checked="true"><span><b>REBELS OF LUIS</b><i>The Republic and the revolution</i></span></button><button data-side="empire" role="radio" aria-checked="false"><span><b>EMPIRE OF JAVOMANIAKO</b><i>Long live the Emperor</i></span></button></div><div class="menuLabel">HERO</div><div id="heroPick" role="radiogroup" aria-label="Hero"><button data-hero="javo" role="radio" aria-checked="false"><span><b>EMPEROR JAVOMANIAKO</b><i>+35% firepower</i></span></button><button data-hero="gabro" role="radio" aria-checked="false"><span><b>MARSHAL GABRO</b><i>-35% damage, faster reload</i></span></button><button data-hero="luis" role="radio" aria-checked="false"><span><b>LUIS THE BRAVE</b><i>Hull repairs itself, +10% speed</i></span></button><button data-hero="marcos" role="radio" aria-checked="false"><span><b>MARCOS &amp; PAULA</b><i>Two vehicles, fury when one falls</i></span></button><button data-hero="santi" role="radio" aria-checked="false"><span><b>SANTI THE ANARCHIST</b><i>Mercenary: fires 35% faster</i></span></button></div><div class="menuLabel">HANGAR</div><div id="hangar" role="radiogroup" aria-label="Vehicle model"></div><div id="loading"><span id="loadText">Charting terrain</span><progress id="progress" max="100" value="1" aria-label="World generation"></progress></div><button id="fly" hidden><span class="tri" aria-hidden="true"></span><span id="flyText">Roll out</span><span class="enter">ENTER</span></button><div id="flightSecret"><kbd aria-hidden="true" id="tipKey">WASD</kbd><span id="tipText">Drive the hull. The mouse swings the turret.</span></div></div>
@@ -10037,7 +10037,7 @@ function engage(){
  if(engaged||!ready||mapBusy)return;
  engaged=true;combat.started=clock;notifyCombat(TANK?'NO LOCK  /  LEAD AND RANGE YOUR SHOTS':'AIM AT A CONTACT TO LOCK');
  luisIdleAt=clock+35;
- // The first start also turns the score on; M or the header button mutes it again.
+ // The first start also turns the score on; N or the header button mutes it again.
  if(!sound.asked){sound.asked=true;if(!sound.enabled)toggleSound();}
  $('cover').classList.add('gone');$('scene').classList.add('playing');
  const hint={mlrs:'LMB ROCKET SALVO  /  C NUCLEAR MISSILE',stealth:'C CLOAK  /  SHIFT BLINK',carrier:'C LAUNCHES THE TALON',gunship:'GUNNER SEAT  /  SPACE TAKES THE PILOT SEAT'}[SK()];if(hint)notifyCombat(hint);
@@ -12813,9 +12813,9 @@ function releaseBoost(){touchBoost=false;$('boostTouch').classList.remove('press
 for(const n of ['pointerup','pointercancel','lostpointercapture'])$('boostTouch').addEventListener(n,releaseBoost);
 // Each vehicle keeps its own key map, saved separately.
 const DEFAULTS={
- jet:{Gun:'KeyG',Missile:'KeyF',Boost:'ShiftLeft',Roll:'KeyR',Camera:'Space',Sound:'KeyM',Transform:'KeyT',Start:'Enter',Left:'KeyA',Right:'KeyD',Climb:'KeyW',Dive:'KeyS',Repair:'KeyX',Special:'KeyC'},
- tank:{Forward:'KeyW',Reverse:'KeyS',Left:'KeyA',Right:'KeyD',TurretLeft:'KeyQ',TurretRight:'KeyE',Cannon:'KeyF',Gun:'KeyG',Boost:'ShiftLeft',Zoom:'KeyZ',Repair:'KeyX',Special:'KeyC',Camera:'Space',Sound:'KeyM',Start:'Enter'},
- heli:{Forward:'KeyW',Reverse:'KeyS',Left:'KeyA',Right:'KeyD',Down:'KeyQ',Up:'KeyE',Rockets:'KeyF',Gun:'KeyG',Boost:'ShiftLeft',Repair:'KeyX',Special:'KeyC',Camera:'Space',Sound:'KeyM',Start:'Enter'}
+ jet:{Gun:'KeyG',Missile:'KeyF',Boost:'ShiftLeft',Roll:'KeyR',Camera:'Space',Sound:'KeyN',Map:'KeyM',Transform:'KeyT',Start:'Enter',Left:'KeyA',Right:'KeyD',Climb:'KeyW',Dive:'KeyS',Repair:'KeyX',Special:'KeyC'},
+ tank:{Forward:'KeyW',Reverse:'KeyS',Left:'KeyA',Right:'KeyD',TurretLeft:'KeyQ',TurretRight:'KeyE',Cannon:'KeyF',Gun:'KeyG',Boost:'ShiftLeft',Zoom:'KeyZ',Repair:'KeyX',Special:'KeyC',Camera:'Space',Sound:'KeyN',Map:'KeyM',Start:'Enter'},
+ heli:{Forward:'KeyW',Reverse:'KeyS',Left:'KeyA',Right:'KeyD',Down:'KeyQ',Up:'KeyE',Rockets:'KeyF',Gun:'KeyG',Boost:'ShiftLeft',Repair:'KeyX',Special:'KeyC',Camera:'Space',Sound:'KeyN',Map:'KeyM',Start:'Enter'}
 };
 DEFAULTS.boat={...DEFAULTS.tank};
 let defaults=DEFAULTS[MODE];
@@ -12824,7 +12824,10 @@ let arrows=ARROWS.other,bindings={...defaults},listen='',keyBoost=false;
 const heldKeys=new Set(),menu=$('bindingsMenu'),keyName=c=>c.replace(/^Key|^Digit/,'').replace(/^(Shift|Control|Alt)(Left|Right)$/,'$1');
 function loadBindings(){
  defaults=DEFAULTS[MODE];arrows=JET?ARROWS.jet:ARROWS.other;bindings={...defaults};
- try{const saved=JSON.parse(localStorage.getItem('dusk.bindings.'+MODE)||'null');if(saved&&Object.keys(defaults).every(k=>typeof saved[k]==='string')&&new Set(Object.values(saved)).size===Object.keys(defaults).length)bindings=saved;}catch{}
+ try{const saved=JSON.parse(localStorage.getItem('dusk.bindings.'+MODE)||'null');
+   // Older saves had no map key and kept the sound on M: the map takes M and the sound moves to N.
+   if(saved&&typeof saved==='object'&&saved.Map===undefined){saved.Map='KeyM';if(saved.Sound==='KeyM')saved.Sound='KeyN';}
+   if(saved&&Object.keys(defaults).every(k=>typeof saved[k]==='string')&&new Set(Object.values(saved)).size===Object.keys(defaults).length)bindings=saved;}catch{}
 }
 loadBindings();
 function saveBindings(){try{localStorage.setItem('dusk.bindings.'+MODE,JSON.stringify(bindings));}catch{}}
@@ -12843,7 +12846,7 @@ function showKeys(){
  if(VEH().id==='su47')rows.push(['CAPS LOCK','Hold for Cobra'],['C','Toggle rear view']);
  if(kind==='stealth')rows.push([k('Boost'),'Dash']);if(extra)rows.push([k('Special'),extra]);
  const touch=kind==='gunship'?'Camera':extra;$('specialTouch').hidden=!touch;$('specialTouch').textContent=touch?touch.split(' ')[0]:'';
- rows.push([k('Repair'),'Repair']);for(const [a,b] of rows)box.appendChild(hint(a,b));
+ rows.push([k('Repair'),'Repair'],[k('Map'),'Map']);for(const [a,b] of rows)box.appendChild(hint(a,b));
  if(JET){$('tipText').textContent='Press '+keyName(bindings.Transform)+' three times in flight for a surprise.';$('secretTouch').textContent=keyName(bindings.Transform);}
 }
 function closeKeys(){menu.hidden=true;listen='';last=null;world.focus();}
@@ -13091,7 +13094,7 @@ function gameKeyDown(e,replay=false){
  if(e.target instanceof HTMLButtonElement&&e.code==='Enter')return;
  e.preventDefault();heldKeys.add(action);
  if(['Forward','Reverse','Left','Right','TurretLeft','TurretRight','Up','Down','Climb','Dive'].includes(action))engage();
- if(action==='Start'){if(battle.over)restartMission();else engage();}if(action==='Repair')startRepair();if(['Cannon','Missile','Rockets'].includes(action))fire();if(action==='Camera')changeView();if(action==='Sound')toggleSound();
+ if(action==='Start'){if(battle.over)restartMission();else engage();}if(action==='Repair')startRepair();if(['Cannon','Missile','Rockets'].includes(action))fire();if(action==='Camera')changeView();if(action==='Sound')toggleSound();if(action==='Map')toggleMap();
  if(action==='Transform')tapSahur();if(action==='Roll')doRoll();if(action==='Zoom')toggleZoom();if(action==='Special')special();
  if(action==='Boost'){engage();keyBoost=true;}if(action==='Gun')startGun();
 }
@@ -13342,10 +13345,65 @@ function adaptive(raw){
  if(slow>=2&&i>0){targetHeight=levels[i-1];slow=0;fast=0;resize();}
  else if(fast>=9&&i<levels.length-1){targetHeight=levels[i+1];slow=0;fast=0;resize();}
 }
+// ===== The full map: M opens a chart of the ground around the vehicle, north up =====
+// The ground colours are the baked surface (roads and parks painted in), water is tinted by depth, and buildings are laid over as roofs.
+// Madrid is a tight barrio, so its chart covers 2 km; the open theatres show 4 km.
+const mapSpan=()=>MAP==='madrid'?2048:4096,bigMap=document.createElement('canvas'),mapBase=document.createElement('canvas'),mapCells=document.createElement('canvas');
+bigMap.id='bigMap';bigMap.hidden=true;bigMap.width=bigMap.height=1024;bigMap.setAttribute('role','img');bigMap.setAttribute('aria-label','Map');
+mapBase.width=mapBase.height=1024;
+$('scene').appendChild(bigMap);
+let mapOpen=false,mapAt=null,mapFor='',mapDrawn=-1;
+function toggleMap(open=!mapOpen){mapOpen=open;bigMap.hidden=!open;if(open){mapDrawn=-1;drawBigMap();}}
+function chartBase(cx,cz){
+ const span=mapSpan(),px=span/1024,n=span/8;mapCells.width=mapCells.height=n;const c=mapCells.getContext('2d'),img=c.createImageData(n,n),d=img.data;
+ for(let y=0;y<n;y++){const z=cz+(n/2-y-.5)*8;for(let x=0;x<n;x++){
+   const wx=cx+(x+.5-n/2)*8,k=((Math.round(wx/8)&1023)+(Math.round(z/8)&1023)*1024)*4,o=(y*n+x)*4,h=ground(wx,z);
+   if(h<0){const t=Math.min(1,-h/40);d[o]=66-28*t;d[o+1]=112-38*t;d[o+2]=128-22*t;}
+   else{d[o]=surfaceData[k];d[o+1]=surfaceData[k+1];d[o+2]=surfaceData[k+2];}
+   d[o+3]=255;}}
+ c.putImageData(img,0,0);
+ const g=mapBase.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(mapCells,0,0,1024,1024);
+ // Roofs: the real footprint where the map has one, the type's box otherwise.
+ const P=(b,lx,lz)=>[512+(wrapW(b.p[0]-cx)+lx*b.c+lz*b.s)/px,512-(wrapW(b.p[2]-cz)-lx*b.s+lz*b.c)/px];
+ let bi=-1;
+ for(const b of buildings){
+   bi++;const T=b.T;if(T.crush&&Math.max(T.hw,T.hd)<4)continue;
+   const dx=wrapW(b.p[0]-cx),dz=wrapW(b.p[2]-cz);if(Math.abs(dx)>span/2+60||Math.abs(dz)>span/2+60)continue;
+   const down=b.fallAt!==null,rings=T.src?T.src[6]:[[[-T.hw,-T.hd],[T.hw,-T.hd],[T.hw,T.hd],[-T.hw,T.hd]]];
+   g.beginPath();for(const ring of rings)ring.forEach(([a,q],i)=>{const [X,Y]=P(b,a,q);if(i)g.lineTo(X,Y);else g.moveTo(X,Y);});g.closePath();
+   g.fillStyle=down?'#8a7d70':T.src?['#9c6856','#a77256','#837475','#b08865'][bi%4]:'#6e6670';g.fill('evenodd');
+   g.strokeStyle='#2c2833';g.lineWidth=1;g.stroke();
+ }
+ // A faint grid every 500 m, aligned to the world.
+ g.fillStyle='rgba(30,26,36,.28)';
+ for(let v=Math.ceil((cx-span/2)/500)*500;v<cx+span/2;v+=500)g.fillRect(Math.round(512+(v-cx)/px),0,1,1024);
+ for(let v=Math.ceil((cz-span/2)/500)*500;v<cz+span/2;v+=500)g.fillRect(0,Math.round(512-(v-cz)/px),1024,1);
+}
+function drawBigMap(){
+ if(!mapOpen||!surfaceData)return;
+ const a=aircraft,key=MAP+'|'+buildings.length+'|'+buildings.reduce((n,b)=>n+(b.fallAt!==null),0);
+ if(!mapAt||key!==mapFor||Math.abs(wrapW(a.p[0]-mapAt[0]))>mapSpan()*.22||Math.abs(wrapW(a.p[2]-mapAt[1]))>mapSpan()*.22){mapAt=[Math.round(a.p[0]/64)*64,Math.round(a.p[2]/64)*64];mapFor=key;chartBase(mapAt[0],mapAt[1]);}
+ const g=bigMap.getContext('2d'),[cx,cz]=mapAt,u=mapSpan()/256;
+ g.setTransform(1,0,0,1,0,0);g.drawImage(mapBase,0,0);g.setTransform(4,0,0,4,0,0);
+ const at=p=>[128+wrapW(p[0]-cx)/u,128-wrapW(p[2]-cz)/u],inside=([x,y])=>x>3&&y>3&&x<253&&y<253;
+ // Contacts, the supply drop and the vehicle itself.
+ for(const e of enemies){if(!e.hp)continue;const q=at(e.p);if(inside(q))radarSymbol(g,e,q[0],q[1]);}
+ const target=supplyTarget();if(target){const q=at(target);if(inside(q))supplyPin(g,q[0],q[1]);}
+ const [x,y]=at(a.p),f=[Math.sin(a.yaw),-Math.cos(a.yaw)],r=[-f[1],f[0]];
+ const arrow=s=>[[x+f[0]*5*s,y+f[1]*5*s],[x+(-f[0]*3+r[0]*3)*s,y+(-f[1]*3+r[1]*3)*s],[x-f[0]*1.5*s,y-f[1]*1.5*s],[x+(-f[0]*3-r[0]*3)*s,y+(-f[1]*3-r[1]*3)*s]];
+ g.strokeStyle='rgba(255,203,116,'+(.9-.8*(clock*1.2%1))+')';g.lineWidth=.75;g.beginPath();g.arc(x,y,4+9*(clock*1.2%1),0,TAU);g.stroke();
+ poly(g,arrow(1.7),'#1d1a22');poly(g,arrow(1.2),'#ffcb74');
+ if(TANK&&Math.abs(angle(a.turret-a.yaw))>.05){const t=[Math.sin(a.turret),-Math.cos(a.turret)];g.fillStyle='#ffe2a8';for(let k=2;k<9;k++)g.fillRect(Math.round(x+t[0]*k),Math.round(y+t[1]*k),1,1);}
+ // Frame, title, north and scale.
+ rect(g,0,0,256,11,'rgba(34,38,50,.86)');txt(g,MAPS[MAP].name,4,3,'#ffe2a8');txt(g,keyName(bindings.Map||'KeyM')+' CLOSE',252,3,'#c4aa79','right');
+ rect(g,4,232,26,20,'rgba(34,38,50,.86)');txt(g,'N',15,235,'#ffcb74');poly(g,[[17,241],[14,249],[17,247],[20,249]],'#ffcb74');
+ const bar=Math.round(500/u);rect(g,246-bar,234,bar+6,18,'rgba(34,38,50,.86)');txt(g,'500 M',249-bar/2,237,'#ffe2a8','center');rect(g,249-bar,246,bar,1,'#ffe2a8');rect(g,249-bar,244,1,3,'#ffe2a8');rect(g,248,244,1,3,'#ffe2a8');
+ mapDrawn=clock;
+}
 function render(){
- if(!gl){softwareRender();drawOverlay();qaStats.frames++;return;}
+ if(!gl){softwareRender();drawOverlay();if(mapOpen&&clock-mapDrawn>.1)drawBigMap();qaStats.frames++;return;}
  gl.clearColor(.49,.46,.59,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
- use('world');gl.bindVertexArray(emptyVAO);gl.drawArrays(gl.TRIANGLES,0,3);drawTrees();drawClouds();drawEnemies();drawPlane();drawFX();drawOverlay();qaStats.frames++;
+ use('world');gl.bindVertexArray(emptyVAO);gl.drawArrays(gl.TRIANGLES,0,3);drawTrees();drawClouds();drawEnemies();drawPlane();drawFX();drawOverlay();if(mapOpen&&clock-mapDrawn>.1)drawBigMap();qaStats.frames++;
 }
 function frame(ts){
  if(!ready)return;
