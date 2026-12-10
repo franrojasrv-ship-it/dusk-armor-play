@@ -6733,8 +6733,22 @@ vec3 paletteAt(sampler3D lookup,vec3 col){
   return texelFetch(uPalette,ivec2(index,0),0).rgb;
 }
 vec3 pal(vec3 col){return paletteAt(uLookup,col);}
+// Night (Tel Aviv): everything sinks to a cold moonlit blue; only what gives light keeps its colour. uEmit says what counts as light:
+// 1 for fire, flashes and tracers (anything warm and bright), 2 for lit windows on a model (only the brightest warm yellows), 0 nothing.
+uniform float uNight,uEmit;
+vec3 nightC(vec3 c){
+  if(uNight<.5)return c;
+  float l=dot(c,vec3(.3,.55,.15)),m=max(c.r,c.g),w=m-c.b;
+  vec3 d=mix(vec3(l),c,.4)*vec3(.40,.48,.78)*.74;
+  float k=uEmit>1.5?smoothstep(.26,.36,w)*smoothstep(.55,.7,m):uEmit>.5?smoothstep(.12,.34,w)*smoothstep(.45,.75,m):0.;
+  return mix(d,c,k);
+}
 float h12(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h12(i),h12(i+vec2(1,0)),f.x),mix(h12(i+vec2(0,1)),h12(i+1.),f.x),f.y);}
+vec3 stars(vec3 rd){
+  vec2 q=floor(vec2(atan(rd.z,rd.x)*190.,rd.y*190.));
+  return vec3(.85,.88,1.)*step(.9965,h12(q))*smoothstep(.02,.25,rd.y);
+}
 float depthOf(float z){return FAR/(FAR-NEAR)-FAR*NEAR/((FAR-NEAR)*max(z,NEAR));}
 float planeShadow(vec3 p){
   float above=uJet.y-p.y;
@@ -6892,7 +6906,7 @@ void main(){
   float t=terrain(uCam,rd,min(FAR,ocean+.25));
   bool wet=ocean<t&&ocean<FAR;
   if(wet)t=ocean;
-  if(t>=FAR){vec3 c=sky(rd,true);pixel=vec4(paletteAt(uSkyLookup,c),1);gl_FragDepth=1.;return;}
+  if(t>=FAR){vec3 c=sky(rd,true);pixel=vec4(uNight>.5?pal(nightC(c)*.8+stars(rd)):paletteAt(uSkyLookup,c),1);gl_FragDepth=1.;return;}
   vec3 p=uCam+rd*t;vec3 col;
   float h=heightAt(p.xz);
   if(wet){col=water(p,rd,t,h);}
@@ -6907,7 +6921,7 @@ void main(){
   col=mix(col,vec3(.155,.179,.256),planeShadow(p)*.58);
   float fog=1.-exp(-pow(t/6970.,1.16));
   col=mix(col,haze(rd),fog*.89);
-  pixel=vec4(wet?paletteAt(uLakeLookup,col):pal(col),1.);gl_FragDepth=depthOf(t*dot(rd,uFront));
+  pixel=vec4(uNight>.5?pal(nightC(col)):wet?paletteAt(uLakeLookup,col):pal(col),1.);gl_FragDepth=depthOf(t*dot(rd,uFront));
 }
 
 </script>
@@ -6941,7 +6955,7 @@ void main(){
   vec3 col=value<.31?c1:value<.48?c2:value<.65?c3:value<.80?c4:c5;
   col=mix(col,vec3(.28,.31,.43),planeShadow(p)*.54);
   col=mix(col,mix(vec3(.72,.63,.75),vec3(.98,.769,.62),cg.z),.08+.42*min(1.,t/9600.));
-  pixel=vec4(pal(col),1);gl_FragDepth=depthOf(t*dot(ray,uFront));
+  pixel=vec4(pal(nightC(col)),1);gl_FragDepth=depthOf(t*dot(ray,uFront));
 }
 
 </script>
@@ -6956,7 +6970,7 @@ flat in vec3 norm;in vec3 vCol;uniform float uOutline,uVisibility,uFill;out vec4
 void main(){if(uVisibility<bayer())discard;if(uOutline>.5){pixel=vec4(.123,.133,.196,1);return;}
 float l=dot(normalize(norm),normalize(vec3(-.38,.82,.43)));
 vec3 c=l>.43?vCol:l>-.18?vCol*vec3(.82,.84,.9):vCol*vec3(.60,.64,.72);
-pixel=vec4(mix(c,vCol,uFill),1.);}
+pixel=vec4(nightC(mix(c,vCol,uFill)),1.);}
 
 </script>
 <script type="text/plain" id="treev">
@@ -6975,7 +6989,7 @@ void main(){
 
 </script>
 <script type="text/plain" id="treef">
-in vec3 vColor;out vec4 pixel;void main(){pixel=vec4(pal(vColor),1.);}
+in vec3 vColor;out vec4 pixel;void main(){pixel=vec4(pal(nightC(vColor)),1.);}
 
 </script>
 <script type="text/plain" id="particlev">
@@ -6995,7 +7009,7 @@ void main(){
  if(d>1.||vInk.a<bayer())discard;
  vec3 c=vInk.rgb;
  if(vShape.x>.5){if(d>.78)c*=vec3(.79,.78,.83);else if(uv.y+uv.x*.40>.35)c=mix(c,vec3(.93,.80,.73),.21);}
- pixel=vec4(pal(c),1.);
+ pixel=vec4(pal(nightC(c)),1.);
 }
 
 </script>
@@ -7005,7 +7019,7 @@ void main(){vColor=color;gl_Position=projectWorld(pos);}
 
 </script>
 <script type="text/plain" id="ribbonf">
-in vec4 vColor;out vec4 pixel;void main(){if(vColor.a<bayer())discard;pixel=vec4(vColor.rgb,1);}
+in vec4 vColor;out vec4 pixel;void main(){if(vColor.a<bayer())discard;pixel=vec4(nightC(vColor.rgb),1);}
 
 </script>
 <script>
@@ -7288,6 +7302,7 @@ function use(name){
  if(!gl)return {};const {p,loc}=programs[name];gl.useProgram(p);
  for(const [key,val] of [['uCam',cam.p],['uRight',cam.r],['uUp',cam.u],['uFront',cam.f],['uSun',sun],['uJet',aircraft.p]])if(loc[key]!=null)gl.uniform3fv(loc[key],val);
  if(loc.uRes!=null)gl.uniform2f(loc.uRes,size.w,size.h);
+ if(loc.uNight!=null)gl.uniform1f(loc.uNight,MAP==='city'?1:0);if(loc.uEmit!=null)gl.uniform1f(loc.uEmit,name==='particle'||name==='ribbon'?1:name==='object'?2:0);
  if(loc.uTime!=null)gl.uniform1f(loc.uTime,clock);if(loc.uTan!=null)gl.uniform1f(loc.uTan,cam.tan);if(loc.uYaw!=null)gl.uniform1f(loc.uYaw,aircraft.yaw);if(loc.uTank!=null)gl.uniform1f(loc.uTank,JET?0:HELI?2:BOAT?3:1);return loc;
 }
 function resize(){
