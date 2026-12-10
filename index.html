@@ -10988,7 +10988,8 @@ function desiredCamera(mode){
 let sightZoom=0,prevSightTan=.125;
 function toggleZoom(){if(!sighted()||view!==2)return;sightZoom=1-sightZoom;sfx('roll');}
 function cameraStep(dt){
- const a=aircraft;chaseYaw+=angle(a.turret-chaseYaw)*(1-Math.exp(-5.2*dt));chasePitch=approach(chasePitch,a.aimPitch,3.9,dt);chaseBank=approach(chaseBank,a.bank,3.2,dt);
+ const a=aircraft,look=TANK&&view!==0&&a.lookYaw!==undefined;syncAimLock();
+ chaseYaw+=angle((look?a.lookYaw:a.turret)-chaseYaw)*(1-Math.exp(-(look?12:5.2)*dt));chasePitch=approach(chasePitch,look?a.lookPitch:a.aimPitch,look?9:3.9,dt);chaseBank=approach(chaseBank,a.bank,3.2,dt);
  formView=approach(formView,Number(sahurMode),5.4,dt);
  if(a.cobra)a.cobra.cameraYaw+=angle(a.yaw-a.cobra.cameraYaw)*(1-Math.exp(-7*dt));
  if(a.cobra||a.rearView||a.cameraRear>.0001)a.cameraRear=approach(a.cameraRear||0,Number(!!a.rearView),5,dt);
@@ -11207,7 +11208,17 @@ function simulateTank(dt){
  aimTurret(dt);if(SK()==='mlrs')stepSalvo();
  cameraStep(dt);stepCombat(dt,previous);raidStep(dt,previous);stepEffects(dt,groundY);updateStores();updateAudio();
 }
-// Turret: the mouse is a stick. Outside the sight, height sets elevation; inside it both axes are rate-controlled and slow down at 12x.
+// Turret drive per ground vehicle: traverse and elevation speeds (rad/s) and gun limits (rad). Heavier turrets turn slower.
+const GUN_DRIVES={lynx:{trav:.79,elev:.52,lo:-.16,hi:.42},warden:{trav:.52,elev:.35,lo:-.16,hi:.42},bastion:{trav:.31,elev:.21,lo:-.1,hi:.35},
+ hydra:{trav:.44,elev:.26,lo:.02,hi:.64},jackal:{trav:1.05,elev:.7,lo:-.17,hi:.61},falke:{trav:.96,elev:.87,lo:-.1,hi:1.57}};
+function gunDrive(){return GUN_DRIVES[VEH().id]||GUN_DRIVES.warden;}
+// With the pointer locked the mouse turns the look line directly, as in a tank sim; the browser frees it on Esc.
+const aimLocked=()=>document.pointerLockElement===world;
+function wantAimLock(){return TANK&&engaged&&ready&&view!==0&&!!raid.hp;}
+function syncAimLock(){if(aimLocked()&&!wantAimLock())document.exitPointerLock?.();}
+document.addEventListener('mousemove',e=>{if(!aimLocked()||!TANK)return;const a=aircraft,k=view===2?(sightZoom?.0006:.0016):.0026;
+ if(a.lookYaw===undefined){a.lookYaw=a.turret;a.lookPitch=a.aimPitch||0;}a.lookYaw=angle(a.lookYaw+e.movementX*k);a.lookPitch=clamp(a.lookPitch-e.movementY*k,-.5,1.55);});
+// Turret: from above the mouse points it; otherwise the mouse lays a look line (locked pointer, or the cursor as a stick) and the gun chases it.
 function aimTurret(dt){
  const a=aircraft,tf=modF(playerMods,'turret',.55,.25),traverse=(Number(heldKeys.has('TurretRight'))-Number(heldKeys.has('TurretLeft')))*tf;
  const response=v=>Math.sign(v)*Math.pow(Math.max(0,Math.abs(v)-.06)/.94,1.4);
@@ -11216,14 +11227,18 @@ function aimTurret(dt){
  if(view===0){
    const xx=steering.x,yy=-steering.y,magnitude=Math.hypot(xx,yy);
    if(magnitude>.06){const goal=Math.atan2(xx*size.w/size.h,yy),delta=angle(goal-a.turret);a.turret=angle(a.turret+clamp(delta*4,-1.6,1.6)*tf*dt);}
-   a.turret=angle(a.turret+traverse*1.1*dt);a.elev=approach(a.elev,.05,3,dt);
- }else if(view===2){
-   const k=sightZoom?.32:1;
-   a.turret=angle(a.turret+(response(steering.x)*.95*tf+traverse*.7)*k*dt);
-   a.elev=clamp(a.elev-response(steering.y)*.32*k*dt,mlrs?lo:-.12,hi);
+   a.turret=angle(a.turret+traverse*1.1*dt);a.elev=approach(a.elev,.05,3,dt);a.lookYaw=a.turret;a.lookPitch=a.aimPitch;
  }else{
-   a.turret=angle(a.turret+(response(steering.x)*1.55*tf+traverse*1.1)*dt);
-   a.elev=approach(a.elev,clamp(.05-steering.y*(flak?1.6:.36),lo,hi),4,dt);
+   // The mouse lays a look line (the camera follows it); turret and gun chase it at this vehicle's own drive speeds and stop at its limits.
+   const D=gunDrive(),k=view===2&&sightZoom?.32:1;
+   if(a.lookYaw===undefined){a.lookYaw=a.turret;a.lookPitch=a.aimPitch||0;}
+   if(!aimLocked()){
+     if(view===2){a.lookYaw=angle(a.lookYaw+response(steering.x)*.95*k*dt);a.lookPitch-=response(steering.y)*.32*k*dt;}
+     else{a.lookYaw=angle(a.lookYaw+response(steering.x)*1.55*dt);a.lookPitch=approach(a.lookPitch,.05-steering.y*(flak?1.6:.36),4,dt);}
+   }
+   a.lookYaw=angle(a.lookYaw+traverse*1.1*dt);a.lookPitch=clamp(a.lookPitch,-.5,1.55);
+   const turn=angle(a.lookYaw-a.turret),step=D.trav*tf*dt;a.turret=angle(a.turret+clamp(turn,-step,step));
+   const want=clamp(a.elev+a.lookPitch-(a.aimPitch||0),D.lo,D.hi),es=D.elev*tf*dt;a.elev=clamp(a.elev+clamp(want-a.elev,-es,es),D.lo,D.hi);
  }
  a.recoil=approach(a.recoil,0,5,dt);
  tankFrames();
@@ -12238,6 +12253,9 @@ function combatOverlay(){
    if(rp){const [x,y]=rp.map(Math.round),ready=clock>=aircraft.nextShot&&reload.some(t=>t<=clock),c=ready?hudInk:'#d9a07c';
      ring(g,x,y,6,'#2c2932',20);ring(g,x,y,5,c,20);rect(g,x,y,1,1,c);line(g,x-11,y,x-8,y,c);line(g,x+8,y,x+11,y,c);line(g,x,y+8,x,y+11,c);
      txt(g,String(Math.round(aircraft.aimRange)).padStart(4,'0'),x,y+14,c,'center');}}
+ // Where the mouse wants the gun: a small open square the reticle above chases at the turret's speed.
+ if(TANK&&view!==0&&cam.panel<.5&&aircraft.lookYaw!==undefined){const a=aircraft,cp=Math.cos(a.lookPitch),rp=projectDir([Math.sin(a.lookYaw)*cp,Math.sin(a.lookPitch),Math.cos(a.lookYaw)*cp]);
+   if(rp){const [x,y]=rp.map(Math.round);for(const [dx,dy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){line(g,x+dx*3,y+dy*3,x+dx*3,y+dy*1,'#f4ead2');line(g,x+dx*3,y+dy*3,x+dx*1,y+dy*3,'#f4ead2');}}}
  rect(g,pad,9,80,24,'#252734');rect(g,pad,9,2,24,active.length?'#e29075':'#a6bfa0');
  const text=active.length?'HOSTILES '+String(active.length).padStart(2,'0'):'SECTOR CLEAR';
  txt(g,'KILLS '+String(combat.defeats).padStart(2,'0'),pad+6,13,active.length?threatInk:'#c8ddab');if(!battle.on&&waves.n)txt(g,'WAVE '+waves.n,pad+75,13,ivory,'right');
@@ -13789,6 +13807,7 @@ world.addEventListener('mousedown',e=>{
  // Jet: click rolls, hold boosts, RMB launches. Tank, boat, heli: LMB fires the main weapon, RMB holds the gun.
  if(jetStick()){if(e.button===0){leftDown=true;downAt=clock;}else if(e.button===2)fire();}
  else if(e.button===0){armHeld=true;fire();}else if(e.button===2)startGun();
+ if(wantAimLock()&&!aimLocked())try{const p=world.requestPointerLock?.();p?.catch?.(()=>{});}catch(_){}
 });
 window.addEventListener('mouseup',e=>{if(e.button===0)armHeld=false;if(jetStick()){if(e.button===0&&leftDown){if(clock-downAt<=.19)doRoll();leftDown=false;}}else if(e.button===2)raid.held=false;});
 world.addEventListener('wheel',e=>{if(!sighted()||view!==2)return;e.preventDefault();const z=e.deltaY<0?1:0;if(z!==sightZoom)toggleZoom();},{passive:false});
@@ -14302,7 +14321,7 @@ function updateInfo(){
  ['SPEED','ARMOR','FIREPOWER'].forEach((label,k)=>{const row=document.createElement('div');row.className='wtStat';const t=document.createElement('span');t.textContent=label;const track=document.createElement('span');track.className='track';const fill=document.createElement('span');fill.style.width=Math.round(v.stats[k]*100)+'%';track.appendChild(fill);row.append(t,track);bars.appendChild(row);});
  const list=$('infoList');list.textContent='';
  const add=(k,val)=>{const a=document.createElement('dt'),b=document.createElement('dd');a.textContent=k;b.textContent=val;list.append(a,b);};
- add('CLASS',v.secret?'SECRET':v.mass<.9?'LIGHT':v.mass>1.2?'HEAVY':'MEDIUM');add('RELOAD',v.flak?'NONE':v.reload.toFixed(1)+' S');
+ add('CLASS',v.secret?'SECRET':v.mass<.9?'LIGHT':v.mass>1.2?'HEAVY':'MEDIUM');add('RELOAD',v.flak?'NONE':v.reload.toFixed(1)+' S');if(GUN_DRIVES[v.id])add('TRAVERSE',Math.round(GUN_DRIVES[v.id].trav*180/Math.PI)+'°/S');
  add('WEAPON',v.id==='su47'?'MISSILES':v.flak?'TWIN 35 MM':w?(armPick[v.id]?w.name:w.std):(SECRET_TAGS[v.kind]||['STANDARD'])[0]);add('SKIN',v.id==='su47'?'BERKUT BLACK':sk?SKINS[sk].name:'STANDARD');add('COMMANDER',HERO().name);add('MAP',MAPS[MAP].name);
  if(MAP==='madrid'){
    add('MAP DATA','© OpenStreetMap contributors');
