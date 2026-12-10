@@ -8501,9 +8501,106 @@ function initEnemyModels(){
  enemyModels={croc:crocodilePlane(),goose:goosePlane(),boat:patrolBoat(),base:outpost(),ruins:outpost(true),blades:blades.finish()};initBuildings();
 }
 
+// ===== A war in the distance: dogfights, flak, ack-ack, bombers and artillery, for the look and the sound only =====
+// None of it can be hit, hurts anyone or anything, shows on the radar or counts for the score: it lives around the camera and is only drawn.
+const warSky={last:null,fights:[],puffs:[],booms:[],bullets:[],bombs:[],falls:[],shells:[],guns:[],bombers:null,t:{flak:3,boom:6,ack:4,bombers:25,shell:9}};
+const warRand=(a,b)=>a+Math.random()*(b-a),warAround=(c,r0,r1)=>{const a=Math.random()*TAU,r=warRand(r0,r1);return [c[0]+Math.sin(a)*r,c[2]+Math.cos(a)*r];};
+const warFar=(x,z,d)=>Math.hypot(x-aircraft.p[0],z-aircraft.p[2])>d;
+const warFloor=(x,z)=>Math.max(0,ground(x,z));
+// A distant thump, arriving as late as the sound would; flak pops higher and shorter, an incoming shell whistles down.
+function warSound(kind,dist){
+ if(!sound.enabled||!sound.ac||!sound.noise)return;const ac=sound.ac,t=ac.currentTime+Math.min(6,dist/340),g=ac.createGain(),f=ac.createBiquadFilter();
+ if(kind==='whistle'){const o=ac.createOscillator();o.type='sine';o.frequency.setValueAtTime(1500,ac.currentTime);o.frequency.exponentialRampToValueAtTime(380,ac.currentTime+1.6);
+   g.gain.setValueAtTime(.0001,ac.currentTime);g.gain.exponentialRampToValueAtTime(.025*clamp(600/dist,.25,1),ac.currentTime+1.2);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+1.65);
+   o.connect(g).connect(sound.master);o.onended=()=>{o.disconnect();g.disconnect();};o.start();o.stop(ac.currentTime+1.7);return;}
+ const s=ac.createBufferSource(),len=kind==='flak'?.35:1.5,vol=(kind==='big'?.2:kind==='flak'?.05:.12)*clamp(700/dist,.12,1);s.buffer=sound.noise;s.loop=true;
+ f.type='lowpass';f.frequency.setValueAtTime(kind==='flak'?900:260,t);f.frequency.exponentialRampToValueAtTime(kind==='flak'?240:70,t+len);
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+len);
+ s.connect(f).connect(g).connect(sound.master);s.onended=()=>{s.disconnect();f.disconnect();g.disconnect();};s.start(t);s.stop(t+len+.05);
+}
+function warBoom(x,z,scale=1,y=null){
+ const g=warFloor(x,z),wet=ground(x,z)<0;warSky.booms.push({p:[x,y??g,z],age:0,scale,air:y!==null,wet});if(warSky.booms.length>24)warSky.booms.shift();
+ warSound(y!==null?'flak':scale>1.3?'big':'boom',length(sub([x,y??g,z],cam.p)));
+}
+function warFight(){
+ const [x,z]=warAround(cam.p,900,2000),R=warRand(180,320),dir=Math.random()<.5?-1:1;
+ return {c:[x,z],alt:warFloor(x,z)+warRand(220,480),R,dir,w:dir*warRand(85,110)/R,a:Math.random()*TAU,ttl:warRand(18,40),fire:warRand(1,4),burst:0,kinds:Math.random()<.5?['croc','goose']:['goose','croc']};
+}
+function warPlane(f,a){const p=[f.c[0]+Math.cos(a)*f.R,f.alt+28*Math.sin(2*a+f.c[0]),f.c[1]+Math.sin(a)*f.R];return p;}
+function warStep(){
+ const W=warSky,dt=W.last===null||clock<W.last?0:Math.min(.1,clock-W.last);W.last=clock;if(!dt||!engaged)return;
+ const C=cam.p;
+ // Dogfights: two pairs circling far off, the chaser firing bursts, until one goes down in smoke.
+ while(W.fights.length<2)W.fights.push(warFight());
+ W.fights.forEach((f,i)=>{
+   f.a+=f.w*dt;f.ttl-=dt;f.fire-=dt;
+   if(Math.hypot(f.c[0]-C[0],f.c[1]-C[2])>3200){W.fights[i]=warFight();return;}
+   if(f.fire<0){f.burst=.7;f.fire=warRand(1.5,4);}
+   if(f.burst>0){f.burst-=dt;const from=warPlane(f,f.a-.32*f.dir),to=warPlane(f,f.a),d=unit(sub(to,from));
+     if(Math.random()<dt*14)W.bullets.push({p:madv(from,d,8),v:mul(add(d,[warRand(-.03,.03),warRand(-.03,.03),warRand(-.03,.03)]),620),age:0,life:.9,ink:'ffd27a',drop:0});}
+   if(f.ttl<0){const p=warPlane(f,f.a),q=warPlane(f,f.a+.02*f.dir);W.falls.push({p,v:mul(unit(sub(q,p)),70),age:0,trail:[],kind:f.kinds[0]});warBoom(p[0],p[2],.8,p[1]);W.fights[i]=warFight();}
+ });
+ for(let i=W.falls.length-1;i>=0;i--){const f=W.falls[i];f.age+=dt;f.v[1]-=9.8*dt;f.p=madv(f.p,f.v,dt);
+   if((f.trail.at(-1)?.t??-1)<f.age-.12)f.trail.push({p:f.p.slice(),t:f.age});if(f.trail.length>40)f.trail.shift();
+   if(f.p[1]<warFloor(f.p[0],f.p[2])){warBoom(f.p[0],f.p[2],1.4);W.falls.splice(i,1);}}
+ // Flak: dark puffs bursting in clusters, thicker round the bombers.
+ if((W.t.flak-=dt)<0){W.t.flak=warRand(.5,1.6);const B=W.bombers,[x,z]=B?[B.p[0]+warRand(-200,200),B.p[2]+warRand(-200,200)]:warAround(C,800,2200);const y=B?B.p[1]+warRand(-60,60):warFloor(x,z)+warRand(260,620);
+   for(let k=0,n=1+Math.floor(Math.random()*3);k<n;k++){const P=[x+warRand(-40,40),y+warRand(-25,25),z+warRand(-40,40)];W.puffs.push({p:P,age:-k*.18});}
+   warSound('flak',Math.hypot(x-C[0],y-C[1],z-C[2]));if(W.puffs.length>60)W.puffs.splice(0,W.puffs.length-60);}
+ // Ack-ack: a gun on the ground hosing tracer up into the dusk.
+ if((W.t.ack-=dt)<0){W.t.ack=warRand(2,5);const [x,z]=warAround(C,900,2000),g=warFloor(x,z);if(ground(x,z)>0)W.guns.push({p:[x,g+1,z],aim:[warRand(-.5,.5),1,warRand(-.5,.5)],left:warRand(1,2.5),next:0,ink:Math.random()<.5?'ff8a5a':'b7f08a'});}
+ for(let i=W.guns.length-1;i>=0;i--){const g=W.guns[i];g.left-=dt;g.next-=dt;g.aim[0]+=Math.sin(clock*1.3+i)*dt*.2;
+   if(g.next<0){g.next=.08;W.bullets.push({p:g.p.slice(),v:mul(unit(add(g.aim,[warRand(-.02,.02),0,warRand(-.02,.02)])),480),age:0,life:1.7,ink:g.ink,drop:1});}
+   if(g.left<0)W.guns.splice(i,1);}
+ for(let i=W.bullets.length-1;i>=0;i--){const b=W.bullets[i];b.age+=dt;b.v[1]-=9.8*b.drop*dt;b.p=madv(b.p,b.v,dt);if(b.age>b.life)W.bullets.splice(i,1);}
+ if(W.bullets.length>160)W.bullets.splice(0,W.bullets.length-160);
+ // Shelling far off, and now and then a formation of bombers crossing high, their sticks of bombs falling well away from you.
+ if((W.t.boom-=dt)<0){W.t.boom=warRand(2.5,7);const [x,z]=warAround(aircraft.p,700,2200);warBoom(x,z,warRand(.8,1.3));}
+ if(!W.bombers&&(W.t.bombers-=dt)<0){
+   const side=Math.random()<.5?-1:1,h=Math.random()*TAU,dx=Math.sin(h),dz=Math.cos(h),off=warRand(650,1100)*side;
+   const start=[C[0]-dx*2600+dz*off,0,C[2]-dz*2600-dx*off];start[1]=Math.max(warFloor(start[0],start[2]),warFloor(C[0],C[2]))+warRand(520,700);
+   W.bombers={p:start,d:[dx,0,dz],run:5200,drop:warRand(1,3)};
+ }
+ if(W.bombers){const B=W.bombers;B.p=madv(B.p,B.d,80*dt);B.run-=80*dt;B.drop-=dt;
+   if(B.drop<0){B.drop=warRand(.5,1.1);const slot=Math.floor(Math.random()*5),o=[[0,0],[-24,-22],[24,-22],[-48,-44],[48,-44]][slot],P=[B.p[0]+B.d[2]*o[0]+B.d[0]*o[1],B.p[1]-3,B.p[2]-B.d[0]*o[0]+B.d[2]*o[1]];W.bombs.push({p:P,v:mul(B.d,80),age:0});}
+   if(B.run<0){W.bombers=null;W.t.bombers=warRand(35,70);}}
+ for(let i=W.bombs.length-1;i>=0;i--){const b=W.bombs[i];b.age+=dt;b.v[1]-=9.8*dt;b.p=madv(b.p,b.v,dt);
+   if(b.p[1]<warFloor(b.p[0],b.p[2])){if(warFar(b.p[0],b.p[2],380))warBoom(b.p[0],b.p[2],1.5);W.bombs.splice(i,1);}}
+ // Artillery: a shell screams in on a steep arc and bursts on the ground, never close enough to touch you.
+ if((W.t.shell-=dt)<0){W.t.shell=warRand(6,16);const [x,z]=warAround(aircraft.p,260,900),h=Math.random()*TAU,T=warRand(2.2,3);
+   const g=warFloor(x,z),start=[x-Math.sin(h)*420,g+260,z-Math.cos(h)*420];W.shells.push({p:start,v:[(x-start[0])/T,(g-start[1])/T+4.9*T,(z-start[2])/T],age:0,trail:[]});
+   warSound('whistle',Math.hypot(x-aircraft.p[0],z-aircraft.p[2]));}
+ for(let i=W.shells.length-1;i>=0;i--){const s=W.shells[i];s.age+=dt;s.v[1]-=9.8*dt;s.p=madv(s.p,s.v,dt);s.trail.push(s.p.slice());if(s.trail.length>8)s.trail.shift();
+   if(s.p[1]<warFloor(s.p[0],s.p[2])){warBoom(s.p[0],s.p[2],1.1);W.shells.splice(i,1);}}
+ for(const L of [W.puffs,W.booms])for(let i=L.length-1;i>=0;i--){L[i].age+=dt;if(L[i].age>(L===W.puffs?3.5:L[i].air?2:9))L.splice(i,1);}
+}
+// The aircraft themselves, drawn with the other models.
+function warModels(){
+ warStep();if(!engaged)return;const W=warSky;
+ const draw=(kind,p,f,bank)=>{const m=enemyModels[kind];if(!m)return;const d=dot(sub(p,cam.p),cam.f);if(d<20||d>3600)return;objectDraw(m,p,basis(Math.atan2(f[0],f[2]),Math.asin(clamp(f[1],-1,1)),bank));};
+ for(const f of W.fights)for(const [k,off] of [[0,0],[1,-.32*f.dir]]){const a=f.a+off,p=warPlane(f,a),q=warPlane(f,a+.01*f.dir);draw(f.kinds[k],p,unit(sub(q,p)),-.7*f.dir);}
+ for(const f of W.falls)draw(f.kind,f.p,unit(f.v),f.age*3);
+ if(W.bombers){const B=W.bombers;for(const [a,b] of [[0,0],[-24,-22],[24,-22],[-48,-44],[48,-44]])draw('goose',[B.p[0]+B.d[2]*a+B.d[0]*b,B.p[1]+Math.sin(clock+a)*.6,B.p[2]-B.d[0]*a+B.d[2]*b],B.d,0);}
+}
+// Fire, smoke, flak and tracer, drawn with the other effects.
+function warFX(){
+ if(!engaged)return;const W=warSky,px=q=>Math.max(.25,length(sub(q,cam.p))*cam.tan/size.h*1.6);
+ for(const b of W.bullets){const tail=madv(b.p,unit(b.v),-Math.min(40,b.age*600)),w=px(b.p);band(tail,b.p,w*.5,w,color(b.ink),.05,.95);}
+ for(const s of W.shells){for(let k=1;k<s.trail.length;k++){const w=px(s.trail[k]);band(s.trail[k-1],s.trail[k],w*.4,w*.7,color('ffe0a0'),.1*k,.12*k);}}
+ for(const b of W.bombs)sprite(b.p,px(b.p)*1.4,px(b.p)*1.4,color('2b2a30'),.9);
+ for(const f of W.falls){f.trail.forEach((s,k)=>{const age=f.age-s.t;sprite(s.p,4+age*5,4+age*5,color(k>f.trail.length-4?'f4a863':'4b4248'),(1-age/5)*.7,.9,k);});sprite(f.p,5,5,color('ffb35c'),.95);}
+ for(const p of W.puffs){if(p.age<0)continue;const t=p.age,s=12+t*7;if(t<.15)sprite(p.p,18,18,color('ffd28a'),1);sprite(p.p,s,s*.85,color('3d363d'),(1-t/3.5)*.85,.9,p.p[0]);}
+ for(const b of W.booms){
+   const t=b.age,S=b.scale*(b.air?14:26);
+   if(t<.25)sprite(madv(b.p,[0,1,0],S*.4),S*2.4,S*2,color('ffedb4'),1-t/.25);
+   if(t<1.4)for(let i=0;i<4;i++){const a=i*2.399,r=S*(.4+t*.9);sprite([b.p[0]+Math.cos(a)*r*.5,b.p[1]+S*.5+t*S*.6,b.p[2]+Math.sin(a)*r*.5],r*.9,r*.8,color(b.wet?'d9e4e6':i%2?'e88354':'f4a863'),(1-t/1.4)*.95,.9,a);}
+   if(!b.air)for(let i=0;i<6;i++){const k=i/6,rise=Math.min(1,t/6)*S*4*k+S*.6,r=S*(.7+t*.2+k*.7);sprite([b.p[0]+Math.sin(i*1.7+t*.2)*S*.3,b.p[1]+rise,b.p[2]+Math.cos(i*1.7)*S*.3],r,r*.85,color(b.wet?'c8d3d6':i%2?'4b4248':'5e5358'),Math.min(1,t*2)*(1-t/9)*.75,.9,i);}
+ }
+}
+
 function drawEnemies(){
  if(!enemyModels)return;drawRaidModels();
- use('object');
+ use('object');warModels();
  for(const e of [...enemies,...allies]){
    if(e.kind==='boss')continue;const local=sub(e.p,cam.p),depth=dot(local,cam.f),extent=e.kind==='base'?48:e.kind==='gunboat'?40:29;
    if(depth< -extent||depth>2350||Math.abs(dot(local,cam.r))>Math.max(0,depth)*cam.tan*size.w/size.h+extent||
@@ -12704,7 +12801,7 @@ function coneFlame(center,B,len,rad,heat){
 }
 function drawFX(){
  if(gl)gl.depthMask(false);const a=aircraft;
- drawCombatFX();drawContrails();drawTempleRay();
+ drawCombatFX();warFX();drawContrails();drawTempleRay();
  const tread=color('6b5552');
  if(JET)for(let k=0;k<2;k++){
    const trail=tipTrails[k];for(let j=1;j<trail.length;j++){
