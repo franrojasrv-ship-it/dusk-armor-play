@@ -8801,7 +8801,7 @@ function giantPose(g){
  return {P,B,legs,arms,cB,muzzle:madv(gun.el,cB.f,23*GS),mg:madv(madv(madv(P,B.r,-14.5*GS),B.u,17.4*GS),B.f,13*GS)};
 }
 // The cross streets they march along, from the beach on the west to the far edge of the city; the player's own street is left clear.
-const GIANT_LANES=[-1464,-1024,-584,32,472],GIANT_START=[-1150,-640,-930,-470,-1050],GIANT_SEA=-1250,GIANT_END=1250;
+const GIANT_LANES=[-1464,-1024,-584,32,472],GIANT_START=[-1150,-640,-930,-60,-1050],GIANT_SEA=-1250,GIANT_END=1250;
 function giantSpawn(){
  const W=giants;W.walkers=GIANT_LANES.map((z,i)=>({x:GIANT_START[i],z,yaw:Math.PI/2,phase:Math.random()*TAU,speed:warRand(2.8,3.6),mg:warRand(2,5),gun:warRand(3,8),burst:0,aim:null}));
  W.walkers.push({x:PUNCH_X,z:BREACH_Z,yaw:Math.PI/2,phase:Math.PI/2,speed:3.2,mg:warRand(2,5),gun:warRand(3,8),burst:0,aim:null,breaker:true,state:'punch',punch:0});
@@ -8820,11 +8820,12 @@ function giantTarget(g){
  return null;
 }
 function giantStep(dt){
- shipsStep(dt);wallStep(dt);const W=giants,S=warSky;if(!W.walkers.length)giantSpawn();W.t=(W.t||0)+dt;railStep(dt);
+ shipsStep(dt);wallStep(dt);const W=giants,S=warSky;if(!W.walkers.length)giantSpawn();W.t=(W.t||0)+dt;railStep(dt);landingStep();
  for(const g of W.walkers){
    if(g.state==='punch'){wallPunch(g,dt);continue;}
    // Out of the surf and east along its street; past the far edge of the city the next one rises out of the sea.
-   const was=Math.sin(g.phase);g.phase+=g.speed/(20*GS)*TAU*dt;g.x+=Math.sin(g.yaw)*g.speed*dt;if(g.x>GIANT_END){g.x=GIANT_SEA;if(g.breaker)wallRepair();}
+   if(g.route){const w=Math.atan2(g.route[0]-g.x,g.route[1]-g.z),near=Math.hypot(g.route[0]-g.x,g.route[1]-g.z);g.yaw=angle(g.yaw+clamp(angle(w-g.yaw),-.3*dt,.3*dt));if(near<6){g.speed=0;}}
+   const was=Math.sin(g.phase);g.phase+=g.speed/(20*GS)*TAU*dt;g.x+=Math.sin(g.yaw)*g.speed*dt;if(g.route)g.z+=Math.cos(g.yaw)*g.speed*dt;if(g.x>GIANT_END){g.x=GIANT_SEA;if(g.breaker)wallRepair();}
    if(g.breaker&&!seawall.broken&&g.x>=PUNCH_X){g.x=PUNCH_X;g.state='punch';g.punch=0;g.phase=Math.PI/2;}
    if(Math.sign(Math.sin(g.phase))!==Math.sign(was))warSound('boom',Math.hypot(g.x-cam.p[0],g.z-cam.p[2])*1.4);
    const pose=giantPose(g);for(const L of pose.legs)giantCrush(L.foot[0],L.foot[2],9);giantCrush(pose.P[0],pose.P[2],18);
@@ -8838,7 +8839,7 @@ function giantStep(dt){
  }
 }
 function giantDraw(){
- shipsDraw();keepDraw();wallDraw();railDraw();const W=giants;if(!W.meshes)W.meshes=giantMeshes();const M=W.meshes;
+ shipsDraw();keepDraw();landingDraw();statueDraw();wallDraw();railDraw();const W=giants;if(!W.meshes)W.meshes=giantMeshes();const M=W.meshes;
  const vis=p=>{const d=dot(sub(p,cam.p),cam.f);return d>-80&&d<4200;};
  for(const g of W.walkers){const q=giantPose(g);if(!vis(q.P))continue;
    objectDraw(M.body,q.P,gsB(q.B));for(const L of q.legs){objectDraw(M.thigh,L.hip,gsB(L.tB));objectDraw(M.shin,L.knee,gsB(L.sB));}
@@ -8852,7 +8853,7 @@ function giantDraw(){
 // it ploughed up, among craters and heaps of earth and rubble.
 function giantWrecks(){
  const W=giants,out=[],me=aircraft.p,offLane=z=>wallGaps().every(l=>Math.abs(z-l)>95),far=(x,z)=>Math.hypot(x-me[0],z-me[2])>180&&out.every(w=>Math.hypot(w.p[0]-x,w.p[2]-z)>450);
- keepSetup();const tall=buildings.filter(b=>b.fallAt===null&&b.T.h>=38&&!W.keep.has(b)&&b.p[0]>-300&&b.p[0]<900&&offLane(b.p[2])).sort((a,b)=>hash(a.p[0],a.p[2],5)-hash(b.p[0],b.p[2],5));
+ keepSetup();const tall=buildings.filter(b=>b.fallAt===null&&b.T.h>=38&&!W.keep.has(b)&&!(Math.abs(b.p[0]-636)<130&&Math.abs(b.p[2]+276)<120)&&b.p[0]>-300&&b.p[0]<900&&offLane(b.p[2])).sort((a,b)=>hash(a.p[0],a.p[2],5)-hash(b.p[0],b.p[2],5));
  for(const b of tall){if(out.length>=2)break;
    for(const [dx,dz,ext] of [[b.c,-b.s,b.T.hw],[-b.c,b.s,b.T.hw],[b.s,b.c,b.T.hd],[-b.s,-b.c,b.T.hd]]){
      const x=b.p[0]+dx*(ext+40),z=b.p[2]+dz*(ext+40),g=ground(x,z);
@@ -9132,24 +9133,200 @@ function bannerDraw(){
  if(!q.length)return;const L=use('banner');if(!W.banGL)return;gl.uniform1i(L.uBan,13);gl.bindVertexArray(W.banVao);gl.bindBuffer(gl.ARRAY_BUFFER,W.banBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,new Float32Array(q));
  const cull=gl.isEnabled(gl.CULL_FACE);gl.disable(gl.CULL_FACE);gl.drawArrays(gl.TRIANGLES,0,q.length/5);if(cull)gl.enable(gl.CULL_FACE);gl.bindVertexArray(null);gl.useProgram(prev);
 }
+// ===== The square at point B: a paved plaza where two blocks stood, with a fountain in the middle — six children dancing in a
+// ring around a crocodile, in weathered plaster — and the giant the rail cannon brings down lies in front of it.
+const PLAZA=[116,-232],statue={mesh:null};
+function inPlaza(x,z){return Math.abs(x-PLAZA[0])<54&&Math.abs(z-PLAZA[1])<90;}
+function statueMesh(){
+ const m=new Mesh(),P='cfc8b8',S='aaa395',D='8e887b',C='b7b09f',W='3d4a52';
+ // Rotated box: corners turned round y by yaw about (cx,cz).
+ const rb=(cx,cy,cz,yaw,x0,x1,y0,y1,z0,z1,top,side,pitch=0)=>{const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+   const V=(x,y,z)=>{const y2=y*cp-z*sp,z2=y*sp+z*cp;return [cx+x*c+z2*s,cy+y2,cz-x*s+z2*c];};
+   const q=[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]].map(a=>V(...a)),mid=V((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);
+   for(const [i,col] of [[[3,2,6,7],top],[[0,1,5,4],side],[[0,1,2,3],side],[[4,5,6,7],side],[[0,3,7,4],side],[[1,2,6,5],side]]){const pts=i.map(k=>q[k]);const cen=pts.reduce((a,b)=>add(a,mul(b,.25)),[0,0,0]);m.face(pts,col,sub(cen,mid));}};
+ const bar=(A,B,w,col)=>{const d=sub(B,A),L=length(d),yaw=Math.atan2(d[0],d[2]),pitch=-Math.asin(clamp(d[1]/L,-1,1));rb(A[0],A[1],A[2],yaw,-w,w,-w,w,0,L,col,col,pitch);};
+ // The round basin: a stepped rim, water, and a low island of rock in the middle.
+ mkCyl(m,0,0,0,.5,15,D,20);mkCyl(m,0,0,.5,1.6,14,S,20);discY(m,0,1.25,0,13.2,W,20);mkCyl(m,0,0,1.2,2.2,5,D,10,4.2);
+ // The crocodile on the island, jaws open to the sky.
+ rb(0,2.2,0,.4,-1.3,1.3,0,1.2,-4,3,C,S);rb(0,2.2,0,.4,-.9,.9,0,.9,-7,-4,C,S);rb(0,2.2,0,.4,-.5,.5,0,.6,-9.5,-7,C,S);
+ rb(0,2.2,0,.4,-.9,.9,.2,.9,3,6.4,C,S);rb(0,2.9,0,.4,-.85,.85,0,.55,3.2,6.2,C,S,-.55);
+ for(const [x,z] of [[-1.5,2],[1.5,2],[-1.5,-2.5],[1.5,-2.5]])rb(0,2.2,0,.4,x-.35,x+.35,-.6,.5,z-.5,z+.5,C,S);
+ // Six children in a ring, each in a short dress, facing out, legs kicked as they dance; their arms meet hand in hand.
+ const R=8.2,hands=[];
+ for(let i=0;i<6;i++){const a=i/6*TAU+.3,x=Math.sin(a)*R,z=Math.cos(a)*R,yaw=a,lean=.12*Math.sin(i*2.1);
+   const kick=i%2?.5:-.35;rb(x,1.6,z,yaw,-.75,-.25,0,2.3,-.25,.25,P,S,kick*.5);rb(x,1.6,z,yaw,.25,.75,0,2.3,-.25,.25,P,S,-kick);
+   mkCyl(m,x,z,3.4,5,1.2,P,8,.75);rb(x,5,z,yaw,-.75,.75,0,1.9,-.45,.45,P,S,lean);rb(x,6.9,z,yaw,-.2,.2,0,.4,-.2,.2,P,S);
+   rb(x,7.3,z,yaw,-.62,.62,0,1.15,-.6,.6,P,S);rb(x,8.25,z,yaw,-.68,.68,0,.35,-.66,.66,S,S);
+   const sh=s=>[x+Math.cos(a)*s*.85,6.6,z-Math.sin(a)*s*.85];hands.push([sh(1),sh(-1)]);}
+ for(let i=0;i<6;i++){const A=hands[i][0],B=hands[(i+1)%6][1],H=add(mul(add(A,B),.5),[0,-.9,0]);bar(A,H,.24,P);bar(B,H,.24,P);}
+ // Four lamp posts and benches at the corners of the square.
+ for(const [x,z] of [[-36,-70],[36,-70],[-36,70],[36,70]]){mkCyl(m,x,z,0,7,.25,'3a3c3e',6);mkBox(m,x-.7,x+.7,7,7.8,z-.7,z+.7,'ffcf8a','3a3c3e','3a3c3e');mkBox(m,x-3,x+3,0,1,z+(z>0?-3:2),z+(z>0?-2:3),'6a5440','5a4636','5a4636');}
+ return m.finish();
+}
+function statueDraw(){
+ if(MAP!=='city')return;const g=ground(PLAZA[0],PLAZA[1]),p=[PLAZA[0],g,PLAZA[1]],d=dot(sub(p,cam.p),cam.f);if(d<-60||d>3600)return;
+ if(!statue.mesh)statue.mesh=statueMesh();const cull=gl.isEnabled(gl.CULL_FACE);gl.disable(gl.CULL_FACE);objectDraw(statue.mesh,p,{r:[1,0,0],u:[0,1,0],f:[0,0,1]});if(cull)gl.enable(gl.CULL_FACE);
+}
+// Where the burning giant must stand so that, falling on its face toward the fountain, it comes to rest just short of it.
+function plazaRoute(g){const d=[PLAZA[0]-g.x,PLAZA[1]-g.z],L=Math.hypot(...d)||1,stand=Math.min(L,113);return [PLAZA[0]-d[0]/L*stand,PLAZA[1]-d[1]/L*stand];}
+// ===== The Empire's landing on the Tel Aviv beach: landing craft run up on the sand with their ramps down, and transports
+// anchored offshore with tanks and trucks on deck. The Empire's armor comes ashore down the ramps.
+const landing={craft:[],ships:[],mesh:null};
+function landingTeam(){return SIDE==='empire'?0:1;}
+function landingSetup(){
+ const L=landing,[bx,bz]=battle.base[landingTeam()];L.craft=[];L.ships=[];
+ for(let i=0;i<12;i++){const z=bz+(i-5.5)*30;let x=bx-260;while(x<bx&&ground(x,z)<.6)x+=2;
+   L.craft.push({p:[x-14,0,z],occ:[],player:i===5&&landingTeam()===0});}
+ const shore=Math.min(...L.craft.map(c=>c.p[0]));
+ for(const dz of [-150,10,170]){const z=bz+dz;let x=shore-70;
+   while(x>-748&&!(ground(x,z)<-6&&ground(x,z-52)<-5&&ground(x,z+52)<-5&&ground(x-10,z)<-6))x-=6;
+   L.ships.push({p:[Math.max(x,-748),0,z],ph:dz*.03});}
+}
+function landingMeshes(){
+ const G='6b7176',D='4f555b',M='6e2a30',K='3c3f42',T='5a4a3e',TD='463a31',S='8a7f6a';
+ const tank=(m,x,y,z,yaw=0)=>{const c=Math.cos(yaw),s=Math.sin(yaw),bx=(a,b,y0,y1,c0,c1,col,dk)=>{if(s===0)mkBox(m,x+a,x+b,y+y0,y+y1,z+c0,z+c1,col,dk,dk);else mkBox(m,x+c0,x+c1,y+y0,y+y1,z+a,z+b,col,dk,dk);};
+   bx(-3.6,3.6,0,1.6,-5,5,K,K);bx(-3,3,1.6,3.2,-4.4,4.4,T,TD);bx(-2,2,3.2,4.6,-2.2,1.8,T,TD);bx(-.35,.35,3.6,4.2,1.8,8,K,K);};
+ const truck=(m,x,y,z)=>{mkBox(m,x-1.4,x+1.4,y,y+1,z-4,z+4,K,K,K);mkBox(m,x-1.5,x+1.5,y+1,y+3.6,z+1.6,z+4,T,TD,TD);mkBox(m,x-1.6,x+1.6,y+1,y+3.2,z-4,z+1.2,S,TD,TD);};
+ // Landing craft: a flat steel box with a well deck, a wheelhouse aft and the bow ramp lowered onto the sand.
+ const craft=new Mesh();
+ mkBox(craft,-6,6,-2,2.4,-20,20,D,G,G);mkBox(craft,-6.05,6.05,-.6,.4,-20,20,M,M,M);
+ for(const s of [-1,1])mkBox(craft,s>0?4.8:-6,s>0?6:-4.8,2.4,6,-20,18,G,G,D);
+ mkBox(craft,-6,6,2.4,8,-20,-12,G,D,D);mkBox(craft,-4,4,8,12.5,-19,-14,G,D,D);mkBox(craft,-4.1,4.1,10.6,11.6,-14.1,-13.9,'2a2c2e','2a2c2e','2a2c2e');
+ mkCyl(craft,0,-17,12.5,17,.3,K,5);mkBox(craft,-1.6,1.6,15.5,16.5,-17.05,-16.95,M,M,M);
+ craft.face([[-4.6,2.4,20],[4.6,2.4,20],[4.6,-1.4,28],[-4.6,-1.4,28]],D,unit([0,1,-.47]));
+ craft.face([[-4.6,-1.4,28],[4.6,-1.4,28],[4.6,2.4,20],[-4.6,2.4,20]],D,unit([0,-1,.47]));
+ // Transport: a long hull with a white bridge aft, two derricks, and tanks and trucks lashed on deck.
+ const ship=new Mesh(),hl=56,hw=11;
+ mkBox(ship,-hw,hw,-4,7,-hl+6,hl-10,D,G,G);mkBox(ship,-hw*.6,hw*.6,-4,8,hl-10,hl,D,G,G);mkBox(ship,-hw*.7,hw*.7,-4,7,-hl,-hl+6,D,G,G);
+ mkBox(ship,-hw-.05,hw+.05,-1,.6,-hl+6,hl-10,M,M,M);
+ mkBox(ship,-hw+1,hw-1,7,16,-hl+4,-hl+18,'c9c4b8','a8a397','a8a397');mkBox(ship,-hw+2,hw-2,16,21,-hl+6,-hl+15,'c9c4b8','a8a397','a8a397');
+ mkBox(ship,-hw+2.1,hw-2.1,18,19.2,-hl+14.9,-hl+15.1,'2a2c2e','2a2c2e','2a2c2e');mkCyl(ship,0,-hl+10,21,29,1.8,M,8,1.6);
+ for(const z of [-8,24]){mkCyl(ship,0,z,7,26,.8,K,6);mkBox(ship,-.3,.3,22,23,z,z+14,K,K,K);mkBox(ship,-.1,.1,10,23,z+13.8,z+14.2,K,K,K);}
+ for(const z of [-26,4,36])for(const x of [-5.5,5.5])tank(ship,x,7,z,0);
+ for(const z of [-14,16])for(const x of [-5.5,5.5])truck(ship,x,7,z);
+ mkBox(ship,-3,3,7,10,44,50,S,TD,TD);
+ return {craft:craft.finish(),ship:ship.finish()};
+}
+function landingDraw(){
+ const L=landing;if(!battle.on||battle.sea||!L.craft.length)return;if(!L.mesh)L.mesh=landingMeshes();
+ const vis=p=>{const d=dot(sub(p,cam.p),cam.f);return d>-80&&d<4200;},B=basis(Math.PI/2,0,0);
+ for(const c of L.craft)if(vis(c.p)){objectDraw(L.mesh.craft,c.p,B);}
+ for(const s of L.ships)if(vis(s.p)){const k=clock*.5+s.ph;objectDraw(L.mesh.ship,[s.p[0],.5*Math.sin(k*1.3),s.p[2]],basis(0,.012*Math.sin(k),.03*Math.sin(k*.8)));}
+}
+// The Empire's armor appears in the hold of a landing craft and drives down the ramp onto the sand; a craft carries two tanks,
+// the one in front rolls first, and a craft is free again once both are ashore.
+const LAND_SLOT=[[6,1],[-6,2.8]];
+function landingSite(team){
+ if(MAP!=='city'||battle.sea||team!==landingTeam()||!landing.craft.length)return null;
+ landingStep();const c=landing.craft.filter(c=>!c.player).sort((a,b)=>a.occ.length-b.occ.length||Math.random()-.5)[0],slot=c.occ.length%2;
+ const s=LAND_SLOT[slot][0],p=[c.p[0]+s,3.95,c.p[2]];p.disembark={c,s,wait:LAND_SLOT[slot][1]+(c.occ.length>=2?2.5:0),t:0};return p;
+}
+function landingStep(){for(const c of landing.craft)c.occ=c.occ.filter(u=>u.hp>0&&u.disembark&&(u.team===1?enemies:allies).includes(u));}
+// The craft are solid for the player's tank: a flat well deck, the ramp down to the sand, and walls along the sides and aft.
+function landDeck(x,z){
+ for(const c of landing.craft){const s=x-c.p[0],l=Math.abs(z-c.p[2]);if(s<-20||s>28||l>6)continue;
+   if(s>20)return l<=4.6?2.4-(s-20)/8*3.8:-1e9;if(s<-12)return 8;return l<=4.8?2.4:6;}
+ return -1e9;
+}
+function landingPlayer(){
+ const c=MAP==='city'&&battle.on&&!battle.sea&&landing.craft.find(c=>c.player);if(!c)return false;
+ const a=aircraft;a.p=[c.p[0]+6,3.95,c.p[2]];a.yaw=a.turret=Math.PI/2;a.speed=0;a.pitch=a.bank=0;notifyCombat('RAMP DOWN  /  DRIVE ASHORE');return true;
+}
+// The rebels' hangar inside the fortress: a lane runs from its heart out through the west gate; their tanks appear inside
+// and roll out one after another, and the player's tank, fighting for the Republic, starts there too.
+const hangar={free:[0,0],n:0};
+function hangarTeam(){return SIDE==='rebel'?0:1;}
+function hangarSite(team){
+ if(MAP!=='city'||battle.sea||team!==hangarTeam()||!keep.p)return null;
+ const col=hangar.n++%2,dz=col?3.3:-3.3,wait=Math.max(.6,hangar.free[col]-clock);hangar.free[col]=clock+wait+1.9;
+ const p=[keep.p[0]+6,ground(keep.p[0]+6,keep.p[2]+dz)+1.55,keep.p[2]+dz];p.disembark={hangar:true,wait,dz,t:0};return p;
+}
+function hangarPlayer(){
+ if(MAP!=='city'||!battle.on||battle.sea||hangarTeam()!==0||!keep.p)return false;
+ const a=aircraft,x=keep.p[0]-6;a.p=[x,ground(x,keep.p[2])+1.55,keep.p[2]];a.yaw=a.turret=-Math.PI/2;a.speed=0;a.pitch=a.bank=0;notifyCombat('HANGAR DOOR OPEN  /  DRIVE OUT');return true;
+}
+// For the player's tank the fortress is solid but for the hangar lane out to the gate.
+function keepBlock(x,z){
+ const K=keep;if(!K.p||MAP!=='city')return -1e9;const dx=x-K.p[0],dz=z-K.p[2];
+ if(dx<-K.hx-14||dx>K.hx+7||Math.abs(dz)>K.hz+7)return -1e9;if(dx<-K.hx&&Math.abs(dz)>13&&(dx<-K.hx-7||Math.abs(dz)>K.hz+7))return -1e9;
+ const hall=Math.abs(dx)<K.hx-4.5&&Math.abs(dz)<K.hz-4.5,gate=dx<=-K.hx+5&&Math.abs(dz)<7.5;
+ if(gate||hall&&!K.props.some(([a,b,c,d])=>dx>a-2&&dx<b+2&&dz>c-2&&dz<d+2))return -1e9;return K.p[1]+40;
+}
+// Ramp profile in the craft's own frame: the well deck to 20 m, the ramp down to the sand at 28 m.
+function disembarkStep(e,time){
+ const D=e.disembark,dt=e.t===null?0:clamp(time-e.t,0,.1);e.t=time;D.t+=dt;
+ if(D.hangar){
+   // The player's tank has the lane first: a rebel tank behind it waits its turn.
+   const ax=aircraft.p[0],cur=keep.p[0]+6-Math.max(0,D.t-D.wait)*8.5;if(TANK&&battle.on&&Math.abs(aircraft.p[2]-keep.p[2]-D.dz)<7&&ax<cur&&cur-ax<13&&ax>keep.p[0]-keep.hx-30)D.wait+=dt;
+   const x=keep.p[0]+6-Math.max(0,D.t-D.wait)*8.5,z=keep.p[2]+D.dz;e.yaw=-Math.PI/2;e.p=[x,ground(x,z)+1.55,z];e.B=basis(e.yaw,0,0);e.turret=e.yaw;e.elev=0;
+   if(x<keep.p[0]-keep.hx-26)e.disembark=null;return;}
+ const s=D.s+Math.max(0,D.t-D.wait)*4.5,x=D.c.p[0]+s,z=D.c.p[2],deck=s<=20?2.4:s<=28?2.4-(s-20)/8*3.8:-1.4;
+ const h=Math.max(deck,ground(x,z)),pitch=s>20&&s<28?-Math.atan2(3.8,8):0;
+ e.yaw=Math.PI/2;e.p=[x,h+1.55,z];e.B=basis(e.yaw,pitch,0);e.turret=e.yaw;e.elev=0;
+ if(s>34&&ground(x+6,z)>.6||s>70){e.disembark=null;}
+}
 // ===== The fortress tower: a keep of stone raised over the block at the heart of the high-rise district. It wraps the towers that
 // stood there (they still give it its solid walls), carries a battlemented gun deck for the rail cannon, corner turrets, arrow slits,
 // lit windows, and great banners of the Republic of Luis down every face.
 const keep={a:null,p:null,hx:0,hz:0,h:0,mesh:null};
 function keepSetup(){
- const K=keep;if(K.a&&buildings.includes(K.a))return;K.mesh=null;
- const cx=-456+10*104+52,cz=-1728+16*88+44,inside=buildings.filter(b=>Math.abs(b.p[0]-cx)<50&&Math.abs(b.p[2]-cz)<42);
- let hx=30,hz=26,top=60;for(const b of inside){hx=Math.max(hx,Math.abs(b.p[0]-cx)+b.T.hw+3);hz=Math.max(hz,Math.abs(b.p[2]-cz)+b.T.hd+3);top=Math.max(top,b.T.h+(b.T===BT.spire?20:6));b.hp=1e9;giants.keep.add(b);}
- K.a=inside[0]||null;K.hx=hx;K.hz=hz;K.h=Math.max(118,top+12);const g=Math.max(...[[1,1],[1,-1],[-1,1],[-1,-1],[0,0]].map(([a,c])=>ground(cx+a*hx,cz+c*hz)));K.p=[cx,g,cz];
+ const K=keep;if(K.p)return;K.mesh=null;K.a=null;
+ const cx=-456+10*104+52,cz=-1728+16*88+44,hx=42,hz=38;K.hx=hx;K.hz=hz;K.h=134;
+ const g=Math.max(...[[1,1],[1,-1],[-1,1],[-1,-1],[0,0]].map(([a,c])=>ground(cx+a*hx,cz+c*hz)));K.p=[cx,g,cz];K.fy=ground(cx,cz)-g;
+ // The hangar hall inside: what the player's tank cannot drive through (workshop props), in keep-local x0,x1,z0,z1.
+ K.props=[[14,26,-27,-13],[22,30,14,28],[26,34,-6,-12+20],[-34,-6,-34,-29],[-34,-6,29,34],[-30,-12,17,27],[30,38,-34,-28],[30,38,28,34]];
  // Banners: two down each long face, one down each short face, hung below the gallery.
  K.banners=[];const H=K.h;
  for(const [n,r,half,offs] of [[[1,0,0],[0,0,1],hx,[-hz*.45,hz*.45]],[[-1,0,0],[0,0,-1],hx,[-hz*.45,hz*.45]],[[0,0,1],[-1,0,0],hz,[0]],[[0,0,-1],[1,0,0],hz,[0]]])
    for(const o of offs)K.banners.push({top:add(add(K.p,mul(n,half+1.6)),add(mul(r,o),[0,H-6,0])),n,r,hw:11,h:64});
+ // And one inside the hangar, down the east wall above the workshop.
+ K.banners.push({top:[cx+hx-4.8,g+K.fy+27,cz],n:[-1,0,0],r:[0,0,-1],hw:8,h:20});
+}
+// The hangar is a tank workshop: an overhead gantry crane with a turret on its hook, a hull up on stands with its tracks off,
+// an engine on a pallet, benches and tool boards along the walls, drums, jerrycans, ammunition crates, stacked road wheels,
+// welding bottles and lamps under the ceiling. The lane from the hall to the gate is kept clear and marked in yellow.
+function workshop(m,K){
+ const fy=K.fy,hx=K.hx,hz=K.hz,b=(x0,x1,y0,y1,z0,z1,a,s=a,d=s)=>mkBox(m,x0,x1,fy+y0,fy+y1,z0,z1,a,s,d);
+ const O='4e5440',OD='3c4132',K2='2c2e30',W='8a6a44',WD='6e5436',Y='d9b13a',G='7a7c78',Rd='8a2e2a',Lm='ffcf8a';
+ m.face([[-hx+4,fy+.04,-hz+4],[hx-4,fy+.04,-hz+4],[hx-4,fy+.04,hz-4],[-hx+4,fy+.04,hz-4]],'6d6a62',[0,1,0]);
+ for(const s of [-1,1])m.face([[-hx-14,fy+.08,s*8.6-.4],[24,fy+.08,s*8.6-.4],[24,fy+.08,s*8.6+.4],[-hx-14,fy+.08,s*8.6+.4]],Y,[0,1,0]);
+ for(let x=-30;x<=20;x+=10)m.face([[x-2,fy+.08,-.3],[x+2,fy+.08,-.3],[x+2,fy+.08,.3],[x-2,fy+.08,.3]],Y,[0,1,0]);
+ // Gantry crane: rails along both side walls on corbels, the bridge across, the trolley, chain and a turret on the hook.
+ for(const s of [-1,1]){b(-hx+4,hx-4,23,24.4,s*(hz-6)-1,s*(hz-6)+1,G,K2);for(let x=-32;x<=32;x+=16)b(x-1,x+1,20,23,s>0?hz-6:-hz+4,s>0?hz-4:-hz+6,G,K2);}
+ b(-11,-8,24.4,26.4,-hz+5,hz-5,Y,'b08f2c');b(-12,-7,22.6,24.4,-3,3,K2);b(-9.8,-9.2,13.5,22.6,-.3,.3,K2);
+ b(-13,-6,10,13.5,-4,4,O,OD);b(-6,6,11.2,12.2,-.5,.5,OD);
+ // A hull on stands, its tracks laid out beside it, and a turret resting on blocks.
+ for(const [x,z] of [[16,-25],[24,-25],[16,-15],[24,-15]])b(x-1,x+1,0,1.6,z-1,z+1,G,K2);
+ b(14,26,1.6,4,-26,-14,O,OD);b(17,23,4,4.6,-24,-16,OD);for(let x=15;x<=25;x+=2.5)for(const z of [-26.6,-13.4])mkCyl(m,x,z,fy+.2,fy+2.4,1.05,K2,8);
+ for(let x=-30;x<=-12;x+=1.3)b(x,x+1.1,0,.35,24.5,26.5,K2,K2);for(let x=-30;x<=-12;x+=1.3)b(x,x+1.1,0,.35,18,20,K2,K2);
+ b(22,30,0,1,14,28,G,K2);b(23,29,1,4,16,26,O,OD);b(24,28,4,4.8,17,25,OD);b(28.5,39,2.2,3,20.5,21.5,K2);
+ // An engine on a pallet with its exhaust stacks, under a hanging work lamp.
+ b(26,34,0,.8,-6,8,W,WD);b(27,33,.8,4,-4,6,'5a5e60',K2);for(const z of [-3,0,3])b(28,32,4,5,z-.8,z+.8,'3e4244',K2);mkCyl(m,33.5,4,fy+.8,fy+6,.35,K2,6);
+ // Workbenches and tool boards along the north and south walls; a vise on each bench.
+ for(const s of [-1,1])for(let x=-32;x<=-10;x+=11){const z=s*(hz-6.5);b(x,x+9,2.2,2.7,z-2.5,z+2.5,W,WD);for(const dx of [.5,8.5])for(const dz of [-2,2])b(x+dx-.3,x+dx+.3,0,2.2,z+dz-.3,z+dz+.3,WD);
+   b(x+1,x+2.2,2.7,3.8,z-.6,z+.6,'4a4c4e',K2);b(x,x+9,4,9,s>0?hz-4.2:-hz+4,s>0?hz-4:-hz+4.2,'3a3530','3a3530');
+   for(let k=0;k<6;k++)b(x+.8+k*1.4,x+1.2+k*1.4,5+k%3,8.4-k%2,s>0?hz-4.4:-hz+4.2,s>0?hz-4.2:-hz+4.4,G,G);}
+ // Drums, jerrycans, ammunition crates, stacked road wheels and welding bottles in the corners.
+ for(const [x,z,c] of [[32,-31,Rd],[34.2,-31,Rd],[33,-29,'3a5a7a'],[35.5,-29.5,O],[32,31,O],[34.4,31,Rd],[33.2,29,O]])mkCyl(m,x,z,fy,fy+2.8,1,c,10);
+ for(let i=0;i<5;i++)b(-33+i*1.3,-32+i*1.3,0,1.6,-27,-25.4,i%2?O:Rd,OD);
+ for(const [x,z,n] of [[-24,-24,3],[-20,-24,2],[-24,-20,2]])for(let k=0;k<n;k++){b(x-1.8,x+1.8,k*1.5,k*1.5+1.4,z-1.2,z+1.2,O,OD);b(x-1.8,x+1.8,k*1.5+.6,k*1.5+.85,z-1.25,z+1.25,Y,Y);}
+ for(const [x,z] of [[-30,22],[-26,22],[-30,26]])for(let k=0;k<4;k++)mkCyl(m,x,z,fy+k*.6,fy+k*.6+.55,1.4,K2,10);
+ for(const [x,z,c] of [[36,-10,'3c6a44'],[36.9,-10,'3c6a44'],[36.4,-11,Rd]])mkCyl(m,x,z,fy,fy+3.4,.35,c,6);
+ b(-38,-34,0,3,-14,-10,W,WD);b(-38,-34,3,5.6,-13.5,-10.5,W,WD);b(-38,-34,0,3,10,14,W,WD);
+ // Lamps under the ceiling.
+ for(let x=-30;x<=30;x+=15)for(const z of [-22,0,22])b(x-1.2,x+1.2,29,29.8,z-.5,z+.5,Lm,'3a3c3e','3a3c3e');
 }
 function keepMesh(){
  const K=keep,m=new Mesh(),S='b0a48c',F='968b76',D='7f7564',B='6a6254',X='2a2622',L='ffb347',R='4a4440',hx=K.hx,hz=K.hz,H=K.h;
  const box=(x0,x1,y0,y1,z0,z1,a=S,b=F,c=D)=>mkBox(m,x0,x1,y0,y1,z0,z1,a,b,c);
- box(-hx-7,hx+7,-6,6,-hz-7,hz+7);box(-hx-4,hx+4,6,14,-hz-4,hz+4);box(-hx,hx,14,H,-hz,hz);
+ const fy=K.fy,top=fy+34;
+ // The lower storey is a hollow hall: thick walls, the west one cut by the hangar gate, a ceiling slab, the tower solid above.
+ for(const s of [-1,1]){box(s>0?hx-4:-hx,s>0?hx:-hx+4,-6,top,-hz,hz);box(-hx,hx,-6,top,s>0?hz-4:-hz,s>0?hz:-hz+4);}
+ box(-hx,-hx+4,-6,top,-hz,-8);box(-hx,-hx+4,-6,top,8,hz);box(-hx,-hx+4,fy+19,top,-8,8);
+ box(-hx+4,hx-4,fy+30,top,-hz+4,hz-4,F,D,D);box(-hx,hx,top,H,-hz,hz);
+ // The stepped plinth round the outside, open where the gatehouse stands.
+ for(const [w,y0,y1] of [[7,-6,6],[4,6,14]]){for(const s of [-1,1])box(-hx-w,hx+w,y0,y1,s>0?hz:-hz-w,s>0?hz+w:-hz);box(hx,hx+w,y0,y1,-hz,hz);box(-hx-w,-hx,y0,y1,-hz,-13);box(-hx-w,-hx,y0,y1,13,hz);}
+ workshop(m,K);
  for(let y=30;y<H-8;y+=24)box(-hx-.6,hx+.6,y,y+1.6,-hz-.6,hz+.6,B,B,B);
  // Arrow slits and a few windows still lit, on all four faces.
  const rng=seeded(0x7a3e);
@@ -9168,6 +9345,12 @@ function keepMesh(){
  for(const sx of [-1,1])for(const sz of [-1,1]){const x=sx*(hx+2),z=sz*(hz+2);mkCyl(m,x,z,H-40,H+24,9,F,12);mkCyl(m,x,z,H+24,H+27,10.5,B,12);
    for(let i=0;i<8;i++){const a=i/8*TAU;box(x+Math.cos(a)*9-1.5,x+Math.cos(a)*9+1.5,H+27,H+32,z+Math.sin(a)*9-1.5,z+Math.sin(a)*9+1.5);}
    for(let y=H-30;y<H+20;y+=14)box(x+sx*8.6-.4,x+sx*8.6+.4,y,y+5,z-.6,z+.6,L,L,L);}
+ // The hangar gatehouse on the west face: a stone block standing out from the wall, the dark mouth of the hangar door
+ // with lamps over it, a raised portcullis and the Republic's lantern-lit arch.
+ {const gy=ground(K.p[0]-hx-14,K.p[2])-K.p[1],x0=-hx-14,x1=-hx;box(x0,x1,gy-2,gy+30,-13,-8);box(x0,x1,gy-2,gy+30,8,13);box(x0,x1,gy+19,gy+30,-8,8);box(x0-.6,x1,gy+30,gy+33,-14,14,B,B,B);
+   for(let z=-14;z<14;z+=5)box(x0-.6,x0+3,gy+33,gy+37,z,z+3);
+   for(let z=-7;z<=7;z+=2)box(x0-.4,x0-.1,gy+16,gy+19,z-.2,z+.2,R,R,R);box(x0-.5,x0-.05,gy+19,gy+21,-9,9,B,B,B);
+   for(const s of [-1,1])box(x0-1.4,x0-.1,gy+20,gy+22,s*10-.8,s*10+.8,L,L,L);}
  // A flagpole on each turret.
  for(const sx of [-1,1])for(const sz of [-1,1])mkBox(m,sx*(hx+2)-.5,sx*(hx+2)+.5,H+27,H+52,sz*(hz+2)-.5,sz*(hz+2)+.5,R,R,R);
  return m.finish();
@@ -9200,19 +9383,20 @@ function railStep(dt){
  const W=giants,R=rail;if(!R.p||R.b&&!buildings.includes(R.b))railPick();if(!R.p)return;
  // Before the kill: wait for a giant inside the city. Afterwards: now and then a shot at any giant or a battleship.
  if(!R.target&&R.charge<0){
-   if(!R.shots){if(W.t>26){const c=W.walkers.filter(g=>!g.breaker&&g.x>-450&&g.x<GIANT_END-200).sort((a,b)=>Math.hypot(a.x-R.p[0],a.z-R.p[2])-Math.hypot(b.x-R.p[0],b.z-R.p[2]));if(c[0]){R.target=c[0];R.charge=0;}}}
+   if(!R.shots){if(W.t>26){const c=W.walkers.filter(g=>!g.breaker&&g.x>-450&&g.x<GIANT_END-200).sort((a,b)=>Math.hypot(a.x-PLAZA[0],a.z-PLAZA[1])-Math.hypot(b.x-PLAZA[0],b.z-PLAZA[1]));if(c[0]){R.target=c[0];R.charge=0;}}}
    else if(clock>R.next){const pool=[...W.walkers.filter(g=>g.state!=='punch'||Math.random()<.5),...ships.list];if(pool.length){R.target=pool[Math.floor(Math.random()*pool.length)];R.charge=0;}}}
  const T=R.target,aim=T?(T.turrets?[T.x,20,T.z]:chestOf(T)):null;
  if(aim){const d=sub(aim,R.p),want=Math.atan2(d[0],d[2]),wel=Math.atan2(d[1]-9,Math.hypot(d[0],d[2]));let dy=((want-R.yaw+Math.PI)%TAU+TAU)%TAU-Math.PI;R.yaw+=clamp(dy,-.6*dt,.6*dt);R.elev+=clamp(wel-R.elev,-.3*dt,.3*dt);}
- if(R.charge>=0){R.charge+=dt;if(R.charge>.2&&!R.hum){R.hum=true;warSound('whistle',length(sub(R.p,cam.p)));}
+ if(R.charge>=0){R.charge+=dt;if(R.charge>.05&&!R.hum){R.hum=true;railSound('charge',length(sub(R.p,cam.p)));}
    if(R.charge>=4&&aim){const GB=basis(R.yaw,R.elev,0),mz=madv(madv(R.p,[0,1,0],9*RS),GB.f,94*RS),dist=length(sub(R.p,cam.p));
-     R.beam={a:mz,b:aim,at:clock};R.charge=-1;R.hum=false;R.shots++;R.next=clock+60;
+     R.beam={a:mz,b:aim,at:clock};railSound('fire',dist);R.charge=-1;R.hum=false;R.shots++;R.next=clock+60;
      warSound('big',dist);setTimeout(()=>warSound('big',length(sub(aim,cam.p))),120);if(dist<500)kick((1-dist/500)*.5);
      for(let i=0;i<3;i++)wallBoom(add(aim,[warRand(-10,10),warRand(-10,10),warRand(-10,10)]),1.4,true,false);
-     if(R.shots===1&&!T.turrets){T.burnAt=clock;T.speed*=.35;notifyCombat('RAIL CANNON HIT');W.victim=T;}
+     if(R.shots===1&&!T.turrets){T.burnAt=clock;T.speed*=1.3;T.route=plazaRoute(T);notifyCombat('RAIL CANNON HIT');W.victim=T;}
      R.target=null;}}
  // The stricken giant burns for a while, then goes over.
- const v=W.victim;if(v&&!W.faller&&clock-v.burnAt>7)giantTopple(v);
+ const v=W.victim;if(v&&!W.faller){const there=v.route?Math.hypot(v.route[0]-v.x,v.route[1]-v.z)<6:true;
+   if(clock-v.burnAt>7&&there||clock-v.burnAt>120){v.yaw=Math.atan2(PLAZA[0]-v.x,PLAZA[1]-v.z);giantTopple(v);}}
  const F=W.faller;if(F&&!F.down){const k=Math.min(1,(clock-F.t0)/3.4);F.th=1.42*k*k;
    if(k>=1){F.down=true;const pts=fallParts(F);const fw=F.f;
      for(let s=10;s<=150;s+=14){const x=F.pivot[0]+fw[0]*s,z=F.pivot[2]+fw[2]*s;giantCrush(x,z,24);if(s%28===10)warBoom(x,z,1.5);}
@@ -9362,6 +9546,7 @@ function initCombat(){
 }
 // Enemy armor: close to its stand-off range, then circle, avoiding water and cliffs; the turret tracks the player.
 function armorAI(e,time){
+ if(e.disembark){disembarkStep(e,time);return;}
  const dt=e.t===null?0:clamp(time-e.t,0,.1);e.t=time;
  const tp=aiTarget(e)||e.home,d=sub(tp,e.p),dist=Math.hypot(d[0],d[2]),toward=Math.atan2(d[0],d[2]);
  let want=e.yaw+.25*Math.sin(time*.13+e.id);
@@ -9415,7 +9600,7 @@ function tintGround(x,z,rgb,soft=.85){
  for(let c=0;c<3;c++)surfaceData[q+c]=Math.round(mix(surfaceData[q+c],rgb[c]*l,soft));surfaceData[q+3]=0;
 }
 function layWorld(){
- mapFires.length=0;cityParks.length=0;fallingBuildings.clear();sjTemple=null;
+ mapFires.length=0;cityParks.length=0;keep.p=null;keep.mesh=null;fallingBuildings.clear();sjTemple=null;
  if(MAP==='madrid'){buildings.length=0;villages.length=0;bGrid.clear();layMadrid();}
  else if(MAP==='iwo'||MAP==='city'||MAP==='stjames'){buildings.length=0;villages.length=0;bGrid.clear();if(BT){if(MAP==='iwo')layIwo();else if(MAP==='city')layCity();else layStJames();}}
  else{layVillages();if(MAP==='normandy'&&BT)layNormandy();}
@@ -9825,7 +10010,7 @@ function layIwo(){
 function layCity(){
  const T=BT,rng=seeded(0x7e1a),X0=-456,Z0=-1728,road=[80,78,90],park=[98,116,84];
  for(let iz=0;iz<=28*11;iz++)for(let ix=0;ix<=14*13;ix++){if(ix%13&&iz%11&&ix%52!==1)continue;tintGround(X0+ix*8,Z0+iz*8,road,.92);}
- const put=(type,x,z,yaw)=>addBuilding(type,x,z,yaw,9);
+ const put=(type,x,z,yaw)=>inPlaza(x,z)||Math.abs(x-636)<52&&Math.abs(z+276)<44?null:addBuilding(type,x,z,yaw,9);
  for(let m=0;m<28;m++)for(let k=0;k<14;k++){
    const cx=X0+k*104+52,cz=Z0+m*88+44,core=Math.hypot(cx-640,cz+250)<340,roll=rng();
    // Blocks are built out: up to four towers in the centre, two rows of three flats or four long slabs elsewhere.
@@ -9835,6 +10020,7 @@ function layCity(){
    if(roll<.3){for(const sx of [-1,1])for(const s of [-1,1])if(rng()<.94)put(T.slab,cx+sx*23,cz+s*20,0);}
    else for(const sx of [-1,0,1])for(const sz of [-1,1])if(rng()<.94)put(T.flat,cx+sx*32,cz+sz*20,sz>0?0:Math.PI);
  }
+ for(let dz=-84;dz<=84;dz+=8)for(let dx=-48;dx<=48;dx+=8){const r=Math.hypot(dx,dz*.62);tintGround(PLAZA[0]+dx,PLAZA[1]+dz,r<22?[176,168,150]:(Math.abs(dx)+Math.abs(dz))%16?[150,143,128]:[132,126,114],.9);}
  const low=buildings.filter(b=>b.T===T.flat||b.T===T.slab);
  for(let i=0;i<14&&low.length;i++){const b=low[Math.floor(rng()*low.length)];if(b.fallAt!==null)continue;b.hp=0;b.fallAt=-100;mapFires.push([b.p[0],b.p[1]+2,b.p[2]]);}
 }
@@ -11016,7 +11202,7 @@ function nearLocal(T,x,y,z,r,hs){
  }
  return best||[1e4,1e4,1e4];
 }
-const wallAt=(x,z,r)=>{const b=solidAt(x,z,r);return !!b&&!b.T.crush;};
+const wallAt=(x,z,r)=>{const b=solidAt(x,z,r);return !!b&&!b.T.crush||keep.p&&MAP==='city'&&keepBlock(x,z)>-1e8;};
 function solidAt(x,z,r=0){
  for(const b of bNear(x,z)){if(!bSolid(b))continue;const [lx,lz]=bLocal(b,x,z);if(hitLocal(b.T,lx,lz,r))return b;}
  return null;
@@ -11484,7 +11670,7 @@ function simulateWreck(dt){
 // A new vehicle, a short way behind where the last one died (or at base in a battle).
 function redeploy(){
  const a=aircraft,bx=a.p[0]-Math.sin(a.turret)*260,bz=a.p[2]-Math.cos(a.turret)*260,high=a.p[1];
- if(battle.on){spawnVehicle();const [x,z]=battle.base[0];if(JET){const [jx,jz]=jetStart(0);a.p=[jx,Math.max(415,floorAt(jx,jz)+280),jz];a.yaw=a.turret=a.aimYaw=battle.dir;body=gunB=turretB=basis(a.yaw,a.pitch,a.bank);chaseYaw=a.yaw;}else if(HELI)a.p=[x,floorAt(x,z)+38,z];else if(BOAT)a.p=[x,.1,z];else{const s=armorSite(x,z);if(s)a.p=s;}if(TANK)tankFrames();return;}
+ if(battle.on){spawnVehicle();const [x,z]=battle.base[0];if(JET){const [jx,jz]=jetStart(0);a.p=[jx,Math.max(415,floorAt(jx,jz)+280),jz];a.yaw=a.turret=a.aimYaw=battle.dir;body=gunB=turretB=basis(a.yaw,a.pitch,a.bank);chaseYaw=a.yaw;}else if(HELI){const [hx,hz]=heliHome(0);a.p=[hx,floorAt(hx,hz)+(MAP==='city'?70:38),hz];a.yaw=a.turret=battle.dir;}else if(BOAT)a.p=[x,.1,z];else if(!(TANK&&(landingPlayer()||hangarPlayer()))){const s=armorSite(x,z);if(s)a.p=s;}if(TANK)tankFrames();return;}
  Object.assign(a,{cobra:null,poweredVelocity:null,rearView:false,cameraRear:0,pitch:0,bank:0,speed:JET?83:0,boost:0,roll:0,spin:-1,turn:0,vs:0,climb:0,recoil:0,orbit:null,cloak:false,salvo:0});
  if(JET){a.p=[bx,Math.max(floorAt(bx,bz)+280,Math.min(high+160,700)),bz];body=gunB=turretB=basis(a.yaw,0,0);}
  else if(HELI){a.p=[bx,floorAt(bx,bz)+45,bz];body=basis(a.yaw,0,0);}
@@ -11610,17 +11796,19 @@ function pickFront(test,o=[aircraft.p[0],aircraft.p[2]]){
 // Where a unit of this kind forms up at its team's base; n spreads the line.
 // Jets come in from well behind their own base, clear of the tanks and ships.
 const JET_BACK=1800;
+function heliHome(team,lat=0){const back=MAP==='city'&&!battle.sea?(team?1:-1)*480:0,th=battle.dir,[x,z]=battle.base[team];return [x+Math.sin(th)*back+Math.cos(th)*lat,z+Math.cos(th)*back-Math.sin(th)*lat];}
 function jetStart(team){const s=(team?1:-1)*JET_BACK,[x,z]=battle.base[team];return [x+Math.sin(battle.dir)*s,z+Math.cos(battle.dir)*s];}
 function battlePlace(team,kind,n){
  const th=battle.dir,f=[Math.sin(th),Math.cos(th)],r=[Math.cos(th),-Math.sin(th)],[bx,bz]=battle.base[team];
  const lat=(n%10-4.5)*60,back=(team?1:-1)*Math.floor(n/10)*80,x=bx+r[0]*lat+f[0]*back,z=bz+r[1]*lat+f[1]*back;
- if(kind==='armor')return armorSite(x,z)||armorSite(bx,bz);
+ if(kind==='armor')return landingSite(team)||hangarSite(team)||armorSite(x,z)||armorSite(bx,bz);
  if(kind==='gunboat'){const w=waterSite(x,z)||waterSite(bx,bz);return w?[w[0],0,w[1]]:null;}
- if(kind==='heli')return [x,floorAt(x,z)+40+(n%3)*10,z];
+ if(kind==='heli'){const [hx,hz]=heliHome(team,lat),H=MAP==='city'?70:40;return [hx,floorAt(hx,hz)+H+(n%3)*10,hz];}
  {const [jx,jz]=jetStart(team),X=jx+r[0]*lat,Z=jz+r[1]*lat;return [X,floorAt(X,Z)+300+(n%4)*40,Z];}
 }
 function battleUnit(team,kind,n){
  const p=battlePlace(team,kind,n);if(!p)return null;
+ if(p.disembark){const D=p.disembark;delete p.disembark;const u=makeUnit(team,kind,p,{yaw:Math.PI/2,standoff:200+(n%4)*40,alt:40+(n%3)*10,radiusOrbit:200+(n%5)*40,speed:84+(n%5)*3});if(u){u.disembark=D;if(D.c)D.c.occ.push(u);u.p=p.slice();}return u;}
  return makeUnit(team,kind,p,{yaw:team?battle.dir+Math.PI:battle.dir,standoff:200+(n%4)*40,alt:40+(n%3)*10,radiusOrbit:200+(n%5)*40,speed:84+(n%5)*3});
 }
 function initBattle(){
@@ -11635,20 +11823,25 @@ function initBattle(){
  if(cls==='tank'){let bd=1e9,to=null;for(const v of villages){if(!v.size)continue;const dx=wrapW(v.x-a.p[0]),dz=wrapW(v.z-a.p[2]),d=Math.hypot(dx,dz);if(d>330&&d<760&&d<bd){bd=d;to=[dx,dz];}}
    if(to){th=Math.atan2(to[0],to[1]);R=clamp(bd*2,800,1400);}}
  // On St James a land battle runs the length of the island, from the great house to the eastern hills.
- const fixed=MAP==='stjames'&&!sea?[[-560,40],[700,-250]]:null;if(fixed)th=Math.atan2(fixed[1][0]-fixed[0][0],fixed[1][1]-fixed[0][1]);
+ let fixed=MAP==='stjames'&&!sea?[[-560,40],[700,-250]]:null;
+ // In Tel Aviv the Empire always holds the beach and the Rebels hold Luis's fortress; the player's side is team 0.
+ if(MAP==='city'&&!sea){keepSetup();const castle=[keep.p[0]-keep.hx-40,keep.p[2]],beach=[-528,keep.p[2]];fixed=SIDE==='empire'?[beach,castle]:[castle,beach];}
+ if(fixed)th=Math.atan2(fixed[1][0]-fixed[0][0],fixed[1][1]-fixed[0][1]);
  const f=[Math.sin(th),Math.cos(th)],r=[Math.cos(th),-Math.sin(th)];
  // A jet starts over land: the fleet's base is the nearest open water under it.
  const home=o;
  const base=fixed||[home,[home[0]+f[0]*R,home[1]+f[1]*R]];
  // Each base settles on ground its own units can use, so the marker is where they reappear.
  const baseP=base.map(([x,z],i)=>{base[i]=far(x,z);return sea?[base[i][0],0,base[i][1]]:[base[i][0],ground(base[i][0],base[i][1]),base[i][1]];});
- Object.assign(battle,{on:true,tickets:[LIVES,LIVES],zones:[],over:0,result:'',base,baseP,sea,queue:[],dir:th,drainAt:clock+12,feed:[]});
+ Object.assign(battle,{on:true,tickets:[LIVES,LIVES],zones:[],over:0,result:'',base,baseP,sea,queue:[],dir:th,drainAt:clock+12,feed:[],side:SIDE});
+ landing.craft=[];landing.ships=[];hangar.free=[0,0];hangar.n=0;if(MAP==='city'&&!sea)landingSetup();
  const roster=sea?[['gunboat',12],['jet',8]]:[['armor',14],['heli',4],['jet',2]];
  for(const team of [0,1])roster.flatMap(([k,c])=>Array(c).fill(k)).slice(0,team?20:19).forEach((kind,n)=>battleUnit(team,kind,n));
  // A jet joins over its own base, nose to the enemy.
  if(JET){const A=aircraft,[x,z]=jetStart(0);A.p=[x,Math.max(415,floorAt(x,z)+280),z];A.yaw=A.turret=A.aimYaw=th;body=gunB=turretB=basis(th,A.pitch,A.bank);chaseYaw=th;}
  // Capture zones across the middle of the field; St James has its own three.
- if(fixed)battle.zones=stJamesZones();
+ if(fixed&&MAP==='stjames')battle.zones=stJamesZones();
+ else if(fixed&&MAP==='city'){for(const [name,x,z] of [['A',116,-627],['B',PLAZA[0],PLAZA[1]],['C',116,109]]){const s=armorSite(x,z);if(s)battle.zones.push({name,p:[s[0],s[1]-1.55,s[2]],r:name==='B'?50:45,owner:-1,prog:0,contested:false});}}
  else{
    const mx=(base[0][0]+base[1][0])/2,mz=(base[0][1]+base[1][1])/2;
    ['A','B','C'].forEach((name,i)=>{const lat=(i-1)*400,x=mx+r[0]*lat,z=mz+r[1]*lat;
@@ -11659,7 +11852,7 @@ function initBattle(){
      battle.zones.push({name,p:cls==='tank'?[s[0],s[1]-1.55,s[2]]:[s[0],0,s[1]],r:cls==='tank'?45:70,owner:-1,prog:0,contested:false});});
  }
  // With fixed bases the player starts at their own, not at the map's landing.
- if(fixed&&!JET){redeploy();aircraft.yaw=aircraft.turret=th;if(TANK)tankFrames();}
+ if(fixed&&!JET){redeploy();if(!(TANK&&(landing.craft.some(c=>c.player)||hangarTeam()===0&&MAP==='city')))aircraft.yaw=aircraft.turret=th;if(TANK)tankFrames();}
 }
 function endBattle(result){if(battle.over)return;battle.over=clock;battle.result=result;notifyCombat(result);sfx('blast');say(result==='VICTORY'?'win':'lose',null,.5,true);slowMo(.35,1.6);}
 function stepBattle(dt){
@@ -12495,7 +12688,7 @@ function camClip(dt){
 }
 function engage(){
  if(engaged||!ready||mapBusy)return;
- engaged=true;combat.started=clock;if(MAP==='city')giants.walkers=[];notifyCombat(TANK?'NO LOCK  /  LEAD AND RANGE YOUR SHOTS':'AIM AT A CONTACT TO LOCK');
+ engaged=true;combat.started=clock;if(MAP==='city')giants.walkers=[];if(BATTLE&&MAP==='city'&&battle.on&&!battle.sea&&battle.side!==SIDE)initBattle();notifyCombat(TANK?'NO LOCK  /  LEAD AND RANGE YOUR SHOTS':'AIM AT A CONTACT TO LOCK');
  luisIdleAt=clock+35;
  // The first start also turns the score on; N or the header button mutes it again.
  if(!sound.asked){sound.asked=true;if(!sound.enabled)toggleSound();}
@@ -12645,7 +12838,7 @@ function simulateTank(dt){
  const drive=mobile?Number(held('Forward'))-Number(held('Reverse')):0,steerHull=mobile?Number(held('Right'))-Number(held('Left')):0;
  // Hull: tank steering pivots in place, reverse is slow, turbo adds top speed.
  const f2=[Math.sin(a.yaw),Math.cos(a.yaw)],r2=[Math.cos(a.yaw),-Math.sin(a.yaw)];
- const hAt=(x,z)=>Math.max(-1.35,ground(x,z),madDeck(x,z,a.p[1]));
+ const hAt=(x,z)=>Math.max(-1.35,ground(x,z),madDeck(x,z,a.p[1]),landing.craft.length?landDeck(x,z):-1e9);
  const hF=hAt(a.p[0]+f2[0]*4.3,a.p[2]+f2[1]*4.3),hB=hAt(a.p[0]-f2[0]*4.3,a.p[2]-f2[1]*4.3);
  const hR=hAt(a.p[0]+r2[0]*2.3,a.p[2]+r2[1]*2.3),hL=hAt(a.p[0]-r2[0]*2.3,a.p[2]-r2[1]*2.3);
  const grade=(hF-hB)/8.6*Math.sign(a.speed||drive||1);
@@ -12661,7 +12854,7 @@ function simulateTank(dt){
  const here=hAt(a.p[0],a.p[2]),there=hAt(px,pz),steep=(there-here)/4.6>1.05;
  // In Madrid the Manzanares is too deep to ford, and a bridge's parapet holds you on its deck.
  const wet=madWater(px,pz)!==undefined&&madDeck(px,pz,a.p[1])<-1e8,ledge=madDeck(a.p[0],a.p[2],a.p[1])>ground(a.p[0],a.p[2])+.6&&there<here-1.2;
- let blocked=Math.abs(a.speed)>.05&&(there< -1.35||steep||wet||ledge);
+ let blocked=Math.abs(a.speed)>.05&&(there< -1.35||steep||wet||ledge||keepBlock(px,pz)>-1e8);
  for(const e of enemies)if(e.kind==='base'&&Math.hypot(px-e.p[0],pz-e.p[2])<31)blocked=true;
  if(blocked){if(Math.abs(a.speed)>4)shakeStart=clock,shakeForce=.35;a.speed*=.2;if(clock-a.blockedAt>2.5){notifyCombat(there< -1.35||wet?'TOO DEEP':'BLOCKED');a.blockedAt=clock;}}
  else{
@@ -15192,6 +15385,23 @@ const LUIS_CLIPS=[
 const luisVoice={buffers:[],clips:LUIS_CLIPS};
 // The recorded voice of the hero in play, if he has one.
 function recordedVoice(){return heroId==='santi'?santiVoice:heroId==='javo'?javoVoice:heroId==='luis'?luisVoice:null;}
+function railSound(kind,dist){
+ if(!sound.enabled||!sound.ac)return;const ac=sound.ac,v=clamp(1.35-dist/5000,.6,1),t=ac.currentTime+(kind==='fire'?Math.min(dist/2400,.9):0),out=ac.createGain();out.gain.value=v;out.connect(sound.master);
+ const osc=(type,f0,f1,t0,len,g0,peak,curve='exp')=>{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f0,t+t0);
+   if(curve==='exp')o.frequency.exponentialRampToValueAtTime(f1,t+t0+len);else o.frequency.linearRampToValueAtTime(f1,t+t0+len);
+   g.gain.setValueAtTime(g0,t+t0);if(peak[0]>0)g.gain.linearRampToValueAtTime(peak[1],t+t0+peak[0]);g.gain.exponentialRampToValueAtTime(.0008,t+t0+len);o.connect(g).connect(out);o.start(t+t0);o.stop(t+t0+len+.05);return o;};
+ const hiss=(type,f0,f1,t0,len,peak)=>{const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=sound.noise;s.loop=true;f.type=type;f.frequency.setValueAtTime(f0,t+t0);f.frequency.exponentialRampToValueAtTime(f1,t+t0+len);
+   g.gain.setValueAtTime(.001,t+t0);g.gain.exponentialRampToValueAtTime(peak,t+t0+.015);g.gain.exponentialRampToValueAtTime(.001,t+t0+len);s.connect(f).connect(g).connect(out);s.start(t+t0,Math.random());s.stop(t+t0+len+.05);};
+ if(kind==='charge'){
+   // Capacitor banks spinning up: a sawtooth whine climbing four octaves under a fast tremolo, with a mains hum below.
+   const w=osc('sawtooth',90,1500,0,4.05,.001,[3.9,.11]),lfo=ac.createOscillator(),lg=ac.createGain();lfo.frequency.setValueAtTime(6,t);lfo.frequency.linearRampToValueAtTime(34,t+4);lg.gain.value=40;lfo.connect(lg).connect(w.frequency);lfo.start(t);lfo.stop(t+4.1);
+   osc('square',45,60,0,4.1,.001,[3.5,.07],'lin');osc('sine',600,3200,2.6,1.45,.001,[1.4,.05]);hiss('bandpass',400,5000,.3,3.8,.03);
+ }else{
+   // The shot: a split-second electric crack, a falling zap, a chest-deep boom and a long rumble rolling over the city.
+   hiss('highpass',3000,900,0,.22,.9);osc('sawtooth',2600,70,0,.55,.35,[0,0]);osc('square',1300,40,.02,.7,.18,[0,0]);
+   osc('sine',95,28,0,2.2,.95,[0,0]);hiss('lowpass',900,60,.05,3.6,.75);hiss('bandpass',260,80,.4,2.6,.25);
+ }
+}
 function sfx(type){
  if(!sound.enabled||!sound.ac)return;const ac=sound.ac,t=ac.currentTime,g=ac.createGain(),f=ac.createBiquadFilter();
  let source,t1;if(type==='roll'){source=ac.createOscillator();source.type='sine';source.frequency.setValueAtTime(210,t);source.frequency.exponentialRampToValueAtTime(94,t+.32);t1=.4;f.frequency.value=750;}
