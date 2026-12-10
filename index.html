@@ -8778,8 +8778,8 @@ function giantMeshes(){
 }
 // Where every part of a giant stands: hips, knees, shoulders, elbows and the muzzle, from its place, heading and stride.
 function giantPose(g){
- const yaw=g.yaw,legs=[],P=[g.x,0,g.z];let reach=0;
- for(const s of [-1,1]){const ph=g.phase+(s>0?Math.PI:0),swing=.3*Math.sin(ph),knee=.5*Math.max(0,Math.sin(ph+Math.PI/2));
+ const yaw=g.yaw,legs=[],P=[g.x,0,g.z],kneel=g.duel?g.duel.crouch||0:0;let reach=0;
+ for(const s of [-1,1]){const ph=g.phase+(s>0?Math.PI:0),swing=mix(.3*Math.sin(ph),s>0?.46:.7,kneel),knee=mix(.5*Math.max(0,Math.sin(ph+Math.PI/2)),1.36,kneel);
    const tB=basis(yaw,swing,0),sB=basis(yaw,swing-knee,0);legs.push({s,tB,sB});reach=Math.max(reach,GS*(16*Math.cos(swing)+17*Math.cos(swing-knee)+2.5));}
  P[1]=ground(g.x,g.z)+reach-GS;const B=basis(yaw,0,.02*Math.sin(g.phase));
  for(const L of legs){L.hip=madv(madv(P,B.r,L.s*7*GS),B.u,-GS);L.knee=madv(L.hip,L.tB.u,-16*GS);}
@@ -8787,6 +8787,11 @@ function giantPose(g){
  const aim=g.aim||madv(P,B.f,400),gun=arms[1],d=sub(aim,gun.el),cB=basis(Math.atan2(d[0],d[2]),Math.atan2(d[1],Math.hypot(d[0],d[2])),0);
  for(const L of legs)L.foot=madv(L.knee,L.sB.u,-17*GS);
  let clawB=null,cB2=cB;
+ if(g.duel?.counterUntil>clock){
+   const sweep=Math.sin(Math.PI*sat((g.duel.counterUntil-clock)/1.05));
+   const A=arms[0];A.uB=basis(yaw-.8+.9*sweep,.25+1.25*sweep,0);A.el=madv(A.sh,A.uB.u,-12*GS);
+   clawB=basis(yaw-.8+.9*sweep,.5+.9*sweep,0);
+ }
  if(g.state==='punch'){
    const ease=k=>k*k*(3-2*k);let lunge=0;
    const curve=s=>{const t=(g.punch/PUNCH_T+(s>0?.5:0))%1,qs=s>0?1.2:1.45;
@@ -8803,7 +8808,7 @@ function giantPose(g){
 // The cross streets they march along, from the beach on the west to the far edge of the city; the player's own street is left clear.
 const GIANT_LANES=[-1464,-1024,-584,32,472],GIANT_START=[-1150,-640,-930,-60,-1050],GIANT_SEA=-1250,GIANT_END=1250;
 function giantSpawn(){
- const W=giants;W.walkers=GIANT_LANES.map((z,i)=>({x:GIANT_START[i],z,yaw:Math.PI/2,phase:Math.random()*TAU,speed:warRand(2.8,3.6),mg:warRand(2,5),gun:warRand(3,8),burst:0,aim:null}));
+ resetDragon();const W=giants;W.walkers=GIANT_LANES.map((z,i)=>({x:GIANT_START[i],z,yaw:Math.PI/2,phase:Math.random()*TAU,speed:warRand(2.8,3.6),mg:warRand(2,5),gun:warRand(3,8),burst:0,aim:null}));
  W.walkers.push({x:PUNCH_X,z:BREACH_Z,yaw:Math.PI/2,phase:Math.PI/2,speed:3.2,mg:warRand(2,5),gun:warRand(3,8),burst:0,aim:null,breaker:true,state:'punch',punch:0});
  seawall.panels=null;wallRepair();W.t=0;W.victim=null;W.faller=null;rail.shots=0;rail.charge=-1;rail.target=null;rail.beam=null;rail.next=0;rail.hum=false;
  if(W.wrecks)W.wrecks=W.wrecks.filter(w=>!w.fallen);for(const f of W.fallenFires||[]){const i=mapFires.indexOf(f);if(i>=0)mapFires.splice(i,1);}W.fallenFires=[];
@@ -8820,9 +8825,23 @@ function giantTarget(g){
  return null;
 }
 function giantStep(dt){
- shipsStep(dt);wallStep(dt);const W=giants,S=warSky;if(!W.walkers.length)giantSpawn();W.t=(W.t||0)+dt;railStep(dt);landingStep();
+ shipsStep(dt);wallStep(dt);const W=giants,S=warSky;if(!W.walkers.length)giantSpawn();W.t=(W.t||0)+dt;railStep(dt);landingStep();dragonStep(dt);
  for(const g of W.walkers){
    if(g.state==='punch'){wallPunch(g,dt);continue;}
+   if(g.duel){
+     if(!g.duel.hp){
+       if(!g.duel.fall){const q=giantPose(g),parts=[['body',q.P,q.B]];
+         for(const L of q.legs)parts.push(['thigh',L.hip,L.tB],['shin',L.knee,L.sB]);
+         for(const A of q.arms)parts.push(['upper',A.sh,A.uB],[A.s>0?'cannon':'claw',A.el,A.s>0?q.cB:q.B]);
+         g.duel.fall={parts,pivot:[g.x,ground(g.x,g.z),g.z],axis:q.B.r,th:0};
+         wallBoom(q.P,1.4,true,false);notifyCombat('BREACH GIANT DESTROYED');
+       }
+       g.duel.fall.th=Math.min(1.42,g.duel.fall.th+dt*.65);
+       continue;
+     }
+     g.duel.crouch=approach(g.duel.crouch||0,Number(g.duel.kneel>clock),5,dt);
+     if(g.duel.kneel>clock)continue;
+   }
    // Out of the surf and east along its street; past the far edge of the city the next one rises out of the sea.
    if(g.route){const w=Math.atan2(g.route[0]-g.x,g.route[1]-g.z),near=Math.hypot(g.route[0]-g.x,g.route[1]-g.z);g.yaw=angle(g.yaw+clamp(angle(w-g.yaw),-.3*dt,.3*dt));if(near<6){g.speed=0;}}
    const was=Math.sin(g.phase);g.phase+=g.speed/(20*GS)*TAU*dt;g.x+=Math.sin(g.yaw)*g.speed*dt;if(g.route)g.z+=Math.cos(g.yaw)*g.speed*dt;if(g.x>GIANT_END){g.x=GIANT_SEA;if(g.breaker)wallRepair();}
@@ -8841,7 +8860,9 @@ function giantStep(dt){
 function giantDraw(){
  shipsDraw();keepDraw();landingDraw();statueDraw();wallDraw();railDraw();const W=giants;if(!W.meshes)W.meshes=giantMeshes();const M=W.meshes;
  const vis=p=>{const d=dot(sub(p,cam.p),cam.f);return d>-80&&d<4200;};
+ dragonDraw();
  for(const g of W.walkers){const q=giantPose(g);if(!vis(q.P))continue;
+   if(g.duel?.fall){for(const [m,p,B] of fallParts(g.duel.fall))objectDraw(M[m],p,gsB(B));continue;}
    objectDraw(M.body,q.P,gsB(q.B));for(const L of q.legs){objectDraw(M.thigh,L.hip,gsB(L.tB));objectDraw(M.shin,L.knee,gsB(L.sB));}
    for(const A of q.arms){objectDraw(M.upper,A.sh,gsB(A.uB));if(A.s>0)objectDraw(M.cannon,A.el,gsB(q.cB));else objectDraw(M.claw,A.el,gsB(q.clawB||basis(g.yaw,.5+.2*Math.sin(g.phase),0)));}}
  if(!W.wrecks)W.wrecks=giantWrecks();
@@ -8849,6 +8870,206 @@ function giantDraw(){
    for(const [x,y,z,R] of w.craters||[])objectDraw(M.crater,[x,y,z],{r:[R,0,0],u:[0,1,0],f:[0,0,R]});
    for(const [hp,yaw,s] of w.heaps||[]){const B=basis(yaw,0,0);objectDraw(BT.rubbleHill.mesh,hp,{r:mul(B.r,s),u:mul(B.u,s),f:mul(B.f,s)});}}
 }
+// The Republic's dragon sorties against the giant that breaches the sea wall.
+const dragon={mesh:null,p:null,robot:null,phase:'waiting',hp:100,signal:false};
+const dragonBattle=()=>MAP==='city'&&SIDE==='rebel'&&engaged;
+function resetDragon(){
+ Object.assign(dragon,{p:null,robot:null,phase:'waiting',hp:100,signal:false});
+}
+function dragonFly(phase,goal,seconds){
+ Object.assign(dragon,{phase,at:clock,from:dragon.p.slice(),goal,seconds});
+}
+function dragonHome(){
+ keepSetup();
+ return add(keep.p,[0,keep.h+24,0]);
+}
+function dragonOrder(){
+ if(!dragonBattle()||!raid.hp)return false;
+ const d=dragon;
+ if(!d.robot){notifyCombat(d.phase==='won'?'BREACH GIANT DOWN':'DRAGON WAITING FOR THE BREACH');return true;}
+ if(d.phase==='rest'||d.phase==='return'){notifyCombat('DRAGON RECOVERING AT THE KEEP');return true;}
+ d.signal=true;
+ notifyCombat('BREACH GIANT MARKED FOR THE DRAGON');return true;
+}
+function dragonStep(dt){
+ const d=dragon;
+ if(!dragonBattle())return;
+ if(d.phase==='waiting'){
+   const g=giants.walkers.find(g=>g.breaker&&g.state==='walk');
+   if(!seawall.broken||!g)return;
+   d.robot=g;g.duel={hp:100,heat:0,kneel:0,provoked:0};
+   d.p=dragonHome();d.yaw=-Math.PI/2;
+   say('dragonBreach',null,0,true);notifyCombat('REBEL DRAGON LAUNCHING  /  H MARK GIANT');
+   dragonFly('launch',[g.x+150,warFloor(g.x,g.z)+240,g.z+180],7);
+   return;
+ }
+ if(d.phase==='won')return;
+ const g=d.robot,target=g?chestOf(g):null;
+ if(g&&!g.duel.hp){
+   d.robot=null;
+   if(d.phase==='rest'){d.phase='won';return;}
+   if(d.phase!=='return')dragonFly('return',dragonHome(),7);
+ }
+ if(d.phase==='rest'){
+   if(!g||clock<d.readyAt)return;
+   d.hp=100;d.p=dragonHome();notifyCombat('REBEL DRAGON BACK IN THE AIR');
+   dragonFly('launch',add(target,[140,130,180]),6);return;
+ }
+ const t=sat((clock-d.at)/d.seconds),old=d.p;
+ const arc=d.phase==='dive'?0:d.phase==='breath'?7:34;
+ d.p=add(lerpV(d.from,d.goal,t),[0,arc*Math.sin(Math.PI*t),0]);
+ const look=sub(d.phase==='breath'&&target?target:d.goal,d.p);
+ if(length(look)>1){
+   const want=Math.atan2(look[0],look[2]);
+   d.yaw=angle(d.yaw+angle(want-d.yaw)*(1-Math.exp(-4*dt)));
+   d.pitch=approach(d.pitch||0,clamp(Math.atan2(look[1],Math.hypot(look[0],look[2]))*.72,-.8,.52),5,dt);
+ }
+ d.bank=approach(d.bank||0,clamp((d.p[2]-old[2])*.2,-.48,.48),4,dt);
+ if(d.phase==='breath'){
+   g.duel.heat=clock+5;
+   if(clock>=(d.fireAt||0)){d.fireAt=clock+.12;puff(add(target,[warRand(-8,8),8,warRand(-8,8)]),4);}
+ }
+ if(t<1)return;
+ switch(d.phase){
+ case 'launch':
+ case 'climb': {
+   const flank=d.signal||clock<g.duel.provoked;
+   d.signal=false;d.flank=flank;
+   const side=d.side===1?-1:1;d.side=side;
+   const offset=flank?[70,32,side*105]:[94,42,side*72];
+   dragonFly('breath',add(target,offset),2.6);
+   warSound('flak',length(sub(d.p,cam.p)));break;
+ }
+ case 'breath':
+   if(!d.flank){
+     g.duel.counterUntil=clock+1.05;g.aim=d.p.slice();
+     const muzzle=giantPose(g).muzzle;
+     const velocity=mul(unit(sub(d.p,muzzle)),300);
+     warSky.bullets.push({p:muzzle,v:velocity,age:0,life:.45,ink:'ffd27a',drop:0});
+     warSound('big',length(sub(muzzle,cam.p)));
+   }
+   dragonFly('dive',add(target,[24,-19,d.side*18]),1.05);break;
+ case 'dive': {
+   const fight=g.duel;
+   fight.kneel=clock+6;
+   fight.hp=Math.max(0,fight.hp-5);
+   wallBoom(add(target,[0,-25,0]),.65,true,false);notifyCombat('GIANT DOWN ON ONE KNEE  /  HIT THE CORE');
+   if(!d.flank){
+     d.hp=Math.max(0,d.hp-36);g.aim=d.p.slice();
+     wallBoom(d.p,.58,true,false);warSound('big',length(sub(d.p,cam.p)));
+   }
+   if(d.hp===0){
+     notifyCombat('DRAGON HURT  /  RETURNING TO THE KEEP');dragonFly('return',dragonHome(),7);
+   }else dragonFly('climb',add(target,[160,145,-d.side*170]),6);
+   break;
+ }
+ case 'return':
+   d.p=null;d.phase=d.robot?'rest':'won';d.readyAt=clock+22;break;
+ }
+}
+function dragonWeakPoint(g){
+ const q=giantPose(g);
+ return g.duel.kneel>clock?modelPoint([0,24,16],q.P,q.B):q.legs[0].knee;
+}
+function dragonRobotContact(from,to,limit){
+ const g=dragon.robot;
+ if(!dragonBattle()||!g?.duel.hp)return null;
+ const q=giantPose(g),core=g.duel.kneel>clock,hot=g.duel.heat>clock;
+ const weak=dragonWeakPoint(g),chest=madv(q.P,q.B.u,24);
+ const test=(p,r)=>sphereEntry(sub(from,p),sub(to,p),r);
+ const opening=(core||hot)?test(weak,core?15:16):Infinity;
+ const hull=Math.min(test(chest,37),test(q.legs[0].knee,17),test(q.legs[1].knee,17));
+ const exposed=opening<=limit&&opening<=hull+.55&&opening<Infinity;
+ const t=exposed?opening:hull;
+ return t<limit&&t<Infinity?{g,t,exposed,core}:null;
+}
+function dragonRobotHit(hit,p,damage){
+ const fight=hit.g.duel;
+ fight.provoked=clock+5;
+ fight.hp=Math.max(0,fight.hp-damage*(hit.exposed?(hit.core?9:5):1.2));
+ if(hit.exposed&&!hit.core)fight.kneel=Math.max(fight.kneel,clock+4);
+ burstCombat(p,hit.exposed?8:4);
+}
+function dragonMesh(){
+ const dark='493737',bronze='b78955',red='9d4038',scarlet='bf4940',cream='dbc0a0',horn='59403a';
+ const m=new Mesh();
+ const form=(points,inks)=>carvedForm(m,points,inks,7);
+ form([[[0,-11,0],5,4],[[0,0,0],7,5],[[0,11,0],9,5],[[0,15,0],5,4]],[dark,'584041','332b31']);
+ form([[[0,12,1],4,4],[[0,21,3],3,3],[[0,25,7],3.7,3.8]],[red,cream,red]);
+ form([[[0,24,5],3.5,4],[[0,25,11],4.6,3.6],[[0,23,17],2.7,1.9]],[red,scarlet,cream]);
+ form([[[0,14,0],6,5],[[0,17,1],5,4.4]],[scarlet,red]);
+ form([[[0,-7,-3],3.3,3.5],[[0,-13,-10],2.7,2.7],[[2,-15,-19],1.7,2],[[6,-12,-29],.25,.4]],[red,scarlet,red]);
+ mkBox(m,-6,6,-5,-2,3.6,5.3,horn,horn,dark);
+ mkBox(m,-2.5,2.5,-5.1,-1.7,5.3,6,bronze,bronze,horn);
+ mkBox(m,-1.35,1.35,6.2,9,5,5.8,bronze,bronze,horn);
+ // The coat's rising sun and the tail spines read from behind in flight.
+ for(let i=-2;i<=2;i++){
+   const x=i*2.7,y=10-Math.abs(i)*1.1;
+   m.face([[-.7,3,-5.45],[.7,3,-5.45],[x+.48,y,-5.55],[x-.48,y,-5.55]],bronze,[0,0,-1]);
+ }
+ for(const [x,y,z] of [[0,-9,-8],[1,-10,-14],[2,-12,-20],[4,-11,-24]])
+   m.face([[x-.6,y-1,z+2],[x,y+2,z-1],[x+.7,y-1,z-2]],scarlet,[0,1,0]);
+ for(const side of [-1,1]){
+   const x=(a)=>side*a;
+   form([[[x(3),27,6],1.6,1.7],[[x(7),30,2],1.1,1.2],[[x(8.7),34,1],.22,.25]],[horn,bronze,horn]);
+   form([[[x(7),11,1],2.7,2.8],[[x(10),1,3],2,2.1],[[x(9),-6,7],1.7,1.8]],[dark,dark,red]);
+   form([[[x(3),-8,0],2.8,2.8],[[x(5),-19,2],2.15,2.2],[[x(5),-24,5],1.6,2.35]],[dark,red,horn]);
+   form([[[x(6),0,-.8],3.4,2.7],[[x(6),-10,-1.7],2.2,2.2],[[x(8),-17,-3.3],.3,.4]],[dark,'453139',dark]);
+   m.face([[x(4),26.6,10],[x(4.4),25.1,14],[x(4.6),24.8,11]],'ffe1a0',[side,0,0]);
+   m.face([[x(4),27,7],[x(3.2),31.5,-.5],[x(5.8),26,1]],scarlet,[side,0,0]);
+   m.face([[x(5.8),13,4.3],[x(5.3),7,5.3],[x(2.4),11,5.3]],bronze,[0,0,1]);
+   for(const toe of [-1,0,1])
+     form([[[x(5)+toe*.88,-24.3,5.2],.54,.56],[[x(5)+toe*.96,-25.1,8.35],.09,.12]],[horn,cream]);
+ }
+ m.face([[-4,15,-3],[4,15,-4],[5,11,-22],[0,9,-18],[-3,11,-20]],scarlet,[0,1,0]);
+ const wings=[-1,1].map(s=>{
+   const w=new Mesh(),j=[s*13,8,-2],tip=[s*37,4,-18],edge=[s*28,-3,-11],second=[s*22,-4,-19],inner=[s*11,-5,-15],root=[0,0,0];
+   for(const [a,b,c,ink] of [[root,j,inner,'934b52'],[j,inner,second,'ae6570'],[j,second,edge,'9c515a'],[j,edge,tip,'b16568']])
+     for(const face of [-1,1])w.face([a,b,c],face===1?ink:'66343f',[0,0,face]);
+   for(const v of [tip,edge,second,inner])carvedForm(w,[[j,1.2,1.2],[v,.12,.17]],[red,horn],5);
+   carvedForm(w,[[root,2.4,2.4],[j,1.6,1.6]],[red,scarlet],6);
+   return w.finish();
+ });
+ return {body:m.finish(),wings};
+}
+function dragonDraw(){
+ const d=dragon;
+ if(!dragonBattle()||!d.p||dot(sub(d.p,cam.p),cam.f)<-90||length(sub(d.p,cam.p))>4000)return;
+ const M=d.mesh??=dragonMesh(),B=basis(d.yaw,d.pitch||0,d.bank||0);
+ objectDraw(M.body,d.p,B);
+ for(const [i,s] of [[0,-1],[1,1]]){
+   const flap=Math.sin(clock*(d.phase==='dive'?4:6))*.68;
+   objectDraw(M.wings[i],modelPoint([s*6,10,-4],d.p,B),rotF(B,s*flap));
+ }
+}
+function dragonFireFX(){
+ const d=dragon;
+ if(!dragonBattle()||d.phase!=='breath'||!d.p||!d.robot)return;
+ const B=basis(d.yaw,d.pitch||0,d.bank||0),start=modelPoint([0,22,17],d.p,B),end=dragonWeakPoint(d.robot);
+ for(let i=0;i<6;i++){
+   const k=i/6,a=lerpV(start,end,k),b=lerpV(start,end,(i+1)/6);
+   a[1]+=Math.sin(clock*20+i)*k*4;
+   band(a,b,1.5+k*6,2+k*6,color(i%2?'ffae66':'f16445'),.8,.45);
+ }
+}
+function dragonHud(g,W){
+ if(!dragonBattle()||dragon.phase==='waiting')return;
+ const d=dragon,f=d.robot?.duel,x=W/2;
+ if(!f){txt(g,'BREACH GIANT DOWN',x,25,'#ffc794','center');return;}
+ const core=f.kneel>clock,hot=f.heat>clock;
+ const status=core?'CORE EXPOSED':hot?'JOINT OVERHEATED':d.phase==='rest'?'DRAGON RECOVERING':d.signal?'GIANT MARKED':'H  MARK GIANT';
+ rect(g,x-62,22,124,23,'#302630');txt(g,'BREACH GIANT  '+Math.ceil(f.hp)+'%',x,25,'#ffc794','center');
+ txt(g,status,x,34,core?'#ffd36e':'#f1c9a1','center');
+ if(core||hot){
+   const target=dragonWeakPoint(d.robot),p=projectDir(sub(target,cam.p));
+   if(p&&p[0]>8&&p[0]<W-8&&p[1]>48&&p[1]<glass.height-8&&openSight(cam.p,target)){
+     const [a,b]=p.map(Math.round);
+     rect(g,a-5,b,3,1,'#ffd36e');rect(g,a+3,b,3,1,'#ffd36e');
+     rect(g,a,b-5,1,3,'#ffd36e');rect(g,a,b+3,1,3,'#ffd36e');
+   }
+ }
+}
+
 // Three giants brought down in the city: two slumped back against tall blocks they crashed into, and one face down in a park
 // it ploughed up, among craters and heaps of earth and rubble.
 function giantWrecks(){
@@ -9384,7 +9605,7 @@ function railStep(dt){
  // Before the kill: wait for a giant inside the city. Afterwards: now and then a shot at any giant or a battleship.
  if(!R.target&&R.charge<0){
    if(!R.shots){if(W.t>26){const c=W.walkers.filter(g=>!g.breaker&&g.x>-450&&g.x<GIANT_END-200).sort((a,b)=>Math.hypot(a.x-PLAZA[0],a.z-PLAZA[1])-Math.hypot(b.x-PLAZA[0],b.z-PLAZA[1]));if(c[0]){R.target=c[0];R.charge=0;}}}
-   else if(clock>R.next){const pool=[...W.walkers.filter(g=>g.state!=='punch'||Math.random()<.5),...ships.list];if(pool.length){R.target=pool[Math.floor(Math.random()*pool.length)];R.charge=0;}}}
+   else if(clock>R.next){const pool=[...W.walkers.filter(g=>!g.duel&&(g.state!=='punch'||Math.random()<.5)),...ships.list];if(pool.length){R.target=pool[Math.floor(Math.random()*pool.length)];R.charge=0;}}}
  const T=R.target,aim=T?(T.turrets?[T.x,20,T.z]:chestOf(T)):null;
  if(aim){const d=sub(aim,R.p),want=Math.atan2(d[0],d[2]),wel=Math.atan2(d[1]-9,Math.hypot(d[0],d[2]));let dy=((want-R.yaw+Math.PI)%TAU+TAU)%TAU-Math.PI;R.yaw+=clamp(dy,-.6*dt,.6*dt);R.elev+=clamp(wel-R.elev,-.3*dt,.3*dt);}
  if(R.charge>=0){R.charge+=dt;if(R.charge>.05&&!R.hum){R.hum=true;railSound('charge',length(sub(R.p,cam.p)));}
@@ -12530,7 +12751,9 @@ function raidStep(dt,prev){
  else if(!(TANK&&VEH().flak&&(armHeld||heldKeys.has('Cannon'))))raid.heat=Math.max(0,raid.heat-dt*.29);
  for(let i=raid.shots.length-1;i>=0;i--){const s=raid.shots[i],old=s.p;s.life-=dt;s.p=madv(old,s.dir,880*dt);
   {const zh=zepShot(old,s.p,(s.dmg||.16)*.6);if(zh){burstCombat(zh,2.4);raid.shots.splice(i,1);continue;}}const h=missileContact(old,s.p);
-  const w=segBuilding(old,s.p);if(w&&w.t<=h.t){strikeBuilding(w.b,lerpV(old,s.p,w.t),.12);s.life=0;}else
+  const w=segBuilding(old,s.p),duel=dragonRobotContact(old,s.p,Math.min(w?.t??Infinity,h.t));
+  if(duel){dragonRobotHit(duel,lerpV(old,s.p,duel.t),(s.dmg||.16)*HERO().fire);raid.shots.splice(i,1);continue;}
+  if(w&&w.t<=h.t){strikeBuilding(w.b,lerpV(old,s.p,w.t),.12);s.life=0;}else
   if(h.enemy){damageContact(h.enemy,lerpV(old,s.p,h.t),(s.dmg||.16)*HERO().fire*(s.flak&&!enemyTypes[h.enemy.kind]?.air?.2:1));s.life=0;}if(s.life<=0||s.p[1]<floorAt(s.p[0],s.p[2])){if(s.dmg&&s.life>0)burstCombat(s.p,2.4);raid.shots.splice(i,1);}
  }
  updateBalloons(prev,true);
@@ -12573,6 +12796,7 @@ function bossArrowScale(age){return 1+3.6*(1-smooth(4.15,5,age));}
 function raidHud(){
  if(!engaged)return;const g=ctx,W=glass.width,H=glass.height,e=raid.boss,pad=Math.max(7,Math.min(16,W*.026));
  if(clock<panicEnd){g.globalAlpha=(reliefMotion.matches?.12:.075+.12*(.5+.5*Math.cos((panicEnd-clock)*TAU*1.15)))*Math.min(1,(panicEnd-clock)*3);rect(g,0,0,W,H,'#c33039');g.globalAlpha=1;}
+ dragonHud(g,W);
  rect(g,pad,33,80,12,'#252734');txt(g,'HEAT',pad+6,37,ivory);rect(g,pad+34,38,39,2,'#514a4c');rect(g,pad+34,38,39*raid.heat,2,clock<raid.cool?'#ff6548':'#e7ac68');
  if(cam.panel>.94&&raid.heat>.04){const x=W*.68,y=H*.74,k=raid.heat;poly(g,[[x,y],[x+8,y-16],[x+12,y-17],[x+7,y]],k>.88?'#ff6b42':k>.55?'#cb7852':'#826f61');
  if(k>.68||clock<raid.cool)for(let i=0;i<5;i++){const t=mod(clock*1.45+i*.2,1);rect(g,x+10+t*8+Math.sin(t*7+i)*2,y-18-t*17,2+2*t,2,'#b8a5ab');}}
@@ -13597,7 +13821,9 @@ function stepEffects(dt,below){
    }
    const wall=segBuilding(old,m.p);
    const zh=zepShot(old,m.p,m.dmg||1);
-   if(zh){m.p=zh;burstCombat(zh,9);sfx('blast');m.dead=m.age;}
+   const duel=zh?null:dragonRobotContact(old,m.p,Math.min(wall?.t??Infinity,contact.t,groundT));
+   if(duel){m.p=lerpV(old,m.p,duel.t);dragonRobotHit(duel,m.p,m.dmg||1);m.dead=m.age;sfx('blast');}
+   else if(zh){m.p=zh;burstCombat(zh,9);sfx('blast');m.dead=m.age;}
    else if(wall&&wall.t<=Math.min(contact.t,groundT)){m.p=lerpV(old,m.p,wall.t);strikeBuilding(wall.b,m.p,m.dmg||1);burstCombat(m.p,9);sfx('blast');m.dead=m.age;if(m.blast)splash(m.p,m.blast,m.dmg||1,null,wall.b);}
    else if(contact.enemy&&contact.t<=groundT){
      m.p=lerpV(old,m.p,contact.t);damageContact(contact.enemy,m.p,m.dmg||1);m.dead=m.age;if(m.blast){splash(m.p,m.blast,m.dmg||1,contact.enemy);burstCombat(m.p,m.blast*.7);}
@@ -13656,7 +13882,7 @@ function coneFlame(center,B,len,rad,heat){
 }
 function drawFX(){
  if(gl)gl.depthMask(false);const a=aircraft;
- drawCombatFX();warFX();zepFX();drawContrails();drawTempleRay();
+ drawCombatFX();warFX();zepFX();dragonFireFX();drawContrails();drawTempleRay();
  const tread=color('6b5552');
  if(JET)for(let k=0;k<2;k++){
    const trail=tipTrails[k];for(let j=1;j<trail.length;j++){
@@ -14520,6 +14746,8 @@ function stepLuisIdle(){
  if(clock<luisIdleAt||radio.line||radio.queue.length)return;
  say('idle');luisIdleAt=clock+55;
 }
+RADIO.dragonBreach=[['hq',"LUIS TO ALL REBELS. THE WALL IS DOWN. DRAGON, TAKE FLIGHT!"]];
+RADIO_ES.dragonBreach=[['hq',"Aquí Luis. ¡Han abierto una brecha! Dragón, al aire. ¡Cubridlo!"]];
 function say(key,sub,delay=0,urgent=false){
  if(!engaged||clock<(radio.cool[key]||0))return;
  let set=(radioLang()==='es'?RADIO_ES:RADIO)[key];if(set&&!Array.isArray(set))set=set[sub]||set[SIDE]||set[playerClass()];
@@ -15776,6 +16004,7 @@ function gameKeyDown(e,replay=false){
  if(e.ctrlKey||e.metaKey||e.altKey)return;
  if(!replay&&!e.repeat){
    chordKeys.add(e.code);
+   if(e.code==='KeyH'&&dragonOrder()){e.preventDefault();return;}
    if(!engaged&&ready&&heroId==='luis'&&!berkutUnlocked&&['Digit4','Digit7','Numpad4','Numpad7'].includes(e.code)){
      e.preventDefault();pendingMenuKeys.set(e.code,e);
      if((chordKeys.has('Digit4')||chordKeys.has('Numpad4'))&&(chordKeys.has('Digit7')||chordKeys.has('Numpad7'))){
