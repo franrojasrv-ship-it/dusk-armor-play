@@ -8519,7 +8519,7 @@ function initEnemyModels(){
 // ===== Propaganda zeppelins over the cities: three airships drift in wide circles above Tel Aviv and Madrid, each carrying a screen on
 // both flanks that plays the Emperor's broadcast — his face speaking, slogan cards, a news ticker, scanlines and static. Scenery only:
 // they cannot be hit, show on no radar and hurt no one.
-const zep={list:[],map:null,mesh:null,canvas:null,tex:null,frame:-1,vao:null,buf:null,last:null};
+const zep={list:[],wrecks:[],bones:null,map:null,mesh:null,canvas:null,tex:null,frame:-1,vao:null,buf:null,last:null};
 const ZEP_W=96,ZEP_H=72,ZEP_TICK='LONG LIVE THE EMPEROR JAVOMANIAKO  *  OBEY  *  CRUSH THE REBELS  *  THE EMPIRE IS ETERNAL  *  ';
 function zepText(g,s,x,y,ink,k=1){g.fillStyle=ink;for(const ch of s){const gl5=FONT[ch];if(!gl5){x+=4*k;continue;}
  gl5.split('/').forEach((row,j)=>{for(let i=0;i<row.length;i++)if(row[i]==='1')g.fillRect(x+i*k,y+j*k,k,k);});x+=6*k;}return x;}
@@ -8559,28 +8559,83 @@ function zepGL(){
  const was=gl.getParameter(gl.ACTIVE_TEXTURE);zep.tex=texture(12,gl.RGBA,ZEP_W,ZEP_H,gl.RGBA,null,gl.NEAREST,false);gl.activeTexture(was);
  zep.vao=gl.createVertexArray();gl.bindVertexArray(zep.vao);zep.buf=buffer(new Float32Array(6*5*2*3),gl.DYNAMIC_DRAW);attr(0,3,5,0);attr(1,2,5,3);gl.bindVertexArray(null);
 }
+function zepFlyer(c,cx,cz){return {cx,cz,r:warRand(450,850),a:Math.random()*TAU,dir:Math.random()<.5?1:-1,y:Math.max(0,ground(cx,cz))+warRand(210,290),speed:warRand(7,10),bob:Math.random()*TAU,state:'fly',hp:2.4};}
 function zepSpawn(){
- zep.map=MAP;zep.list=[];const c=aircraft.p;
- for(let i=0;i<3;i++){const a=i/3*TAU+Math.random(),d=warRand(250,900),cx=c[0]+Math.cos(a)*d,cz=c[2]+Math.sin(a)*d;
-   zep.list.push({cx,cz,r:warRand(450,850),a:Math.random()*TAU,dir:Math.random()<.5?1:-1,y:Math.max(0,ground(cx,cz))+warRand(250,330),speed:warRand(7,10),bob:Math.random()*TAU});}
+ zep.map=MAP;zep.list=[];zep.wrecks=[];const c=aircraft.p;
+ for(let i=0;i<3;i++){const a=i/3*TAU+Math.random(),d=warRand(250,900);zep.list.push(zepFlyer(c,c[0]+Math.cos(a)*d,c[2]+Math.sin(a)*d));}
 }
+// The bare frame left when the skin burns off: hoops every sixteen metres and the long girders between them.
+function zepBones(){
+ const m=new Mesh(),R=(z)=>{const k=z/100;return Math.max(1.5,24*Math.sqrt(Math.max(0,1-k*k))*(k<0?1-.12*k*k:1));};
+ const bar=(a,b,w,col)=>{const d=unit(sub(b,a)),u=unit(Math.abs(d[1])<.9?cross(d,[0,1,0]):cross(d,[1,0,0])),v=cross(d,u),P=(q,i,j)=>madv(madv(q,u,i*w),v,j*w);
+   for(const [i0,j0,i1,j1,o] of [[-1,-1,1,-1,mul(v,-1)],[1,-1,1,1,u],[1,1,-1,1,v],[-1,1,-1,-1,mul(u,-1)]])m.face([P(a,i0,j0),P(a,i1,j1),P(b,i1,j1),P(b,i0,j0)],col,o);};
+ const N=12,ink='3a2c26',hot='8a3a22';
+ for(let z=-92;z<=92;z+=16){const r=R(z);for(let i=0;i<N;i++){const a0=i/N*TAU,a1=(i+1)/N*TAU;bar([Math.cos(a0)*r,Math.sin(a0)*r,z],[Math.cos(a1)*r,Math.sin(a1)*r,z],.7,i%3?ink:hot);}}
+ for(let i=0;i<N;i+=1.5){const a=i/N*TAU;for(let z=-92;z<92;z+=16){const r0=R(z),r1=R(z+16);bar([Math.cos(a)*r0,Math.sin(a)*r0,z],[Math.cos(a)*r1,Math.sin(a)*r1,z+16],.5,ink);}}
+ mkBox(m,-5,5,-30,-24,-18,14,'2b2420','1e1a18','1e1a18');
+ return m.finish();
+}
+// A shot that crosses a zeppelin's hull sets it burning; enough of them bring it down. Returns where the shot struck, or null.
+function zepShot(a,b,dmg){
+ if(!zep.list.length)return null;let best=null,bt=2;
+ for(const z of zep.list){if(z.state!=='fly'||!z.p)continue;
+   const L=q=>{const d=sub(q,z.p);return [dot(d,z.B.r)/26,dot(d,z.B.u)/26,dot(d,z.B.f)/101];},A=L(a),D=sub(L(b),A);
+   const qa=dot(D,D),qb=2*dot(A,D),qc=dot(A,A)-1,disc=qb*qb-4*qa*qc;if(qa<1e-9||disc<0)continue;const s=(-qb-Math.sqrt(disc))/(2*qa);
+   if(s>=0&&s<=1&&s<bt){bt=s;best=z;}}
+ if(!best)return null;const hitP=lerpV(a,b,bt),z=best;
+ z.burns=(z.burns||[]);if(z.burns.length<8){const d=sub(hitP,z.p);z.burns.push([dot(d,z.B.r),dot(d,z.B.u),dot(d,z.B.f)]);}
+ z.hp-=dmg;if(z.hp<=0){z.state='fall';z.fallAt=clock;z.vy=0;z.yaw=Math.atan2(z.B.f[0],z.B.f[2]);notifyCombat('ZEPPELIN DOWN');warSound('big',length(sub(z.p,cam.p)));}
+ return hitP;
+}
+// Down it comes: the nose drops, the skin burns away to the frame, and where it hits the ground it flattens the blocks under it
+// and lies there, a skeleton in a ball of fire.
+function zepStep(z,dt){
+ if(z.state==='fly'){z.a+=z.dir*z.speed/z.r*dt;
+   z.p=[z.cx+Math.cos(z.a)*z.r,z.y+Math.sin(clock*.3+z.bob)*3,z.cz+Math.sin(z.a)*z.r];const tan=[-Math.sin(z.a)*z.dir,0,Math.cos(z.a)*z.dir];z.B=basis(Math.atan2(tan[0],tan[2]),0,.03*Math.sin(clock*.2+z.bob));return;}
+ if(z.state!=='fall')return;
+ const t=clock-z.fallAt,pitch=-Math.min(.32,t*.035),f=[Math.sin(z.yaw),0,Math.cos(z.yaw)];z.vy=Math.min(14,z.vy+dt*1.1);
+ z.p=[z.p[0]+f[0]*z.speed*.6*dt,z.p[1]-z.vy*dt,z.p[2]+f[2]*z.speed*.6*dt];z.B=basis(z.yaw,pitch,Math.min(.18,t*.02));
+ if(Math.random()<dt*.8)warSound('flak',length(sub(z.p,cam.p)));
+ const nose=madv(z.p,z.B.f,95),low=Math.min(nose[1]-ground(nose[0],nose[2]),z.p[1]-24-ground(z.p[0],z.p[2]));
+ if(low<=0){z.state='wreck';z.wreckAt=clock;const g=ground(z.p[0],z.p[2]);z.p=[z.p[0],Math.max(0,g)+11,z.p[2]];z.B=basis(z.yaw,-.04,.06);
+   for(let k=-96;k<=96;k+=14)for(const s of [-18,0,18]){const q=madv(madv(z.p,z.B.f,k),z.B.r,s);zepCrush(q[0],q[2],12);}
+   for(let k=-80;k<=80;k+=40)mapFires.push(madv(z.p,z.B.f,k).map((v,i)=>i===1?v-6:v));
+   for(let k=0;k<5;k++){const q=madv(z.p,z.B.f,warRand(-90,90));warBoom(q[0],q[2],1.6);}
+   kick(Math.max(0,1-length(sub(z.p,aircraft.p))/700)*.8,.6,.3);
+   zep.wrecks.push(z);zep.list.splice(zep.list.indexOf(z),1);
+   // In a while another airship takes its place over the city.
+   setTimeout(()=>{if(zep.map===MAP&&engaged)zep.list.push(zepFlyer(aircraft.p,z.cx,z.cz));},90000);}
+}
+function zepCrush(x,z,r){for(const b of bNear(x,z)){if(b.fallAt!==null)continue;const [lx,lz]=bLocal(b,x,z);if(hitLocal(b.T,lx,lz,r))collapse(b,[x,b.p[1],z]);}}
 function zepDraw(){
- if(!engaged||(MAP!=='city'&&MAP!=='madrid')){zep.list=[];zep.map=null;return;}
- if(zep.map!==MAP||!zep.list.length)zepSpawn();if(!zep.mesh)zep.mesh=zepModel();zepGL();
+ if(!engaged||(MAP!=='city'&&MAP!=='madrid')){zep.list=[];zep.wrecks=[];zep.map=null;return;}
+ if(zep.map!==MAP||!zep.list.length&&!zep.wrecks.length)zepSpawn();if(!zep.mesh){zep.mesh=zepModel();zep.bones=zepBones();}zepGL();
  const dt=zep.last===null||clock<zep.last?0:Math.min(.1,clock-zep.last);zep.last=clock;
- const quads=[];
- for(const z of zep.list){z.a+=z.dir*z.speed/z.r*dt;
-   const p=[z.cx+Math.cos(z.a)*z.r,z.y+Math.sin(clock*.3+z.bob)*3,z.cz+Math.sin(z.a)*z.r],tan=[-Math.sin(z.a)*z.dir,0,Math.cos(z.a)*z.dir],yaw=Math.atan2(tan[0],tan[2]),B=basis(yaw,0,.03*Math.sin(clock*.2+z.bob));
-   const d=dot(sub(p,cam.p),cam.f);if(d<-130||d>6000)continue;objectDraw(zep.mesh,p,B);
+ const quads=[],seen=p=>{const d=dot(sub(p,cam.p),cam.f);return d>-130&&d<6000;};
+ for(const z of zep.list.slice()){zepStep(z,dt);const p=z.p,B=z.B;if(!seen(p))continue;
+   if(z.state==='fall'){const t=clock-z.fallAt;objectDraw(zep.bones,p,B);if(t<7)objectDraw(zep.mesh,p,B,0,1-t/7);continue;}
+   objectDraw(zep.mesh,p,B);
    for(const s of [-1,1]){const c=(a,b)=>madv(madv(madv(p,B.r,s*26.6),B.f,10+a*(-s)*32),B.u,b*24);
      // Seen from outside each flank, the picture reads left to right.
      const v=[[c(-1,-1),0,1],[c(1,-1),1,1],[c(1,1),1,0],[c(-1,-1),0,1],[c(1,1),1,0],[c(-1,1),0,0]];for(const [q,u,w] of v)quads.push(q[0],q[1],q[2],u,w);}
  }
+ for(const z of zep.wrecks)if(seen(z.p))objectDraw(zep.bones,z.p,{r:z.B.r,u:mul(z.B.u,.62),f:z.B.f});
  if(!gl||!quads.length)return;
  const f=Math.floor(clock*10);if(f!==zep.frame){zep.frame=f;if(!zep.canvas){zep.canvas=document.createElement('canvas');zep.canvas.width=ZEP_W;zep.canvas.height=ZEP_H;}zepPaint(clock);
    const was=gl.getParameter(gl.ACTIVE_TEXTURE);gl.activeTexture(gl.TEXTURE12);gl.bindTexture(gl.TEXTURE_2D,zep.tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,zep.canvas);gl.activeTexture(was);}
  const L=use('zepscreen');gl.uniform1i(L.uScreen,12);gl.bindVertexArray(zep.vao);gl.bindBuffer(gl.ARRAY_BUFFER,zep.buf);gl.bufferSubData(gl.ARRAY_BUFFER,0,new Float32Array(quads));
  gl.drawArrays(gl.TRIANGLES,0,quads.length/5);gl.bindVertexArray(null);use('object');
+}
+// Flames: patches where shots struck, the whole hull ablaze as it falls, and a towering fireball over the wreck.
+function zepFX(){
+ if(!zep.list.length&&!zep.wrecks?.length)return;
+ const flame=(q,s,k)=>{for(let i=0;i<3;i++)sprite([q[0]+Math.sin(clock*8+i*2+k)*s*.15,q[1]+i*s*.35+Math.abs(Math.sin(clock*9+i+k))*s*.2,q[2]],s*(1-i*.22),s*(1.15-i*.25),color(i===0?'e8603c':i===1?'ffb347':'ffe08a'),.95-.15*i);};
+ const smoke=(q,s,k,h)=>{for(let i=0;i<5;i++){const a=(clock*.15+i/5+k*.37)%1,r=s*(.6+a*1.6);sprite([q[0]+a*s*1.5,q[1]+a*h,q[2]+a*s*.6],r,r*.85,color(i%2?'2f2a2e':'403a3e'),(1-a)*.75*Math.min(1,a*5),.9,i+k);}};
+ for(const z of zep.list){if(!z.p)continue;
+   if(z.state==='fly')(z.burns||[]).forEach(([x,y,f],k)=>{const q=madv(madv(madv(z.p,z.B.r,x),z.B.u,y),z.B.f,f);flame(q,9,k);smoke(q,8,k,60);});
+   else{const t=clock-z.fallAt,n=Math.min(13,2+Math.floor(t*2.5));for(let k=0;k<n;k++){const along=-90+k*15,ang=k*2.4,q=madv(madv(madv(z.p,z.B.f,along),z.B.r,Math.cos(ang)*18),z.B.u,Math.sin(ang)*14+8);flame(q,16+6*Math.sin(k),k);if(k%2===0)smoke(q,20,k,140);}}}
+ for(const z of zep.wrecks||[]){const fresh=Math.max(.45,1-(clock-z.wreckAt)/90);
+   for(let k=0;k<12;k++){const q=madv(madv(z.p,z.B.f,-88+k*16),z.B.r,Math.sin(k*1.7)*10);flame([q[0],q[1]-4,q[2]],(38+12*Math.sin(k*1.3+clock))*fresh,k);if(k%2===0)smoke([q[0],q[1]+20,q[2]],34*fresh,k,320);}}
 }
 
 // ===== A war in the distance: dogfights, flak, ack-ack, bombers and artillery, for the look and the sound only =====
@@ -11892,7 +11947,8 @@ function raidStep(dt,prev){
  if(raid.cool>clock)raid.heat=Math.min(1,(raid.cool-clock)/3);
  else if((raid.held||raid.touch)&&raid.hp&&!piloting())gunShot();
  else if(!(TANK&&VEH().flak&&(armHeld||heldKeys.has('Cannon'))))raid.heat=Math.max(0,raid.heat-dt*.29);
- for(let i=raid.shots.length-1;i>=0;i--){const s=raid.shots[i],old=s.p;s.life-=dt;s.p=madv(old,s.dir,880*dt);const h=missileContact(old,s.p);
+ for(let i=raid.shots.length-1;i>=0;i--){const s=raid.shots[i],old=s.p;s.life-=dt;s.p=madv(old,s.dir,880*dt);
+  {const zh=zepShot(old,s.p,(s.dmg||.16)*.6);if(zh){burstCombat(zh,2.4);raid.shots.splice(i,1);continue;}}const h=missileContact(old,s.p);
   const w=segBuilding(old,s.p);if(w&&w.t<=h.t){strikeBuilding(w.b,lerpV(old,s.p,w.t),.12);s.life=0;}else
   if(h.enemy){damageContact(h.enemy,lerpV(old,s.p,h.t),(s.dmg||.16)*HERO().fire*(s.flak&&!enemyTypes[h.enemy.kind]?.air?.2:1));s.life=0;}if(s.life<=0||s.p[1]<floorAt(s.p[0],s.p[2])){if(s.dmg&&s.life>0)burstCombat(s.p,2.4);raid.shots.splice(i,1);}
  }
@@ -12422,6 +12478,7 @@ function armFire(){
    const from=cannonMuzzle(),dir=gunB.f.slice();let end=madv(from,dir,3000),ground=false;
    for(let d=6;d<3000;d+=6){const q=madv(from,dir,d);if(q[1]<floorAt(q[0],q[2])){end=q;ground=true;break;}}
    const wall=segBuilding(from,end);if(wall){end=lerpV(from,end,wall.t);strikeBuilding(wall.b,end,14);ground=false;}
+   {const zh=zepShot(from,end,14);if(zh){end=zh;ground=false;}}
    for(const e of enemies){if(!e.hp)continue;const c=contactPoint(e);if(sphereEntry(sub(from,c),sub(end,c),e.radius+2)<Infinity)damageContact(e,c,9*dmg);}
    beams.push({a:from,b:end,t:clock});if(ground)hit(end,floorAt(end[0],end[2])<=0&&end[1]<1);burstCombat(end,20);
    a.recoil=1;a.speed-=3*Math.sign(Math.cos(a.turret-a.yaw));kick(2.2,.7,.5);raid.gunFlash=clock;qaStats.fired++;playShot();say('fire');
@@ -12958,7 +13015,9 @@ function stepEffects(dt,below){
      groundT=hi;
    }
    const wall=segBuilding(old,m.p);
-   if(wall&&wall.t<=Math.min(contact.t,groundT)){m.p=lerpV(old,m.p,wall.t);strikeBuilding(wall.b,m.p,m.dmg||1);burstCombat(m.p,9);sfx('blast');m.dead=m.age;if(m.blast)splash(m.p,m.blast,m.dmg||1,null,wall.b);}
+   const zh=zepShot(old,m.p,m.dmg||1);
+   if(zh){m.p=zh;burstCombat(zh,9);sfx('blast');m.dead=m.age;}
+   else if(wall&&wall.t<=Math.min(contact.t,groundT)){m.p=lerpV(old,m.p,wall.t);strikeBuilding(wall.b,m.p,m.dmg||1);burstCombat(m.p,9);sfx('blast');m.dead=m.age;if(m.blast)splash(m.p,m.blast,m.dmg||1,null,wall.b);}
    else if(contact.enemy&&contact.t<=groundT){
      m.p=lerpV(old,m.p,contact.t);damageContact(contact.enemy,m.p,m.dmg||1);m.dead=m.age;if(m.blast){splash(m.p,m.blast,m.dmg||1,contact.enemy);burstCombat(m.p,m.blast*.7);}
    }else if(groundT<Infinity){
@@ -13016,7 +13075,7 @@ function coneFlame(center,B,len,rad,heat){
 }
 function drawFX(){
  if(gl)gl.depthMask(false);const a=aircraft;
- drawCombatFX();warFX();drawContrails();drawTempleRay();
+ drawCombatFX();warFX();zepFX();drawContrails();drawTempleRay();
  const tread=color('6b5552');
  if(JET)for(let k=0;k<2;k++){
    const trail=tipTrails[k];for(let j=1;j<trail.length;j++){
