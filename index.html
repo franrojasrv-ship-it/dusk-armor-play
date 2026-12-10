@@ -6741,6 +6741,7 @@ vec3 nightC(vec3 c){
   float l=dot(c,vec3(.3,.55,.15)),m=max(c.r,c.g),w=m-c.b;
   vec3 d=mix(vec3(l),c,.4)*vec3(.40,.48,.78)*.74;
   float k=uEmit>1.5?smoothstep(.26,.36,w)*smoothstep(.55,.7,m):uEmit>.5?smoothstep(.12,.34,w)*smoothstep(.45,.75,m):0.;
+  if(uEmit>.5&&uEmit<1.5)k=max(k,smoothstep(.93,.97,c.b)*smoothstep(.42,.5,c.b-c.r));
   return mix(d,c,k);
 }
 float h12(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
@@ -8553,11 +8554,11 @@ function zepModel(){
  return m.finish();
 }
 function zepGL(){
- if(zep.tex||!gl)return;const pre='#version 300 es\n';
+ if(zep.tex||!gl)return;const prev=gl.getParameter(gl.CURRENT_PROGRAM);const pre='#version 300 es\n';
  program('zepscreen',pre+projectSrc+'\nlayout(location=0) in vec3 pos;layout(location=1) in vec2 uv;out vec2 vUv;void main(){vUv=uv;gl_Position=projectWorld(pos);}',
    pre+'precision highp float;uniform sampler2D uScreen;in vec2 vUv;out vec4 pixel;void main(){pixel=vec4(texture(uScreen,vUv).rgb*1.08,1.);}');
  const was=gl.getParameter(gl.ACTIVE_TEXTURE);zep.tex=texture(12,gl.RGBA,ZEP_W,ZEP_H,gl.RGBA,null,gl.NEAREST,false);gl.activeTexture(was);
- zep.vao=gl.createVertexArray();gl.bindVertexArray(zep.vao);zep.buf=buffer(new Float32Array(6*5*2*3),gl.DYNAMIC_DRAW);attr(0,3,5,0);attr(1,2,5,3);gl.bindVertexArray(null);
+ zep.vao=gl.createVertexArray();gl.bindVertexArray(zep.vao);zep.buf=buffer(new Float32Array(6*5*2*3),gl.DYNAMIC_DRAW);attr(0,3,5,0);attr(1,2,5,3);gl.bindVertexArray(null);gl.useProgram(prev);
 }
 function zepFlyer(c,cx,cz){return {cx,cz,r:warRand(450,850),a:Math.random()*TAU,dir:Math.random()<.5?1:-1,y:Math.max(0,ground(cx,cz))+warRand(210,290),speed:warRand(7,10),bob:Math.random()*TAU,state:'fly',hp:2.4};}
 function zepSpawn(){
@@ -8804,7 +8805,7 @@ const GIANT_LANES=[-1464,-1024,-584,32,472],GIANT_START=[-1150,-640,-930,-470,-1
 function giantSpawn(){
  const W=giants;W.walkers=GIANT_LANES.map((z,i)=>({x:GIANT_START[i],z,yaw:Math.PI/2,phase:Math.random()*TAU,speed:warRand(2.8,3.6),mg:warRand(2,5),gun:warRand(3,8),burst:0,aim:null}));
  W.walkers.push({x:PUNCH_X,z:BREACH_Z,yaw:Math.PI/2,phase:Math.PI/2,speed:3.2,mg:warRand(2,5),gun:warRand(3,8),burst:0,aim:null,breaker:true,state:'punch',punch:0});
- seawall.panels=null;wallRepair();
+ seawall.panels=null;wallRepair();W.t=0;W.victim=null;W.faller=null;rail.b=null;rail.p=null;rail.shots=0;rail.charge=-1;rail.target=null;rail.beam=null;
 }
 // A giant's tread brings down whatever block stands under it; now and then the ruin is left burning.
 function giantCrush(x,z,r){
@@ -8818,7 +8819,7 @@ function giantTarget(g){
  return null;
 }
 function giantStep(dt){
- shipsStep(dt);wallStep(dt);const W=giants,S=warSky;if(!W.walkers.length)giantSpawn();
+ shipsStep(dt);wallStep(dt);const W=giants,S=warSky;if(!W.walkers.length)giantSpawn();W.t=(W.t||0)+dt;railStep(dt);
  for(const g of W.walkers){
    if(g.state==='punch'){wallPunch(g,dt);continue;}
    // Out of the surf and east along its street; past the far edge of the city the next one rises out of the sea.
@@ -8836,7 +8837,7 @@ function giantStep(dt){
  }
 }
 function giantDraw(){
- shipsDraw();wallDraw();const W=giants;if(!W.meshes)W.meshes=giantMeshes();const M=W.meshes;
+ shipsDraw();wallDraw();railDraw();const W=giants;if(!W.meshes)W.meshes=giantMeshes();const M=W.meshes;
  const vis=p=>{const d=dot(sub(p,cam.p),cam.f);return d>-80&&d<4200;};
  for(const g of W.walkers){const q=giantPose(g);if(!vis(q.P))continue;
    objectDraw(M.body,q.P,gsB(q.B));for(const L of q.legs){objectDraw(M.thigh,L.hip,gsB(L.tB));objectDraw(M.shin,L.knee,gsB(L.sB));}
@@ -8878,7 +8879,7 @@ function giantWrecks(){
 }
 // Fire and smoke still pouring from the wrecks.
 function giantFX(){
- shipsFX();wallFX();
+ shipsFX();wallFX();railFX();
  for(const w of giants.wrecks||[])w.fires.forEach((f,k)=>{
    for(let i=0;i<3;i++)sprite([f[0]+Math.sin(clock*7+i*2+k)*2,f[1]+i*2.6+Math.abs(Math.sin(clock*9+i+k))*2,f[2]],6.5-i*1.5,7.5-i*1.8,color(i?'ffb347':'e8603c'),.9-.2*i);
    for(let i=0;i<7;i++){const a=(clock*.12+i/7+k*.31)%1,h=a*140,r=8+a*34;sprite([f[0]+a*40*Math.sin(k),f[1]+h,f[2]+a*28],r,r*.85,color(i%2?'3b3539':'4a4246'),(1-a)*.7*Math.min(1,a*6),.9,i+k);}
@@ -8958,7 +8959,7 @@ function shipsFX(){
 // ===== Tel Aviv: the sea wall. A rampart of concrete stands in the shallows off the beach, as tall as a giant's shoulders. Each giant has
 // smashed its own breach through it, and one more is still pounding at it with both fists until the wall gives way. Gun batteries along
 // the top fire at the giants and the battleships. Scenery only, like the giants: nothing here harms anyone or blocks anything.
-const WALL_X=-760,WALL_T=13,WALL_TOP=76,WALL_BOT=-30,WALL_Z0=-1950,WALL_Z1=1010,WALL_GAP=42,BREACH_Z=-848,PUNCH_X=WALL_X-WALL_T-68,PUNCH_T=3.4;
+const WALL_X=-760,WALL_T=13,WALL_TOP=76,WALL_BOT=-30,WALL_Z0=-3100,WALL_Z1=2300,WALL_GAP=42,BREACH_Z=-848,PUNCH_X=WALL_X-WALL_T-68,PUNCH_T=3.4;
 const seawall={mesh:null,panels:null,stumps:null,rubble:null,bats:null,chunks:[],hits:[],dmg:0,broken:false,sway:0};
 const wallGaps=()=>[...GIANT_LANES,BREACH_Z];
 function wallMeshes(){
@@ -8995,6 +8996,8 @@ function wallLayout(){
    for(let i=0;i<16;i++)W.rubble.push({g,p:[WALL_X+(rng()-.3)*110,-4+rng()*7,g+(rng()-.5)*(WALL_GAP*2+30)],B:basis(rng()*TAU,(rng()-.5)*1.1,(rng()-.5)*1.1),s:[6+rng()*12,4+rng()*6,5+rng()*10]});}
  for(let z=WALL_Z0+90;z<WALL_Z1-40;z+=165)if(gaps.every(l=>Math.abs(z-l)>WALL_GAP+30))
    W.bats.push({p:[WALL_X+2,WALL_TOP-.5,z],yaw:-Math.PI/2,elev:.1,cool:warRand(1,6),aim:null,flash:-9});
+ // Banners of the Republic of Luis hang down both faces, halfway between the batteries.
+ W.banners=[];for(let z=WALL_Z0+172;z<WALL_Z1-20;z+=165)if(gaps.every(l=>Math.abs(z-l)>WALL_GAP+25))for(const s of [-1,1])W.banners.push({z,s});
 }
 function wallRepair(){const W=seawall;W.dmg=0;W.broken=false;W.chunks=[];W.rubble=W.rubble.filter(r=>!r.fresh);}
 // A slab torn off the wall: it tumbles, splashes into the sea and settles in the surf.
@@ -9050,6 +9053,111 @@ function wallDraw(){
  for(const c of W.chunks)box(M.chunk,c.p,c.s,basis(c.rot[0],c.rot[1],c.rot[2]));
  for(const b of W.bats){if(!vis(b.p[0],b.p[2],4200))continue;objectDraw(M.base,b.p,I);const h=madv(b.p,[0,1,0],3.6);objectDraw(M.house,h,basis(b.yaw,0,0));
    const GB=basis(b.yaw,b.elev,0);objectDraw(M.guns,madv(madv(h,[0,1,0],3),GB.f,3-(clock-b.flash<.15?2:0)),GB);}
+ bannerDraw();
+}
+// The banner: the red, gold and purple of the Republic, LUIS across the top, his face in a ring of gold and a swallowtail hem.
+function bannerPaint(){
+ const c=document.createElement('canvas');c.width=40;c.height=120;const g=c.getContext('2d'),R=(x,y,w,h,k)=>{g.fillStyle=k;g.fillRect(x,y,w,h);};
+ R(0,0,40,3,'#3a2a1e');R(0,3,40,38,'#c23a2e');R(0,41,40,38,'#e8b93c');R(0,79,40,41,'#6a3a8c');
+ R(0,3,2,117,'#d8a040');R(38,3,2,117,'#d8a040');R(0,40,40,1,'#8a2a22');R(0,79,40,1,'#4a2a62');
+ zepText(g,'LUIS',8,16,'#f4d27a');R(6,30,28,1,'#f4d27a');
+ for(let y=0;y<34;y++)for(let x=0;x<34;x++){const d=Math.hypot(x-16.5,y-16.5);if(d<17&&d>14.6)R(3+x,43+y,1,1,'#8a2a22');else if(d<=14.6)R(3+x,43+y,1,1,'#f2e2b8');}
+ storyFace(g,'luis',10,52,1);
+ const star=(cx,cy)=>{R(cx-1,cy-5,3,11,'#f4d27a');R(cx-5,cy-1,11,3,'#f4d27a');R(cx-3,cy-3,7,7,'#f4d27a');};star(20,92);
+ g.clearRect(0,104,40,16);for(let y=104;y<120;y++){const k=(y-104)/16,w=Math.round(20*k);R(0,y,20-w,1,'#6a3a8c');R(20+w,y,20-w,1,'#6a3a8c');R(0,y,2,1,'#d8a040');R(38,y,2,1,'#d8a040');}
+ return c;
+}
+function bannerDraw(){
+ const W=seawall;if(!gl||!W.banners?.length)return;const prev=gl.getParameter(gl.CURRENT_PROGRAM);if(prev!==programs.object?.p)return;
+ if(!W.banGL){const pre='#version 300 es\n';
+   program('banner',pre+projectSrc+'\nlayout(location=0) in vec3 pos;layout(location=1) in vec2 uv;out vec2 vUv;void main(){vUv=uv;gl_Position=projectWorld(pos);}',
+     pre+'precision highp float;uniform sampler2D uBan;uniform float uNight;in vec2 vUv;out vec4 pixel;void main(){vec4 c=texture(uBan,vUv);if(c.a<.5)discard;pixel=vec4(c.rgb*mix(vec3(1.),vec3(.42,.46,.7),uNight),1.);}');
+   const was=gl.getParameter(gl.ACTIVE_TEXTURE);W.banTex=texture(13,gl.RGBA,40,120,gl.RGBA,null,gl.NEAREST,false);gl.activeTexture(gl.TEXTURE13);gl.bindTexture(gl.TEXTURE_2D,W.banTex);
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bannerPaint());gl.activeTexture(was);
+   W.banVao=gl.createVertexArray();gl.bindVertexArray(W.banVao);W.banBuf=buffer(new Float32Array(W.banners.length*8*6*5),gl.DYNAMIC_DRAW);attr(0,3,5,0);attr(1,2,5,3);gl.bindVertexArray(null);W.banGL=true;gl.useProgram(prev);}
+ const q=[],H=42,HW=7,top=WALL_TOP+1,rows=8;
+ for(const b of W.banners){const d=dot(sub([WALL_X,50,b.z],cam.p),cam.f);if(d<-60||d>4200)continue;
+   const face=WALL_X+b.s*(WALL_T+.8),dir=-b.s,P=(j,u)=>{const k=j/rows,wave=Math.sin(clock*1.4+j*.8+b.z*.013)*1.3*k+1.2*k;return [face+b.s*wave,top-H*k,b.z+dir*(u?HW:-HW)];};
+   for(let j=0;j<rows;j++){const a=P(j,0),bb=P(j,1),c=P(j+1,1),e=P(j+1,0),v0=j/rows,v1=(j+1)/rows;
+     for(const [pt,u,v] of [[a,0,v0],[bb,1,v0],[c,1,v1],[a,0,v0],[c,1,v1],[e,0,v1]])q.push(pt[0],pt[1],pt[2],u,v);}}
+ if(!q.length)return;const L=use('banner');if(!W.banGL)return;gl.uniform1i(L.uBan,13);gl.bindVertexArray(W.banVao);gl.bindBuffer(gl.ARRAY_BUFFER,W.banBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,new Float32Array(q));
+ const cull=gl.isEnabled(gl.CULL_FACE);gl.disable(gl.CULL_FACE);gl.drawArrays(gl.TRIANGLES,0,q.length/5);if(cull)gl.enable(gl.CULL_FACE);gl.bindVertexArray(null);gl.useProgram(prev);
+}
+// ===== The rail cannon on the tower: a defence gun mounted on the roof of one of the tallest blocks. Half a minute into the battle it
+// charges, glowing blue, and puts a slug through the chest of a giant that has reached the city: the giant staggers on in flames, then
+// topples face down across the blocks ahead of it and stays there, burning. After that the cannon keeps firing at the others. Scenery only.
+const RS=1.6,rsB=B=>({r:mul(B.r,RS),u:mul(B.u,RS),f:mul(B.f,RS)});
+const rail={b:null,p:null,yaw:0,elev:.1,charge:-1,shots:0,beam:null,next:0,target:null,mesh:null};
+function railMeshes(){
+ const S='5a6068',D='454a52',K='2b2e33',B='7ab8e8',m=new Mesh();
+ mkBox(m,-14,14,0,4,-14,14,'6c7268',S,D);mkCyl(m,0,0,4,9,10,D,12);
+ const gun=new Mesh();mkBox(gun,-6,6,-5,7,-12,14,S,D,D);mkBox(gun,-7,7,-3,5,-18,-12,D,K,K);
+ for(const x of [-3,3])mkBox(gun,x-1.2,x+1.2,-1.6,1.6,14,92,K,K,K);mkBox(gun,-4.4,4.4,-2.6,-1.6,14,90,D,K,K);
+ for(let z=22;z<=84;z+=12){mkBox(gun,-5,5,-3,3.4,z,z+2.4,B,'4a7aa8','4a7aa8');}
+ mkBox(gun,-8,8,7,9,-10,10,K,K,K);for(const s of [-1,1])mkBox(gun,s*7,s*7+s*3,-4,6,-8,8,S,D,D);
+ return {base:m.finish(),gun:gun.finish()};
+}
+function railPick(){
+ const me=aircraft.p,lane=z=>wallGaps().every(l=>Math.abs(z-l)>95);if(!giants.wrecks)giants.wrecks=giantWrecks();
+ const c=buildings.filter(b=>b.fallAt===null&&b.T.h>=38&&!giants.keep.has(b)&&lane(b.p[2])&&b.p[0]>-250&&b.p[0]<800&&Math.hypot(b.p[0]-me[0],b.p[2]-me[2])>160&&Math.hypot(b.p[0]-me[0],b.p[2]-me[2])<800)
+   .sort((a,b)=>b.T.h-a.T.h||Math.hypot(a.p[0]-me[0],a.p[2]-me[2])-Math.hypot(b.p[0]-me[0],b.p[2]-me[2]));
+ const b=c[0]||buildings.find(b=>b.fallAt===null&&b.T.h>=30&&!giants.keep.has(b));if(!b)return;
+ giants.keep.add(b);rail.b=b;rail.p=[b.p[0],ground(b.p[0],b.p[2])+b.T.h,b.p[2]];
+}
+const chestOf=g=>{const q=giantPose(g);return madv(q.P,q.B.u,12*GS);};
+function railStep(dt){
+ const W=giants,R=rail;if(!R.p)railPick();if(!R.p)return;
+ // Before the kill: wait for a giant inside the city. Afterwards: now and then a shot at any giant or a battleship.
+ if(!R.target&&R.charge<0){
+   if(!R.shots){if(W.t>26){const c=W.walkers.filter(g=>!g.breaker&&g.x>-450&&g.x<GIANT_END-200).sort((a,b)=>Math.hypot(a.x-R.p[0],a.z-R.p[2])-Math.hypot(b.x-R.p[0],b.z-R.p[2]));if(c[0]){R.target=c[0];R.charge=0;}}}
+   else if(clock>R.next){const pool=[...W.walkers.filter(g=>g.state!=='punch'||Math.random()<.5),...ships.list];if(pool.length){R.target=pool[Math.floor(Math.random()*pool.length)];R.charge=0;}}}
+ const T=R.target,aim=T?(T.turrets?[T.x,20,T.z]:chestOf(T)):null;
+ if(aim){const d=sub(aim,R.p),want=Math.atan2(d[0],d[2]),wel=Math.atan2(d[1]-9,Math.hypot(d[0],d[2]));let dy=((want-R.yaw+Math.PI)%TAU+TAU)%TAU-Math.PI;R.yaw+=clamp(dy,-.6*dt,.6*dt);R.elev+=clamp(wel-R.elev,-.3*dt,.3*dt);}
+ if(R.charge>=0){R.charge+=dt;if(R.charge>.2&&!R.hum){R.hum=true;warSound('whistle',length(sub(R.p,cam.p)));}
+   if(R.charge>=4&&aim){const GB=basis(R.yaw,R.elev,0),mz=madv(madv(R.p,[0,1,0],9*RS),GB.f,94*RS),dist=length(sub(R.p,cam.p));
+     R.beam={a:mz,b:aim,at:clock};R.charge=-1;R.hum=false;R.shots++;R.next=clock+warRand(14,24);
+     warSound('big',dist);setTimeout(()=>warSound('big',length(sub(aim,cam.p))),120);if(dist<500)kick((1-dist/500)*.5);
+     for(let i=0;i<3;i++)wallBoom(add(aim,[warRand(-10,10),warRand(-10,10),warRand(-10,10)]),1.4,true,false);
+     if(R.shots===1&&!T.turrets){T.burnAt=clock;T.speed*=.35;notifyCombat('RAIL CANNON HIT');W.victim=T;}
+     R.target=null;}}
+ // The stricken giant burns for a while, then goes over.
+ const v=W.victim;if(v&&!W.faller&&clock-v.burnAt>7)giantTopple(v);
+ const F=W.faller;if(F&&!F.down){const k=Math.min(1,(clock-F.t0)/3.4);F.th=1.42*k*k;
+   if(k>=1){F.down=true;const pts=fallParts(F);const fw=F.f;
+     for(let s=10;s<=150;s+=14){const x=F.pivot[0]+fw[0]*s,z=F.pivot[2]+fw[2]*s;giantCrush(x,z,24);if(s%28===10)warBoom(x,z,1.5);}
+     const dist=length(sub(F.pivot,cam.p));warSound('big',dist);setTimeout(()=>warSound('boom',dist),200);if(dist<900)kick((1-dist/900));notifyCombat('GIANT DOWN');
+     if(!W.wrecks)W.wrecks=giantWrecks();const fires=F.fireAt.map(q=>fallPoint(F,q));W.wrecks.push({p:F.pivot.slice(),parts:pts,fires});for(const f of fires.slice(0,3))mapFires.push(f.slice());}}
+}
+// Freeze the giant's pose and pivot it about its feet, falling forward.
+function giantTopple(g){
+ const W=giants,q=giantPose(g),parts=[['body',q.P,q.B]];
+ for(const L of q.legs)parts.push(['thigh',L.hip,L.tB],['shin',L.knee,L.sB]);
+ for(const A of q.arms){parts.push(['upper',A.sh,A.uB]);parts.push(A.s>0?['cannon',A.el,q.cB]:['claw',A.el,basis(g.yaw,.5+.2*Math.sin(g.phase),0)]);}
+ const f=[Math.sin(g.yaw),0,Math.cos(g.yaw)],pivot=[g.x,ground(g.x,g.z),g.z];
+ W.walkers=W.walkers.filter(o=>o!==g);W.victim=null;
+ W.faller={parts,pivot,f,axis:unit(cross([0,1,0],f)),t0:clock,th:0,down:false,
+   fireAt:[madv(q.P,q.B.u,12*GS),madv(q.P,q.B.u,22*GS),q.arms[0].sh,q.arms[1].sh,q.legs[0].knee,madv(q.P,q.B.u,4*GS)]};
+}
+const rodr=(v,k,a)=>{const c=Math.cos(a),s=Math.sin(a);return add(add(mul(v,c),mul(cross(k,v),s)),mul(k,dot(k,v)*(1-c)));};
+function fallPoint(F,p){const lift=9*F.th/1.42;return add(add(F.pivot,rodr(sub(p,F.pivot),F.axis,F.th)),[0,lift,0]);}
+function fallParts(F){return F.parts.map(([m,p,B])=>[m,fallPoint(F,p),{r:rodr(B.r,F.axis,F.th),u:rodr(B.u,F.axis,F.th),f:rodr(B.f,F.axis,F.th)}]);}
+function railDraw(){
+ const R=rail,W=giants;if(!R.p)return;if(!R.mesh)R.mesh=railMeshes();
+ const d=dot(sub(R.p,cam.p),cam.f);if(d>-100&&d<5000){objectDraw(R.mesh.base,R.p,{r:[RS,0,0],u:[0,RS,0],f:[0,0,RS]});const GB=basis(R.yaw,R.elev,0),rec=R.beam&&clock-R.beam.at<.4?-6*(1-(clock-R.beam.at)/.4):0;
+   objectDraw(R.mesh.gun,madv(madv(R.p,[0,1,0],9*RS),GB.f,rec*RS),rsB(GB));}
+ const F=W.faller;if(F&&!F.down){const M=W.meshes;for(const [m,p,B] of fallParts(F))objectDraw(M[m],p,gsB(B));}
+}
+function railFX(){
+ const R=rail,W=giants;if(!R.p)return;const GB=basis(R.yaw,R.elev,0),mz=madv(madv(R.p,[0,1,0],9*RS),GB.f,94*RS);
+ {const k=R.charge>=0?Math.min(1,R.charge/4):0;for(let z=24;z<=86;z+=12)sprite(madv(madv(R.p,[0,1,0],9*RS),GB.f,(z+1.2)*RS),(6+k*10)*RS,(6+k*10)*RS,color(k>.8&&Math.sin(clock*40)>0?'8ad8ff':'4aa8ff'),.22+.7*k);
+   if(k>0)sprite(mz,(8+k*26)*RS,(8+k*26)*RS,color('8ad8ff'),.4+.5*k);}
+ if(R.beam){const t=clock-R.beam.at;if(t<.7){const k=Math.min(1,1-t/.7),A=R.beam.a,Bp=R.beam.b,n=24;for(let i=0;i<n;i++){const p0=lerpV(A,Bp,i/n),p1=lerpV(A,Bp,(i+1)/n);band(p0,p1,2+3*k,2+3*k,color('8ad8ff'),k,k);band(p0,p1,6+10*k,6+10*k,color('4aa8ff'),k*.55,k*.55);}sprite(R.beam.b,60*k+20,60*k+20,color('8ad8ff'),k);}}
+ // Flames all over the stricken giant, then over the falling body.
+ const flame=(q,s,k)=>{for(let i=0;i<3;i++)sprite([q[0]+Math.sin(clock*8+i*2+k)*s*.15,q[1]+i*s*.35+Math.abs(Math.sin(clock*9+i+k))*s*.2,q[2]],s*(1-i*.22),s*(1.15-i*.25),color(i===0?'e8603c':i===1?'ffb347':'ffe08a'),.95-.15*i);};
+ const smoke=(q,s,k)=>{for(let i=0;i<5;i++){const a=(clock*.15+i/5+k*.37)%1,r=s*(.6+a*1.6);sprite([q[0]+a*s,q[1]+a*180,q[2]+a*s*.5],r,r*.85,color(i%2?'2f2a2e':'403a3e'),(1-a)*.75*Math.min(1,a*5),.9,i+k);}};
+ const v=W.victim;if(v){const q=giantPose(v),n=Math.min(6,1+Math.floor((clock-v.burnAt)*1.2)),pts=[madv(q.P,q.B.u,12*GS),madv(q.P,q.B.u,22*GS),q.arms[0].sh,q.arms[1].sh,q.legs[0].knee,q.legs[1].knee];
+   pts.slice(0,n).forEach((p,k)=>{flame(p,14+4*Math.sin(k),k);if(k%2===0)smoke(p,18,k);});if(Math.random()<.04)wallBoom(add(pts[Math.floor(Math.random()*n)],[warRand(-8,8),0,warRand(-8,8)]),.5,true,false);}
+ const F=W.faller;if(F&&!F.down)F.fireAt.forEach((p,k)=>{const q=fallPoint(F,p);flame(q,16,k);if(k%2===0)smoke(q,18,k);});
 }
 function wallFX(){
  for(const b of seawall.bats||[]){const age=clock-b.flash;if(age>.18)continue;const GB=basis(b.yaw,b.elev,0),m=madv(madv(madv(b.p,[0,1,0],6.6),GB.f,24),[0,0,0],0),k=1-age/.18;
