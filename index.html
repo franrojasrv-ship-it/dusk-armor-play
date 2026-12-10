@@ -6703,7 +6703,6 @@ function buildTankKits(){
   block(t,[.95,1.92,1.05],[.18,.14,.22],['ink','glassHi','edge']);
   // Search radar: a mast and a wide, shallow dish standing up behind the roof.
   block(t,[0,2.05,-1.75],[.16,.28,.16],['pipe','ink','ink']);block(t,[0,2.4,-1.75],[.32,.1,.22],['darkCamo','camo','ink']);
-  prism(t,[[-1.62,2.45],[-1.86,2.82],[-1.9,3.35],[-1.72,3.62],[-1.6,3.6],[-1.76,3.34],[-1.72,2.84],[-1.5,2.47]],-1.05,1.05,'darkCamo',['edge','camo','spine','edge','darkCamo','camo','darkCamo','ink'],'camo');
   block(t,[0,.7,-2.72],[1.0,.42,.22],['darkCamo','camo','darkCamo']);block(t,[1.2,2.8,-2.1],[.03,1.0,.03],['ink','ink','ink']);
   for(const s of [-1,1]){
     for(let k=0;k<3;k++)block(t,[s*.95,.95-k*.18,2.15],[.09,.07,.12],['pipe','pipe','ink']);
@@ -6717,7 +6716,10 @@ function buildTankKits(){
     block(b,[x,-.05,1.28],[.2,.22,.12],['darkCamo','camo','ink']);
     b.loft([[1.3,x,.12,.13,.13],[1.45,x,.12,.09,.09],[4.3,x,.12,.075,.075],[4.36,x,.12,.12,.12],[4.7,x,.12,.12,.12],[4.75,x,.12,.07,.07]],['edge','skin','ink','pipe','black'],8);
   }
-  KITS.tank.falke={hull:tankMesh,turret:t.finish(),barrel:b.finish(),mount:[0,.55,-.4],trun:[0,1.0,.35],bore:4.75};}}
+  // The search dish turns on its mast all the time: drawn on its own, origin on the mast head.
+  const d=new Mesh();block(d,[0,.02,0],[.2,.08,.2],['pipe','ink','ink']);
+  prism(d,[[.13,-.05],[-.11,.32],[-.15,.85],[.03,1.12],[.15,1.1],[-.01,.84],[.03,.34],[.25,-.03]],-1.05,1.05,'darkCamo',['edge','camo','spine','edge','darkCamo','camo','darkCamo','ink'],'camo');
+  KITS.tank.falke={hull:tankMesh,turret:t.finish(),barrel:b.finish(),radar:d.finish(),mount:[0,.55,-.4],trun:[0,1.0,.35],bore:4.75};}}
 function buildHeliKits(){
  KITS.heli.hornet={hull:armorModels.playerHeli,rotors:[{mesh:armorModels.rotor,at:[0,1.95,.15],rate:1},{mesh:armorModels.tailRotor,at:[.32,2.1,-8.9],side:true,rate:2.6}],rails:[[-2.45,-.38,1.3],[2.45,-.38,1.3],[-2.45,-.58,1.3],[2.45,-.58,1.3]]};
  const skin='b4aa84',dark='7b8466',tail='c75f51',ink='303640';
@@ -7030,6 +7032,7 @@ function drawPlane(){
  }else{
    const droop=M.levels&&M.levels.gun===2?rotR(gunB,-.24):gunB;
    parts=[[M.hull,a.p,body],[M.turret,turretPivot,turretB],[M.barrel,madv(gunPivot,gunB.f,-.8*a.recoil),droop]];
+   if(TANK&&VEH().flak){const s=clock*2.6,c=Math.cos(s),n=Math.sin(s),B=turretB;parts.push([KITS.tank.falke.radar,modelPoint([0,2.5,-1.75],turretPivot,B),{r:add(mul(B.r,c),mul(B.f,-n)),u:B.u,f:add(mul(B.f,c),mul(B.r,n))}]);}
  }
  for(const part of parts)part[0]=goldCopy(part[0]);
  if(twinOn()){const sh=twinShift();parts.push(...parts.map(([m,p,B])=>[m,add(p,sh),B]));}
@@ -9924,10 +9927,10 @@ function hurt(n){
 function gunShot(){
  if(!raid.hp||clock<raid.cool||clock<raid.next||piloting())return;
  const flak=TANK&&VEH().flak;if(flak)raid.side=-(raid.side||1);
- // The flak guns lay themselves on an aircraft near the sight; on the ground they shoot where they point.
- const k=SK(),hg=ARM()==='heavygun',p=muzzle(),lock=flak?findCombatLock():null,target=flak?(lock&&enemyTypes[lock.kind]?.air?lock:null):TANK||k==='gunship'?null:findCombatLock(),aim=target?unit(sub(contactPoint(target),p)):gunB.f;
+ // The flak guns lay themselves ahead of an aircraft near the sight, where it will be when the rounds get there; on the ground they shoot where they point.
+ const k=SK(),hg=ARM()==='heavygun',p=muzzle(),target=flak?flakTarget():TANK||k==='gunship'?null:findCombatLock(),aim=target?unit(sub(flak?flakLead(target,p):contactPoint(target),p)):gunB.f;
  if(k==='stealth')aircraft.revealUntil=clock+1.6;
- raid.shots.push({p,dir:unit(lerpV(gunB.f,aim,.95)),life:1.65,dmg:k==='gunship'?.34:hg?.95:flak?.28:0});raid.heat=Math.min(1,raid.heat+(hg?.13:flak?.008:.066)*HERO().heat);
+ raid.shots.push({p,dir:unit(lerpV(gunB.f,aim,.95)),life:1.65,dmg:k==='gunship'?.34:hg?.95:flak?.28:0,flak});raid.heat=Math.min(1,raid.heat+(hg?.13:flak?.008:.066)*HERO().heat);
  raid.gunFlash=clock;raid.next=clock+(hg?.42:flak?.03:.095);if(raid.heat>.99){raid.cool=clock+3;notifyCombat('GUN OVERHEATED');}
  playGunBurst();
 }
@@ -9976,8 +9979,13 @@ function stepWaves(){
  // The next wave waits for this one to be all but beaten, or comes anyway if the fight drags on.
  else if(alive<=1||clock-w.cameAt>80&&alive<6)w.nextAt=clock+(alive?4:6);
 }
+// Where a flying contact will be when a 35 mm round fired from p reaches it (rounds fly straight at 880 m/s).
+function flakLead(e,p){const q=contactPoint(e),v=e.lead||[0,0,0];let at=q;for(let i=0;i<3;i++)at=madv(q,v,length(sub(at,p))/880);return at;}
+function flakTarget(){const e=findCombatLock();return e&&e.hp&&enemyTypes[e.kind]?.air?e:null;}
 function raidStep(dt,prev){
  if(!engaged)return;
+ if(TANK&&VEH().flak&&dt>0)for(const e of enemies){if(!e.hp||!enemyTypes[e.kind]?.air){e.leadP=null;continue;}const q=contactPoint(e);
+   if(e.leadP){const v=mul(sub(q,e.leadP),1/dt);e.lead=length(v)<900?lerpV(e.lead||v,v,.25):e.lead;}e.leadP=q;}
  if(raid.hp===0&&clock>=raid.respawn&&carrier.flying)wingLost();
  else if(raid.hp===0&&clock>=raid.respawn){playerMods=freshMods();repairEnd=0;if(battle.on&&!battle.over)battle.tickets[0]-=1;redeploy();raid.hp=100;enemyBolts.length=0;raid.coins.length=0;notifyCombat(JET?'BACK IN FLIGHT':'BACK IN ACTION');say('back',null,.8);}
  if(!battle.on&&combat.defeats>=10&&!raid.boss)spawnBoss();
@@ -9987,7 +9995,7 @@ function raidStep(dt,prev){
  else if(!(TANK&&VEH().flak&&(armHeld||heldKeys.has('Cannon'))))raid.heat=Math.max(0,raid.heat-dt*.29);
  for(let i=raid.shots.length-1;i>=0;i--){const s=raid.shots[i],old=s.p;s.life-=dt;s.p=madv(old,s.dir,880*dt);const h=missileContact(old,s.p);
   const w=segBuilding(old,s.p);if(w&&w.t<=h.t){strikeBuilding(w.b,lerpV(old,s.p,w.t),.12);s.life=0;}else
-  if(h.enemy){damageContact(h.enemy,lerpV(old,s.p,h.t),(s.dmg||.16)*HERO().fire);s.life=0;}if(s.life<=0||s.p[1]<floorAt(s.p[0],s.p[2])){if(s.dmg&&s.life>0)burstCombat(s.p,2.4);raid.shots.splice(i,1);}
+  if(h.enemy){damageContact(h.enemy,lerpV(old,s.p,h.t),(s.dmg||.16)*HERO().fire*(s.flak&&!enemyTypes[h.enemy.kind]?.air?.2:1));s.life=0;}if(s.life<=0||s.p[1]<floorAt(s.p[0],s.p[2])){if(s.dmg&&s.life>0)burstCombat(s.p,2.4);raid.shots.splice(i,1);}
  }
  updateBalloons(prev,true);
  if(JET){if(aircraft.agl<16&&!lowFlight)panicEnd=clock+3.4;if(aircraft.agl<16)lowFlight=true;else if(aircraft.agl>24)lowFlight=false;}
@@ -10033,6 +10041,7 @@ function raidHud(){
  if(cam.panel>.94&&raid.heat>.04){const x=W*.68,y=H*.74,k=raid.heat;poly(g,[[x,y],[x+8,y-16],[x+12,y-17],[x+7,y]],k>.88?'#ff6b42':k>.55?'#cb7852':'#826f61');
  if(k>.68||clock<raid.cool)for(let i=0;i<5;i++){const t=mod(clock*1.45+i*.2,1);rect(g,x+10+t*8+Math.sin(t*7+i)*2,y-18-t*17,2+2*t,2,'#b8a5ab');}}
  if(clock<raid.cool)txt(g,'COOL '+Math.ceil(raid.cool-clock),pad+3,48,'#ffbc83');
+ if(TANK&&VEH().flak&&raid.hp)flakScope(g,W,H,pad);
  if(e&&e.hp){const bar=Math.min(150,W*.4),x=(W-bar)/2;rect(g,x,3,bar,14,'#302630');txt(g,'THE MINTMASTER',W/2,5,'#f6d8a5','center');rect(g,x+3,12,(bar-6)*e.hp/30,2,'#e78c83');
   const rel=sub(e.p,cam.p),front=dot(rel,cam.f);let dx=dot(rel,cam.r),dy= -dot(rel,cam.u);
   if(view!==0){const bearing=angle(Math.atan2(rel[0],rel[2])-Math.atan2(cam.f[0],cam.f[2]));dx=Math.sin(bearing);dy=-Math.cos(bearing);}
@@ -11414,6 +11423,21 @@ function hudLayer(){
  if(a.guard||a.boost>.6)txt(g,a.guard?'PULL UP':HELI?'BOOST':'BURNER',cx,cy-31,a.guard?'#ffd58e':hudInk,'center');
  // The chin gun pipper rides on the gun line, independent of the nose.
  if(HELI){const p=projectDir(gunB.f);if(p){const [x,y]=p.map(Math.round);ring(g,x,y,4,hudInk,16);rect(g,x,y,1,1,hudInk);}}
+}
+// The Falke's search radar on the HUD: turret-up, 3 km, a sweep that turns with the dish; aircraft glow as it passes and fade after.
+function flakScope(g,W,H,pad){
+ const r=22,cx=W-pad-r-2,cy=48+r,a=aircraft,sweep=mod(clock*2.6,TAU),range=3000;
+ rect(g,cx-r-3,cy-r-11,2*r+6,2*r+14,'#1d2a26');txt(g,'AIR RADAR',cx,cy-r-8,'#9fe0a8','center');
+ ring(g,cx,cy,r,'#3f7a54',40);ring(g,cx,cy,r*.5,'#2c5440',28);line(g,cx-r,cy,cx+r,cy,'#2c5440');line(g,cx,cy-r,cx,cy+r,'#2c5440');
+ for(let i=0;i<7;i++){const s=sweep-i*.07;line(g,cx,cy,cx+Math.sin(s)*r,cy-Math.cos(s)*r,i?'#2f6a45':'#9fffb0');}
+ for(const e of enemies){
+   if(!e.hp||!enemyTypes[e.kind]?.air)continue;
+   const dx=e.p[0]-a.p[0],dz=e.p[2]-a.p[2],d=Math.hypot(dx,dz);if(d>range)continue;
+   const bearing=Math.atan2(dx,dz)-a.turret,k=1-mod(sweep-bearing,TAU)/TAU,x=cx+Math.sin(bearing)*r*d/range,y=cy-Math.cos(bearing)*r*d/range;
+   rect(g,x-1,y-1,3,3,k>.75?'#d8ffd0':k>.4?'#78d690':'#3d8a58');if(e===combat.lock)ring(g,x,y,3,lockInk,10);
+ }
+ rect(g,cx,cy-1,1,3,'#ffda8b');rect(g,cx-1,cy,3,1,'#ffda8b');
+ const t=flakTarget();if(t){const p=projectDir(sub(flakLead(t,aircraft.p),cam.p));if(p){const [x,y]=p.map(Math.round);ring(g,x,y,4,'#9fffb0',12);rect(g,x,y,1,1,'#9fffb0');txt(g,'LEAD',x+6,y-2,'#9fffb0');}}
 }
 function navPlate(W,H){
  const g=ctx,pad=Math.max(8,Math.min(16,W*.026)),x=pad,y=H-49-pad/2,w=51,h=42;
