@@ -6200,6 +6200,7 @@ function iwo(x,z,u,v,n2,n3,n4,n5,n6){
   H=h;
 }
 // The coastal city: sea to the west, a beach and a low sandstone step, then the level plain the streets stand on.
+let cityFlats=null;
 function city(x,z,u,v,n2,n3,n4,n5,n6){
   const c=near(x-1300)+(n2-.5)*130+(n3-.5)*40,inland=1900-Math.abs(c);
   let h;
@@ -6208,6 +6209,16 @@ function city(x,z,u,v,n2,n3,n4,n5,n6){
     const west=Math.min(inland*.075,5.5)+smooth(75,120,inland)*9+smooth(120,900,inland)*(3+5*n2)+.8*(n5-.5);
     const east=Math.min(inland*.045,14)+smooth(250,1000,inland)*(4+5*n2+10*(n3-.5)+14*smooth(.5,.95,ridgeAt(u,v,n2,n3)))+.8*(n5-.5);
     const w=smooth(-200,600,c);h=west*(1-w)+east*w;
+    // The city is not a table: behind the seafront it rises inland over low hills. The plaza and Luis's fortress stand on level ground.
+    const lift=smooth(260,560,inland)*smooth(-150,-420,c);
+    if(lift>0){
+      if(!cityFlats)cityFlats=[[116,-232],[636,-276]].map(([px,pz])=>{const U=((px%8192)+8192)%8192/8192,V=((pz%8192)+8192)%8192/8192;return [px,pz,28*(noise(U,V,9,23)-.5)+7*(noise(U,V,21,59)-.5)+.008*(600+px)];});
+      let hill=28*(n3-.5)+7*(n4-.5)+.008*inland;
+      const ave=smooth(74,46,Math.abs(z+276))*smooth(120,170,x)*smooth(760,700,x);
+      if(ave>0){const k=smooth(226,540,x);hill+=(cityFlats[0][2]+(cityFlats[1][2]-cityFlats[0][2])*k-hill)*ave;}
+      for(const [px,pz,level] of cityFlats){const k=smooth(215,110,Math.hypot(x-px,z-pz));if(k>0)hill+=(level-hill)*k;}
+      h+=lift*hill;
+    }
   }
   // A river reaches the sea north of the centre.
   const cut=smooth(75,22,Math.abs(near(z-1500-150*Math.sin(x/430))))*smooth(700,150,c);
@@ -8998,10 +9009,10 @@ function dragonRobotHit(hit,p,damage){
  burstCombat(p,hit.exposed?8:4);
 }
 function dragonMesh(){
- const dark='493737',bronze='b78955',red='9d4038',scarlet='bf4940',cream='dbc0a0',horn='59403a';
+ const dark='16181d',bronze='5f8fd0',red='1c2026',scarlet='2a6fc8',cream='8fc0f0',horn='0b0c10';
  const m=new Mesh();
  const form=(points,inks)=>carvedForm(m,points,inks,7);
- form([[[0,-11,0],5,4],[[0,0,0],7,5],[[0,11,0],9,5],[[0,15,0],5,4]],[dark,'584041','332b31']);
+ form([[[0,-11,0],5,4],[[0,0,0],7,5],[[0,11,0],9,5],[[0,15,0],5,4]],[dark,'20232a','0d0e12']);
  form([[[0,12,1],4,4],[[0,21,3],3,3],[[0,25,7],3.7,3.8]],[red,cream,red]);
  form([[[0,24,5],3.5,4],[[0,25,11],4.6,3.6],[[0,23,17],2.7,1.9]],[red,scarlet,cream]);
  form([[[0,14,0],6,5],[[0,17,1],5,4.4]],[scarlet,red]);
@@ -9021,7 +9032,7 @@ function dragonMesh(){
    form([[[x(3),27,6],1.6,1.7],[[x(7),30,2],1.1,1.2],[[x(8.7),34,1],.22,.25]],[horn,bronze,horn]);
    form([[[x(7),11,1],2.7,2.8],[[x(10),1,3],2,2.1],[[x(9),-6,7],1.7,1.8]],[dark,dark,red]);
    form([[[x(3),-8,0],2.8,2.8],[[x(5),-19,2],2.15,2.2],[[x(5),-24,5],1.6,2.35]],[dark,red,horn]);
-   form([[[x(6),0,-.8],3.4,2.7],[[x(6),-10,-1.7],2.2,2.2],[[x(8),-17,-3.3],.3,.4]],[dark,'453139',dark]);
+   form([[[x(6),0,-.8],3.4,2.7],[[x(6),-10,-1.7],2.2,2.2],[[x(8),-17,-3.3],.3,.4]],[dark,'14161b',dark]);
    m.face([[x(4),26.6,10],[x(4.4),25.1,14],[x(4.6),24.8,11]],'ffe1a0',[side,0,0]);
    m.face([[x(4),27,7],[x(3.2),31.5,-.5],[x(5.8),26,1]],scarlet,[side,0,0]);
    m.face([[x(5.8),13,4.3],[x(5.3),7,5.3],[x(2.4),11,5.3]],bronze,[0,0,1]);
@@ -9031,8 +9042,8 @@ function dragonMesh(){
  m.face([[-4,15,-3],[4,15,-4],[5,11,-22],[0,9,-18],[-3,11,-20]],scarlet,[0,1,0]);
  const wings=[-1,1].map(s=>{
    const w=new Mesh(),j=[s*13,8,-2],tip=[s*37,4,-18],edge=[s*28,-3,-11],second=[s*22,-4,-19],inner=[s*11,-5,-15],root=[0,0,0];
-   for(const [a,b,c,ink] of [[root,j,inner,'934b52'],[j,inner,second,'ae6570'],[j,second,edge,'9c515a'],[j,edge,tip,'b16568']])
-     for(const face of [-1,1])w.face([a,b,c],face===1?ink:'66343f',[0,0,face]);
+   for(const [a,b,c,ink] of [[root,j,inner,'1f4f9a'],[j,inner,second,'2f6fc4'],[j,second,edge,'2459a8'],[j,edge,tip,'3a7fd4']])
+     for(const face of [-1,1])w.face([a,b,c],face===1?ink:'142c58',[0,0,face]);
    for(const v of [tip,edge,second,inner])carvedForm(w,[[j,1.2,1.2],[v,.12,.17]],[red,horn],5);
    carvedForm(w,[[root,2.4,2.4],[j,1.6,1.6]],[red,scarlet],6);
    return w.finish();
@@ -9352,9 +9363,9 @@ function bannerDraw(){
      pre+'precision highp float;uniform sampler2D uBan;uniform float uNight;in vec2 vUv;out vec4 pixel;void main(){vec4 c=texture(uBan,vUv);if(c.a<.5)discard;pixel=vec4(c.rgb*mix(vec3(1.),vec3(.42,.46,.7),uNight),1.);}');
    const art=bannerPaint(),was=gl.getParameter(gl.ACTIVE_TEXTURE);W.banTex=texture(13,gl.RGBA,art.width,art.height,gl.RGBA,null,gl.NEAREST,false);gl.activeTexture(gl.TEXTURE13);gl.bindTexture(gl.TEXTURE_2D,W.banTex);
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,art);gl.activeTexture(was);
-   W.banVao=gl.createVertexArray();gl.bindVertexArray(W.banVao);W.banBuf=buffer(new Float32Array((W.banners.length+24)*8*6*5),gl.DYNAMIC_DRAW);attr(0,3,5,0);attr(1,2,5,3);gl.bindVertexArray(null);W.banGL=true;gl.useProgram(prev);}
+   W.banVao=gl.createVertexArray();gl.bindVertexArray(W.banVao);W.banBuf=buffer(new Float32Array((W.banners.length+32)*8*6*5),gl.DYNAMIC_DRAW);attr(0,3,5,0);attr(1,2,5,3);gl.bindVertexArray(null);W.banGL=true;gl.useProgram(prev);}
  const q=[],rows=8;
- for(const b of [...W.banners,...(keep.banners||[])].slice(0,W.banners.length+24)){const d=dot(sub(b.top,cam.p),cam.f);if(d<-80||d>4500)continue;
+ for(const b of [...W.banners,...(keep.banners||[])].slice(0,W.banners.length+32)){const d=dot(sub(b.top,cam.p),cam.f);if(d<-80||d>4500)continue;
    const ph=b.top[0]*.011+b.top[2]*.013,P=(j,u)=>{const k=j/rows,wave=Math.sin(clock*1.4+j*.8+ph)*1.3*k*(b.h/42)+1.2*k;return add(add(b.top,mul(b.n,wave)),add(mul(b.r,u?b.hw:-b.hw),[0,-b.h*k,0]));};
    for(let j=0;j<rows;j++){const a=P(j,0),bb=P(j,1),c=P(j+1,1),e=P(j+1,0),v0=j/rows,v1=(j+1)/rows;
      for(const [pt,u,v] of [[a,0,v0],[bb,1,v0],[c,1,v1],[a,0,v0],[c,1,v1],[e,0,v1]])q.push(pt[0],pt[1],pt[2],u,v);}}
@@ -9364,6 +9375,35 @@ function bannerDraw(){
 // ===== The square at point B: a paved plaza where two blocks stood, with a fountain in the middle — six children dancing in a
 // ring around a crocodile, in weathered plaster — and the giant the rail cannon brings down lies in front of it.
 const PLAZA=[116,-232],statue={mesh:null};
+// The Avenue of the Republic: a broad triumphal way from the hangar gate of Luis's fortress down to the square, a crimson carpet down
+// the middle of pale stone, lined with the Republic's banners and lamps, under a triumphal arch and out between two obelisks.
+const AVENUE={x0:176,x1:560,z:-276,masts:[-100,-144,-188,-252,-296,-340,-384,-428],arch:-220,obelisk:-452};
+function onAvenue(x,z){return x>AVENUE.x0-6&&x<AVENUE.x1+4&&Math.abs(z-AVENUE.z)<36;}
+function avenuePave(){
+ for(let x=AVENUE.x0;x<=AVENUE.x1;x+=8)for(let z=AVENUE.z-36;z<=AVENUE.z+36;z+=8){const d=Math.abs(z-AVENUE.z),n=Math.round(x/8);
+   tintGround(x,z,d<24?[188,180,160]:[158,150,134],.94);}
+}
+function avenueMesh(m,K){
+ const S='b0a48c',F='968b76',D='7f7564',B='6a6254',L='ffb347',R='4a4440',red='c23a2e',gold='e8b93c',purple='6a3a8c';
+ const gy=(x,z)=>ground(K.p[0]+x,K.p[2]+z)-K.p[1],box=(x0,x1,y0,y1,z0,z1,a=S,b=F,c=D)=>mkBox(m,x0,x1,y0,y1,z0,z1,a,b,c);
+ for(const x of AVENUE.masts)for(const s of [-1,1]){const z=s*25,g=gy(x,z);
+   box(x-2,x+2,g-3,g+1.6,z-2,z+2);box(x-1.3,x+1.3,g+1.6,g+2.6,z-1.3,z+1.3,B,B,B);box(x-.35,x+.35,g+2.6,g+33,z-.35,z+.35,R,R,R);
+   box(x-.3,x+.3,g+31,g+31.6,z-5.2,z+5.2,R,R,R);box(x-.7,x+.7,g+33,g+34.4,z-.7,z+.7,gold,gold,gold);
+   // A lamp on a pedestal between one mast and the next.
+   const lx=x-22,lg=gy(lx,z);if(lx>AVENUE.obelisk+10&&Math.abs(lx-AVENUE.arch)>14){box(lx-1,lx+1,lg-3,lg+4,z-1,z+1);box(lx-.7,lx+.7,lg+4,lg+5.6,z-.7,z+.7,L,L,L);box(lx-1,lx+1,lg+5.6,lg+6,z-1,z+1,B,B,B);}}
+ // The triumphal arch: two piers, a deep lintel with the three colours of the Republic, a gilded cornice and lamps under the vault.
+ {const x=AVENUE.arch,g=Math.min(gy(x,-26),gy(x,26))-3,t=Math.max(gy(x,-26),gy(x,26));
+   for(const s of [-1,1]){const z0=s>0?21:-31,z1=z0+10;box(x-7,x+7,g,t+5,z0-1,z1+1,F,D,D);box(x-6,x+6,t+5,t+36,z0,z1);box(x-6.6,x+6.6,t+34,t+36,z0-.6,z1+.6,B,B,B);
+     for(const e of [-1,1])box(x+e*6,x+e*6.4,t+10,t+28,z0+3.6,z0+6.4,gold,gold,gold);
+     box(x-1,x+1,t+27,t+29,s>0?19.6:-21,s>0?21:-19.6,L,L,L);}
+   box(x-6,x+6,t+36,t+46,-31,31);box(x-6.8,x+6.8,t+46,t+48,-32,32,B,B,B);box(x-5,x+5,t+48,t+53,-24,24,F,D,D);box(x-5.6,x+5.6,t+53,t+54.4,-25,25,gold,gold,gold);
+   for(const e of [-1,1]){box(x+e*6,x+e*6.3,t+43,t+45.4,-29,29,red,red,red);box(x+e*6,x+e*6.3,t+40.6,t+43,-29,29,gold,gold,gold);box(x+e*6,x+e*6.3,t+38.2,t+40.6,-29,29,purple,purple,purple);}
+   for(const s of [-1,1])mkCyl(m,x,s*26,t+54.4,t+58,2.2,gold,8,.4);}
+ // Two obelisks where the avenue meets the square.
+ for(const s of [-1,1]){const x=AVENUE.obelisk,z=s*25,g=gy(x,z);box(x-3.4,x+3.4,g-3,g+3,z-3.4,z+3.4,F,D,D);box(x-2.6,x+2.6,g+3,g+5,z-2.6,z+2.6,B,B,B);
+   carvedForm(m,[[[x,g+5,z],2.2,2.2],[[x,g+34,z],1.1,1.1],[[x,g+38,z],.1,.1]],[S,S,F,D],4);
+   box(x-2.3,x+2.3,g+8,g+8.8,z-2.3,z+2.3,red,red,red);box(x-2.25,x+2.25,g+8.8,g+9.6,z-2.25,z+2.25,gold,gold,gold);box(x-2.2,x+2.2,g+9.6,g+10.4,z-2.2,z+2.2,purple,purple,purple);}
+}
 function inPlaza(x,z){return Math.abs(x-PLAZA[0])<54&&Math.abs(z-PLAZA[1])<90;}
 function statueMesh(){
  const m=new Mesh(),P='cfc8b8',S='aaa395',D='8e887b',C='b7b09f',W='3d4a52';
@@ -9466,17 +9506,20 @@ const hangar={free:[0,0],n:0};
 function hangarTeam(){return SIDE==='rebel'?0:1;}
 function hangarSite(team){
  if(MAP!=='city'||battle.sea||team!==hangarTeam()||!keep.p)return null;
- const col=hangar.n++%2,dz=col?3.3:-3.3,wait=Math.max(.6,hangar.free[col]-clock);hangar.free[col]=clock+wait+1.9;
- const p=[keep.p[0]+6,ground(keep.p[0]+6,keep.p[2]+dz)+1.55,keep.p[2]+dz];p.disembark={hangar:true,wait,dz,t:0};return p;
+ const K=keep,n=hangar.n++,col=n%2,s=col?1:-1,mine=hangarTeam()===0&&TANK&&!col,wait=Math.max(.6,hangar.free[col]-clock);hangar.free[col]=clock+wait+1.9;
+ if(!n)hangar.busy={};const slots=[...K.bays.map(bx=>[bx,false]),...[2,12,22,32,42].map(bx=>[bx,true])];
+ let k=slots.findIndex((_,i)=>!(mine&&!i)&&!(hangar.busy[col+':'+i]>clock));if(k<0)k=slots.length-1;hangar.busy[col+':'+k]=clock+wait+3;
+ const [bx,lane]=slots[k],lz=lane?s*3.3:s*K.bz,p=[K.p[0]+bx,ground(K.p[0]+bx,K.p[2]+lz)+1.55,K.p[2]+lz];p.disembark={hangar:true,wait,dz:s*3.3,bx,s,lane,t:0};return p;
 }
 function hangarPlayer(){
  if(MAP!=='city'||!battle.on||battle.sea||hangarTeam()!==0||!keep.p)return false;
- const a=aircraft,x=keep.p[0]-6;a.p=[x,ground(x,keep.p[2])+1.55,keep.p[2]];a.yaw=a.turret=-Math.PI/2;a.speed=0;a.pitch=a.bank=0;notifyCombat('HANGAR DOOR OPEN  /  DRIVE OUT');return true;
+ const a=aircraft,x=keep.p[0]+keep.bays[0],z=keep.p[2]-keep.bz;a.p=[x,ground(x,z)+1.55,z];a.yaw=a.turret=-Math.PI/4;a.speed=0;a.pitch=a.bank=0;notifyCombat('HANGAR DOOR OPEN  /  DRIVE OUT');return true;
 }
 // For the player's tank the fortress is solid but for the hangar lane out to the gate.
 function keepBlock(x,z){
  const K=keep;if(!K.p||MAP!=='city')return -1e9;const dx=x-K.p[0],dz=z-K.p[2];
- if(dx<-K.hx-14||dx>K.hx+7||Math.abs(dz)>K.hz+7)return -1e9;if(dx<-K.hx&&Math.abs(dz)>13&&(dx<-K.hx-7||Math.abs(dz)>K.hz+7))return -1e9;
+ if(dx<-K.hx-20){for(const [a,b,c,d] of K.solid||[])if(dx>a&&dx<b&&dz>c&&dz<d)return K.p[1]+40;return -1e9;}
+ if(dx<-K.hx-14||dx>K.hx+3||Math.abs(dz)>K.hz+3)return -1e9;if(dx<-K.hx&&Math.abs(dz)>13&&(dx<-K.hx-3||Math.abs(dz)>K.hz+3))return -1e9;
  const hall=Math.abs(dx)<K.hx-4.5&&Math.abs(dz)<K.hz-4.5,gate=dx<=-K.hx+5&&Math.abs(dz)<7.5;
  if(gate||hall&&!K.props.some(([a,b,c,d])=>dx>a-2&&dx<b+2&&dz>c-2&&dz<d+2))return -1e9;return K.p[1]+40;
 }
@@ -9484,9 +9527,10 @@ function keepBlock(x,z){
 function disembarkStep(e,time){
  const D=e.disembark,dt=e.t===null?0:clamp(time-e.t,0,.1);e.t=time;D.t+=dt;
  if(D.hangar){
-   // The player's tank has the lane first: a rebel tank behind it waits its turn.
-   const ax=aircraft.p[0],cur=keep.p[0]+6-Math.max(0,D.t-D.wait)*8.5;if(TANK&&battle.on&&Math.abs(aircraft.p[2]-keep.p[2]-D.dz)<7&&ax<cur&&cur-ax<13&&ax>keep.p[0]-keep.hx-30)D.wait+=dt;
-   const x=keep.p[0]+6-Math.max(0,D.t-D.wait)*8.5,z=keep.p[2]+D.dz;e.yaw=-Math.PI/2;e.p=[x,ground(x,z)+1.55,z];e.B=basis(e.yaw,0,0);e.turret=e.yaw;e.elev=0;
+   // Each tank starts in its own bay, rolls out on the diagonal to its lane and down it to the gate. The player's tank goes first.
+   const K=keep,q=Math.SQRT1_2,L1=D.lane?0:(K.bz-3.3)*Math.SQRT2,y0=D.lane?-Math.PI/2:Math.atan2(-q,-D.s*q),at=u=>u<L1?[K.p[0]+D.bx-u*q,K.p[2]+D.s*(K.bz-u*q)]:[K.p[0]+D.bx-L1*q-(u-L1),K.p[2]+D.dz];
+   {const [px,pz]=at(Math.max(0,D.t-D.wait)*8.5+4),ax=aircraft.p[0];if(!engaged||TANK&&battle.on&&Math.hypot(ax-px,aircraft.p[2]-pz)<7.5&&ax>K.p[0]-K.hx-30)D.wait+=dt;}
+   const u=Math.max(0,D.t-D.wait)*8.5,[x,z]=at(u);e.yaw=y0+angle(-Math.PI/2-y0)*smooth(L1-8,L1+4,u);e.p=[x,ground(x,z)+1.55,z];e.B=basis(e.yaw,0,0);e.turret=e.yaw;e.elev=0;
    if(x<keep.p[0]-keep.hx-26)e.disembark=null;return;}
  const s=D.s+Math.max(0,D.t-D.wait)*4.5,x=D.c.p[0]+s,z=D.c.p[2],deck=s<=20?2.4:s<=28?2.4-(s-20)/8*3.8:-1.4;
  const h=Math.max(deck,ground(x,z)),pitch=s>20&&s<28?-Math.atan2(3.8,8):0;
@@ -9499,14 +9543,17 @@ function disembarkStep(e,time){
 const keep={a:null,p:null,hx:0,hz:0,h:0,mesh:null};
 function keepSetup(){
  const K=keep;if(K.p)return;K.mesh=null;K.a=null;
- const cx=-456+10*104+52,cz=-1728+16*88+44,hx=42,hz=38;K.hx=hx;K.hz=hz;K.h=134;
+ const cx=-456+10*104+52,cz=-1728+16*88+44,hx=74,hz=34,tx=42;K.hx=hx;K.hz=hz;K.tx=tx;K.bz=17;K.h=134;
  const g=Math.max(...[[1,1],[1,-1],[-1,1],[-1,-1],[0,0]].map(([a,c])=>ground(cx+a*hx,cz+c*hz)));K.p=[cx,g,cz];K.fy=ground(cx,cz)-g;
  // The hangar hall inside: what the player's tank cannot drive through (workshop props), in keep-local x0,x1,z0,z1.
- K.props=[[14,26,-27,-13],[22,30,14,28],[26,34,-6,-12+20],[-34,-6,-34,-29],[-34,-6,29,34],[-30,-12,17,27],[30,38,-34,-28],[30,38,28,34]];
+ K.props=[[14,26,-27,-13],[22,30,14,28],[26,34,-6,-12+20],[-34,-6,-34,-29],[-34,-6,29,34],[-30,-12,17,27],[30,38,-34,-28],[30,38,28,34]].map(([a,b,c,d])=>[a+hx-42,b+hx-42,c,d]);
+ K.props.push([-hx+4,-6,24.4,hz],[-hx+4,-6,-hz,-24.4]);K.bays=[-62,-50,-38,-26,-14];
  // Banners: two down each long face, one down each short face, hung below the gallery.
  K.banners=[];const H=K.h;
- for(const [n,r,half,offs] of [[[1,0,0],[0,0,1],hx,[-hz*.45,hz*.45]],[[-1,0,0],[0,0,-1],hx,[-hz*.45,hz*.45]],[[0,0,1],[-1,0,0],hz,[0]],[[0,0,-1],[1,0,0],hz,[0]]])
+ for(const [n,r,half,offs] of [[[1,0,0],[0,0,1],tx,[-hz*.45,hz*.45]],[[-1,0,0],[0,0,-1],tx,[-hz*.45,hz*.45]],[[0,0,1],[-1,0,0],hz,[0]],[[0,0,-1],[1,0,0],hz,[0]]])
    for(const o of offs)K.banners.push({top:add(add(K.p,mul(n,half+1.6)),add(mul(r,o),[0,H-6,0])),n,r,hw:11,h:64});
+ for(const x of AVENUE.masts)for(const s of [-1,1])K.banners.push({top:[cx+x,ground(cx+x,cz+s*25)+31,cz+s*25],n:[-1,0,0],r:[0,0,1],hw:4.4,h:25});
+ K.solid=[[AVENUE.arch-7,AVENUE.arch+7,-32,-20],[AVENUE.arch-7,AVENUE.arch+7,20,32],[AVENUE.obelisk-3.4,AVENUE.obelisk+3.4,-28.4,-21.6],[AVENUE.obelisk-3.4,AVENUE.obelisk+3.4,21.6,28.4]];
  // And one inside the hangar, down the east wall above the workshop.
  K.banners.push({top:[cx+hx-4.8,g+K.fy+27,cz],n:[-1,0,0],r:[0,0,-1],hw:8,h:20});
 }
@@ -9514,63 +9561,90 @@ function keepSetup(){
 // an engine on a pallet, benches and tool boards along the walls, drums, jerrycans, ammunition crates, stacked road wheels,
 // welding bottles and lamps under the ceiling. The lane from the hall to the gate is kept clear and marked in yellow.
 function workshop(m,K){
- const fy=K.fy,hx=K.hx,hz=K.hz,b=(x0,x1,y0,y1,z0,z1,a,s=a,d=s)=>mkBox(m,x0,x1,fy+y0,fy+y1,z0,z1,a,s,d);
+ const fy=K.fy,hx=K.hx,hz=K.hz,sx=hx-42,b=(x0,x1,y0,y1,z0,z1,a,s=a,d=s)=>mkBox(m,x0+sx,x1+sx,fy+y0,fy+y1,z0,z1,a,s,d);
  const O='4e5440',OD='3c4132',K2='2c2e30',W='8a6a44',WD='6e5436',Y='d9b13a',G='7a7c78',Rd='8a2e2a',Lm='ffcf8a';
  m.face([[-hx+4,fy+.04,-hz+4],[hx-4,fy+.04,-hz+4],[hx-4,fy+.04,hz-4],[-hx+4,fy+.04,hz-4]],'6d6a62',[0,1,0]);
- for(const s of [-1,1])m.face([[-hx-14,fy+.08,s*8.6-.4],[24,fy+.08,s*8.6-.4],[24,fy+.08,s*8.6+.4],[-hx-14,fy+.08,s*8.6+.4]],Y,[0,1,0]);
- for(let x=-30;x<=20;x+=10)m.face([[x-2,fy+.08,-.3],[x+2,fy+.08,-.3],[x+2,fy+.08,.3],[x-2,fy+.08,.3]],Y,[0,1,0]);
+ for(const s of [-1,1])m.face([[-hx-14,fy+.08,s*8.6-.4],[hx-18,fy+.08,s*8.6-.4],[hx-18,fy+.08,s*8.6+.4],[-hx-14,fy+.08,s*8.6+.4]],Y,[0,1,0]);
+ for(let x=-hx+12;x<=hx-22;x+=10)m.face([[x-2,fy+.08,-.3],[x+2,fy+.08,-.3],[x+2,fy+.08,.3],[x-2,fy+.08,.3]],Y,[0,1,0]);
  // Gantry crane: rails along both side walls on corbels, the bridge across, the trolley, chain and a turret on the hook.
- for(const s of [-1,1]){b(-hx+4,hx-4,23,24.4,s*(hz-6)-1,s*(hz-6)+1,G,K2);for(let x=-32;x<=32;x+=16)b(x-1,x+1,20,23,s>0?hz-6:-hz+4,s>0?hz-4:-hz+6,G,K2);}
+ for(const s of [-1,1]){b(-hx+4-sx,hx-4-sx,23,24.4,s*(hz-6)-1,s*(hz-6)+1,G,K2);for(let x=-32;x<=32;x+=16)b(x-1,x+1,20,23,s>0?hz-6:-hz+4,s>0?hz-4:-hz+6,G,K2);}
  b(-11,-8,24.4,26.4,-hz+5,hz-5,Y,'b08f2c');b(-12,-7,22.6,24.4,-3,3,K2);b(-9.8,-9.2,13.5,22.6,-.3,.3,K2);
  b(-13,-6,10,13.5,-4,4,O,OD);b(-6,6,11.2,12.2,-.5,.5,OD);
  // A hull on stands, its tracks laid out beside it, and a turret resting on blocks.
  for(const [x,z] of [[16,-25],[24,-25],[16,-15],[24,-15]])b(x-1,x+1,0,1.6,z-1,z+1,G,K2);
- b(14,26,1.6,4,-26,-14,O,OD);b(17,23,4,4.6,-24,-16,OD);for(let x=15;x<=25;x+=2.5)for(const z of [-26.6,-13.4])mkCyl(m,x,z,fy+.2,fy+2.4,1.05,K2,8);
+ b(14,26,1.6,4,-26,-14,O,OD);b(17,23,4,4.6,-24,-16,OD);for(let x=15;x<=25;x+=2.5)for(const z of [-26.6,-13.4])mkCyl(m,sx+x,z,fy+.2,fy+2.4,1.05,K2,8);
  for(let x=-30;x<=-12;x+=1.3)b(x,x+1.1,0,.35,24.5,26.5,K2,K2);for(let x=-30;x<=-12;x+=1.3)b(x,x+1.1,0,.35,18,20,K2,K2);
  b(22,30,0,1,14,28,G,K2);b(23,29,1,4,16,26,O,OD);b(24,28,4,4.8,17,25,OD);b(28.5,39,2.2,3,20.5,21.5,K2);
  // An engine on a pallet with its exhaust stacks, under a hanging work lamp.
- b(26,34,0,.8,-6,8,W,WD);b(27,33,.8,4,-4,6,'5a5e60',K2);for(const z of [-3,0,3])b(28,32,4,5,z-.8,z+.8,'3e4244',K2);mkCyl(m,33.5,4,fy+.8,fy+6,.35,K2,6);
+ b(26,34,0,.8,-6,8,W,WD);b(27,33,.8,4,-4,6,'5a5e60',K2);for(const z of [-3,0,3])b(28,32,4,5,z-.8,z+.8,'3e4244',K2);mkCyl(m,sx+33.5,4,fy+.8,fy+6,.35,K2,6);
  // Workbenches and tool boards along the north and south walls; a vise on each bench.
  for(const s of [-1,1])for(let x=-32;x<=-10;x+=11){const z=s*(hz-6.5);b(x,x+9,2.2,2.7,z-2.5,z+2.5,W,WD);for(const dx of [.5,8.5])for(const dz of [-2,2])b(x+dx-.3,x+dx+.3,0,2.2,z+dz-.3,z+dz+.3,WD);
    b(x+1,x+2.2,2.7,3.8,z-.6,z+.6,'4a4c4e',K2);b(x,x+9,4,9,s>0?hz-4.2:-hz+4,s>0?hz-4:-hz+4.2,'3a3530','3a3530');
    for(let k=0;k<6;k++)b(x+.8+k*1.4,x+1.2+k*1.4,5+k%3,8.4-k%2,s>0?hz-4.4:-hz+4.2,s>0?hz-4.2:-hz+4.4,G,G);}
  // Drums, jerrycans, ammunition crates, stacked road wheels and welding bottles in the corners.
- for(const [x,z,c] of [[32,-31,Rd],[34.2,-31,Rd],[33,-29,'3a5a7a'],[35.5,-29.5,O],[32,31,O],[34.4,31,Rd],[33.2,29,O]])mkCyl(m,x,z,fy,fy+2.8,1,c,10);
+ for(const [x,z,c] of [[32,-31,Rd],[34.2,-31,Rd],[33,-29,'3a5a7a'],[35.5,-29.5,O],[32,31,O],[34.4,31,Rd],[33.2,29,O]])mkCyl(m,sx+x,z,fy,fy+2.8,1,c,10);
  for(let i=0;i<5;i++)b(-33+i*1.3,-32+i*1.3,0,1.6,-27,-25.4,i%2?O:Rd,OD);
  for(const [x,z,n] of [[-24,-24,3],[-20,-24,2],[-24,-20,2]])for(let k=0;k<n;k++){b(x-1.8,x+1.8,k*1.5,k*1.5+1.4,z-1.2,z+1.2,O,OD);b(x-1.8,x+1.8,k*1.5+.6,k*1.5+.85,z-1.25,z+1.25,Y,Y);}
- for(const [x,z] of [[-30,22],[-26,22],[-30,26]])for(let k=0;k<4;k++)mkCyl(m,x,z,fy+k*.6,fy+k*.6+.55,1.4,K2,10);
- for(const [x,z,c] of [[36,-10,'3c6a44'],[36.9,-10,'3c6a44'],[36.4,-11,Rd]])mkCyl(m,x,z,fy,fy+3.4,.35,c,6);
+ for(const [x,z] of [[-30,22],[-26,22],[-30,26]])for(let k=0;k<4;k++)mkCyl(m,sx+x,z,fy+k*.6,fy+k*.6+.55,1.4,K2,10);
+ for(const [x,z,c] of [[36,-10,'3c6a44'],[36.9,-10,'3c6a44'],[36.4,-11,Rd]])mkCyl(m,sx+x,z,fy,fy+3.4,.35,c,6);
  b(-38,-34,0,3,-14,-10,W,WD);b(-38,-34,3,5.6,-13.5,-10.5,W,WD);b(-38,-34,0,3,10,14,W,WD);
  // Lamps under the ceiling.
  for(let x=-30;x<=30;x+=15)for(const z of [-22,0,22])b(x-1.2,x+1.2,29,29.8,z-.5,z+.5,Lm,'3a3c3e','3a3c3e');
 }
+// The combat stations down both sides of the hangar: each tank has its own bay marked on the floor, parked on the diagonal with
+// chocks at its tracks, a rack of shells against the wall behind it, heavy rounds on cradles, crates and a lamp overhead.
+function stations(m,K){
+ const fy=K.fy,hz=K.hz,q=Math.SQRT1_2,O='4e5440',OD='3c4132',K2='2c2e30',W='8a6a44',WD='6e5436',Y='d9b13a',G='7a7c78',Rd='8a2e2a',Lm='ffcf8a',Br='b08a3c';
+ const b=(x0,x1,y0,y1,z0,z1,a,s=a,d=s)=>mkBox(m,x0,x1,fy+y0,fy+y1,z0,z1,a,s,d),zz=(s,a,c)=>s>0?[a,c]:[-c,-a];
+ const lay=(x0,x1,y,z,r,col)=>carvedForm(m,[[[x0,fy+y,z],r,r],[[x1,fy+y,z],r,r]],[col,col,col,col],8);
+ K.bays.forEach((bx,n)=>{for(const s of [-1,1]){
+   const cz=s*K.bz,d=[-q,-s*q],pr=[-s*q,q];
+   // Bay lines on the floor, either side of the tank, and a stop bar behind it.
+   for(const e of [-1,1]){const a=[bx+pr[0]*e*3.1-d[0]*5,cz+pr[1]*e*3.1-d[1]*5],c=[a[0]+d[0]*12,a[1]+d[1]*12],w=[pr[0]*.2,pr[1]*.2];
+     m.face([[a[0]-w[0],fy+.09,a[1]-w[1]],[c[0]-w[0],fy+.09,c[1]-w[1]],[c[0]+w[0],fy+.09,c[1]+w[1]],[a[0]+w[0],fy+.09,a[1]+w[1]]],Y,[0,1,0]);
+     m.face([[a[0]+w[0],fy+.09,a[1]+w[1]],[c[0]+w[0],fy+.09,c[1]+w[1]],[c[0]-w[0],fy+.09,c[1]-w[1]],[a[0]-w[0],fy+.09,a[1]-w[1]]],Y,[0,1,0]);
+     const k=[bx+d[0]*4.4+pr[0]*e*1.7,cz+d[1]*4.4+pr[1]*e*1.7];b(k[0]-.6,k[0]+.6,0,.7,k[1]-.6,k[1]+.6,W,WD);}
+   // Shell rack against the wall: three shelves of rounds standing nose up.
+   const [r0,r1]=zz(s,hz-5.4,hz-4);b(bx-4.6,bx+4.6,0,7.4,...zz(s,hz-4.3,hz-4),K2);for(const x of [bx-4.6,bx+4.4])b(x,x+.2,0,7.4,r0,r1,G,K2);
+   for(let k=0;k<3;k++){const y=.2+k*2.4;b(bx-4.6,bx+4.6,y,y+.2,r0,r1,G,K2);for(let x=bx-3.8;x<=bx+3.9;x+=1.1){const z=(r0+r1)/2;mkCyl(m,x,z,fy+y+.2,fy+y+1.5,.34,(n+k)%2?O:Br,8);mkCyl(m,x,z,fy+y+1.5,fy+y+2,.34,k%2?Y:Rd,8,.06);}}
+   // Heavy rounds lying on their cradles in front of the rack.
+   for(let i=0;i<3;i++){const x=bx-4.4+i*3.1,z=s*(hz-8);b(x,x+2.6,0,.45,z-.8,z+.8,W,WD);lay(x-.1,x+2,1.05,z,.6,O);lay(x+.3,x+.6,1.05,z,.64,Y);lay(x+1.3,x+1.6,1.05,z,.64,Y);carvedForm(m,[[[x+2,fy+1.05,z],.6,.6],[[x+2.8,fy+1.05,z],.08,.08]],[Y,Y,Y,Y],8);}
+   // Crates and a drum at the edge of the bay, a station board on the wall, a lamp over the tank.
+   for(let k=0;k<2;k++){b(bx+4.9,bx+6.9,k*1.3,k*1.3+1.2,...zz(s,hz-6.6,hz-4.4),O,OD);b(bx+4.9,bx+6.9,k*1.3+.5,k*1.3+.7,...zz(s,hz-6.65,hz-4.35),Y,Y);}
+   mkCyl(m,bx+5.9,s*(hz-8),fy,fy+2.6,.9,n%2?Rd:'3a5a7a',10);
+   b(bx-1.6,bx+1.6,9,11.4,...zz(s,hz-4.2,hz-4),Rd,Rd);b(bx-1.2,bx+1.2,9.4,11,...zz(s,hz-4.3,hz-4.2),Y,Y);
+   b(bx-1.4,bx+1.4,29,29.8,cz-.6,cz+.6,Lm,'3a3c3e','3a3c3e');}
+   b(bx-1.2,bx+1.2,29,29.8,-.5,.5,Lm,'3a3c3e','3a3c3e');});
+}
 function keepMesh(){
- const K=keep,m=new Mesh(),S='b0a48c',F='968b76',D='7f7564',B='6a6254',X='2a2622',L='ffb347',R='4a4440',hx=K.hx,hz=K.hz,H=K.h;
+ const K=keep,m=new Mesh(),S='b0a48c',F='968b76',D='7f7564',B='6a6254',X='2a2622',L='ffb347',R='4a4440',hx=K.hx,hz=K.hz,tx=K.tx,H=K.h;
  const box=(x0,x1,y0,y1,z0,z1,a=S,b=F,c=D)=>mkBox(m,x0,x1,y0,y1,z0,z1,a,b,c);
  const fy=K.fy,top=fy+34;
  // The lower storey is a hollow hall: thick walls, the west one cut by the hangar gate, a ceiling slab, the tower solid above.
  box(hx-4,hx,-6,top,-hz,hz);for(const s of [-1,1])box(-hx,hx,-6,top,s>0?hz-4:-hz,s>0?hz:-hz+4);
  box(-hx,-hx+4,-6,top,-hz,-8);box(-hx,-hx+4,-6,top,8,hz);box(-hx,-hx+4,fy+19,top,-8,8);
- box(-hx+4,hx-4,fy+30,top,-hz+4,hz-4,F,D,D);box(-hx,hx,top,H,-hz,hz);
+ box(-hx+4,hx-4,fy+30,top,-hz+4,hz-4,F,D,D);box(-tx,tx,top,H,-hz,hz);
+ // The roof of the hangar base either side of the tower, with its own parapet.
+ for(const e of [-1,1]){for(let x=tx+3;x<hx-3;x+=7)for(const s of [-1,1])box(e>0?x:-x-4,e>0?x+4:-x,top,top+4,s>0?hz-2:-hz,s>0?hz:-hz+2);for(let z=-hz;z<hz-3;z+=7)box(e>0?hx-2:-hx,e>0?hx:-hx+2,top,top+4,z,z+4);box(e>0?tx:-hx,e>0?hx:-tx,top,top+1.2,-hz,hz,B,B,B);}
  // The stepped plinth round the outside, open where the gatehouse stands.
- for(const [w,y0,y1] of [[7,-6,6],[4,6,14]]){for(const s of [-1,1])box(-hx-w,hx+w,y0,y1,s>0?hz:-hz-w,s>0?hz+w:-hz);box(hx,hx+w,y0,y1,-hz,hz);box(-hx-w,-hx,y0,y1,-hz,-13);box(-hx-w,-hx,y0,y1,13,hz);}
- workshop(m,K);
- for(let y=30;y<H-8;y+=24)box(-hx-.6,hx+.6,y,y+1.6,-hz-.6,hz+.6,B,B,B);
+ for(const [w,y0,y1] of [[3,-6,5],[1.5,5,11]]){for(const s of [-1,1])box(-hx-w,hx+w,y0,y1,s>0?hz:-hz-w,s>0?hz+w:-hz);box(hx,hx+w,y0,y1,-hz,hz);box(-hx-w,-hx,y0,y1,-hz,-13);box(-hx-w,-hx,y0,y1,13,hz);}
+ workshop(m,K);stations(m,K);avenueMesh(m,K);
+ for(let y=54;y<H-8;y+=24)box(-tx-.6,tx+.6,y,y+1.6,-hz-.6,hz+.6,B,B,B);
  // Arrow slits and a few windows still lit, on all four faces.
  const rng=seeded(0x7a3e);
- for(let y=22;y<H-14;y+=12)for(const s of [-1,1]){
-   for(let z=-hz+8;z<=hz-8;z+=9){const lit=rng()<.12,k=lit?L:X;box(s>0?hx:-hx-.3,s>0?hx+.3:-hx,y,y+(lit?4:6),z-.6,z+.6,k,k,k);}
-   for(let x=-hx+8;x<=hx-8;x+=9){const lit=rng()<.12,k=lit?L:X;box(x-.6,x+.6,y,y+(lit?4:6),s>0?hz:-hz-.3,s>0?hz+.3:-hz,k,k,k);}}
+ for(let y=46;y<H-14;y+=12)for(const s of [-1,1]){
+   for(let z=-hz+8;z<=hz-8;z+=9){const lit=rng()<.12,k=lit?L:X;box(s>0?tx:-tx-.3,s>0?tx+.3:-tx,y,y+(lit?4:6),z-.6,z+.6,k,k,k);}
+   for(let x=-tx+8;x<=tx-8;x+=9){const lit=rng()<.12,k=lit?L:X;box(x-.6,x+.6,y,y+(lit?4:6),s>0?hz:-hz-.3,s>0?hz+.3:-hz,k,k,k);}}
  // The gate, under a pointed arch of dark stone.
  box(-7,7,6,24,hz-.2,hz+.4,X,X,X);box(-9,9,24,27,hz,hz+1,B,B,B);
  // Machicolation gallery with corbels, then the battlements around the gun deck.
- box(-hx-4,hx+4,H,H+8,-hz-4,hz+4,S,F,D);
- for(let x=-hx;x<=hx;x+=6)for(const s of [-1,1])box(x-1,x+1,H-5,H,s>0?hz:-hz-4,s>0?hz+4:-hz,B,B,B);
- for(let z=-hz;z<=hz;z+=6)for(const s of [-1,1])box(s>0?hx:-hx-4,s>0?hx+4:-hx,H-5,H,z-1,z+1,B,B,B);
- for(let x=-hx-4;x<hx+4;x+=7)for(const s of [-1,1])box(x,x+4,H+8,H+14,s>0?hz+1:-hz-4,s>0?hz+4:-hz-1);
- for(let z=-hz-4;z<hz+4;z+=7)for(const s of [-1,1])box(s>0?hx+1:-hx-4,s>0?hx+4:-hx-1,H+8,H+14,z,z+4);
+ box(-tx-4,tx+4,H,H+8,-hz-4,hz+4,S,F,D);
+ for(let x=-tx;x<=tx;x+=6)for(const s of [-1,1])box(x-1,x+1,H-5,H,s>0?hz:-hz-4,s>0?hz+4:-hz,B,B,B);
+ for(let z=-hz;z<=hz;z+=6)for(const s of [-1,1])box(s>0?tx:-tx-4,s>0?tx+4:-tx,H-5,H,z-1,z+1,B,B,B);
+ for(let x=-tx-4;x<tx+4;x+=7)for(const s of [-1,1])box(x,x+4,H+8,H+14,s>0?hz+1:-hz-4,s>0?hz+4:-hz-1);
+ for(let z=-hz-4;z<hz+4;z+=7)for(const s of [-1,1])box(s>0?tx+1:-tx-4,s>0?tx+4:-tx-1,H+8,H+14,z,z+4);
  // Round turrets at the corners, rising above the deck, with their own crowns.
- for(const sx of [-1,1])for(const sz of [-1,1]){const x=sx*(hx+2),z=sz*(hz+2);mkCyl(m,x,z,H-40,H+24,9,F,12);mkCyl(m,x,z,H+24,H+27,10.5,B,12);
+ for(const sx of [-1,1])for(const sz of [-1,1]){const x=sx*(tx+2),z=sz*(hz+2);mkCyl(m,x,z,H-40,H+24,9,F,12);mkCyl(m,x,z,H+24,H+27,10.5,B,12);
    for(let i=0;i<8;i++){const a=i/8*TAU;box(x+Math.cos(a)*9-1.5,x+Math.cos(a)*9+1.5,H+27,H+32,z+Math.sin(a)*9-1.5,z+Math.sin(a)*9+1.5);}
    for(let y=H-30;y<H+20;y+=14)box(x+sx*8.6-.4,x+sx*8.6+.4,y,y+5,z-.6,z+.6,L,L,L);}
  // The hangar gatehouse on the west face: a stone block standing out from the wall, the dark mouth of the hangar door
@@ -9580,10 +9654,10 @@ function keepMesh(){
    for(let z=-7;z<=7;z+=2)box(x0-.4,x0-.1,gy+16,gy+19,z-.2,z+.2,R,R,R);box(x0-.5,x0-.05,gy+19,gy+21,-9,9,B,B,B);
    for(const s of [-1,1])box(x0-1.4,x0-.1,gy+20,gy+22,s*10-.8,s*10+.8,L,L,L);}
  // A flagpole on each turret.
- for(const sx of [-1,1])for(const sz of [-1,1])mkBox(m,sx*(hx+2)-.5,sx*(hx+2)+.5,H+27,H+52,sz*(hz+2)-.5,sz*(hz+2)+.5,R,R,R);
+ for(const sx of [-1,1])for(const sz of [-1,1])mkBox(m,sx*(tx+2)-.5,sx*(tx+2)+.5,H+27,H+52,sz*(hz+2)-.5,sz*(hz+2)+.5,R,R,R);
  return m.finish();
 }
-function keepDraw(){const K=keep;if(!K.p)return;if(!K.mesh)K.mesh=keepMesh();const d=dot(sub(K.p,cam.p),cam.f);if(d>-160&&d<6000)objectDraw(K.mesh,K.p,{r:[1,0,0],u:[0,1,0],f:[0,0,1]});}
+function keepDraw(){const K=keep;if(!K.p)return;if(!K.mesh)K.mesh=keepMesh();const d=dot(sub(K.p,cam.p),cam.f);if(d>-520&&d<6000)objectDraw(K.mesh,K.p,{r:[1,0,0],u:[0,1,0],f:[0,0,1]});}
 // ===== The rail cannon on the tower: a defence gun mounted on the roof of one of the tallest blocks. Half a minute into the battle it
 // charges, glowing blue, and puts a slug through the chest of a giant that has reached the city: the giant staggers on in flames, then
 // topples face down across the blocks ahead of it and stays there, burning. After that the cannon keeps firing at the others. Scenery only.
@@ -10238,7 +10312,7 @@ function layIwo(){
 function layCity(){
  const T=BT,rng=seeded(0x7e1a),X0=-456,Z0=-1728,road=[80,78,90],park=[98,116,84];
  for(let iz=0;iz<=28*11;iz++)for(let ix=0;ix<=14*13;ix++){if(ix%13&&iz%11&&ix%52!==1)continue;tintGround(X0+ix*8,Z0+iz*8,road,.92);}
- const put=(type,x,z,yaw)=>inPlaza(x,z)||Math.abs(x-636)<52&&Math.abs(z+276)<44?null:addBuilding(type,x,z,yaw,9);
+ const put=(type,x,z,yaw)=>inPlaza(x,z)||Math.abs(x-636)<96&&Math.abs(z+276)<44||onAvenue(x,z)?null:addBuilding(type,x,z,yaw,9);
  for(let m=0;m<28;m++)for(let k=0;k<14;k++){
    const cx=X0+k*104+52,cz=Z0+m*88+44,core=Math.hypot(cx-640,cz+250)<340,roll=rng();
    // Blocks are built out: up to four towers in the centre, two rows of three flats or four long slabs elsewhere.
@@ -10249,6 +10323,7 @@ function layCity(){
    else for(const sx of [-1,0,1])for(const sz of [-1,1])if(rng()<.94)put(T.flat,cx+sx*32,cz+sz*20,sz>0?0:Math.PI);
  }
  for(let dz=-84;dz<=84;dz+=8)for(let dx=-48;dx<=48;dx+=8){const r=Math.hypot(dx,dz*.62);tintGround(PLAZA[0]+dx,PLAZA[1]+dz,r<22?[176,168,150]:(Math.abs(dx)+Math.abs(dz))%16?[150,143,128]:[132,126,114],.9);}
+ avenuePave();
  const low=buildings.filter(b=>b.T===T.flat||b.T===T.slab);
  for(let i=0;i<14&&low.length;i++){const b=low[Math.floor(rng()*low.length)];if(b.fallAt!==null)continue;b.hp=0;b.fallAt=-100;mapFires.push([b.p[0],b.p[1]+2,b.p[2]]);}
 }
@@ -11037,7 +11112,9 @@ function sHeap(x,z,r,h,seed){
 }function streetsCity(){
  const X0=-456,Z0=-1728,rng=seeded(0x7e7a),T=BT;
  const xs=k=>X0+104*k+(k%4===0?4:0),hws=k=>k%4===0?8:4,streets=[];
- for(let k=0;k<=14;k++)for(let m=0;m<28;m++)streets.push([xs(k),Z0+88*m+4,xs(k),Z0+88*(m+1)-4,hws(k),k%4===0&&k>0]);
+ for(let k=0;k<=14;k++)for(let m=0;m<28;m++){if(m===16&&k>=7&&k<=11)continue;streets.push([xs(k),Z0+88*m+4,xs(k),Z0+88*(m+1)-4,hws(k),k%4===0&&k>0]);}
+ {const A=AVENUE,z=A.z,S=(a,b,ink,lift)=>sStrip(A.x1,z,A.x0,z,a,b,ink,lift,8);S(-22,22,'c9c0aa',.12);S(-5,5,'a83a30',.17);
+   for(const s of [-1,1]){S(s>0?5:-5.7,s>0?5.7:-5,'e0b040',.2);S(s>0?6.3:-7,s>0?7:-6.3,'6a3a8c',.2);S(s>0?22:-35,s>0?35:-22,'b9b2a6',.3);sKerb(A.x1,z,A.x0,z,s*22,.12,.3,KERB,8);}}
  for(let m=0;m<=28;m++)for(let k=0;k<14;k++)streets.push([xs(k)+hws(k),Z0+88*m,xs(k+1)-hws(k+1),Z0+88*m,4,false]);
  for(const [ax,az,bx,bz,hw,blvd] of streets){
    const len=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/len,uz=(bz-az)/len,nx=-uz,nz=ux,yaw=Math.atan2(ux,uz);
