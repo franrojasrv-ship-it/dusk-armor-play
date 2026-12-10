@@ -9057,16 +9057,63 @@ function wallDraw(){
    const GB=basis(b.yaw,b.elev,0);objectDraw(M.guns,madv(madv(h,[0,1,0],3),GB.f,3-(clock-b.flash<.15?2:0)),GB);}
  bannerDraw();
 }
-// The banner: the red, gold and purple of the Republic, LUIS across the top, his face in a ring of gold and a swallowtail hem.
+// The Republic banner is painted on patched cloth, with slanted brush lettering.
 function bannerPaint(){
- const c=document.createElement('canvas');c.width=40;c.height=120;const g=c.getContext('2d'),R=(x,y,w,h,k)=>{g.fillStyle=k;g.fillRect(x,y,w,h);};
- R(0,0,40,3,'#3a2a1e');R(0,3,40,38,'#c23a2e');R(0,41,40,38,'#e8b93c');R(0,79,40,41,'#6a3a8c');
- R(0,3,2,117,'#d8a040');R(38,3,2,117,'#d8a040');R(0,40,40,1,'#8a2a22');R(0,79,40,1,'#4a2a62');
- zepText(g,'LUIS',8,16,'#f4d27a');R(6,30,28,1,'#f4d27a');
- for(let y=0;y<34;y++)for(let x=0;x<34;x++){const d=Math.hypot(x-16.5,y-16.5);if(d<17&&d>14.6)R(3+x,43+y,1,1,'#8a2a22');else if(d<=14.6)R(3+x,43+y,1,1,'#f2e2b8');}
- storyFace(g,'luis',10,52,1);
- const star=(cx,cy)=>{R(cx-1,cy-5,3,11,'#f4d27a');R(cx-5,cy-1,11,3,'#f4d27a');R(cx-3,cy-3,7,7,'#f4d27a');};star(20,92);
- g.clearRect(0,104,40,16);for(let y=104;y<120;y++){const k=(y-104)/16,w=Math.round(20*k);R(0,y,20-w,1,'#6a3a8c');R(20+w,y,20-w,1,'#6a3a8c');R(0,y,2,1,'#d8a040');R(38,y,2,1,'#d8a040');}
+ const c=document.createElement('canvas');c.width=80;c.height=240;
+ const g=c.getContext('2d');g.scale(2,2);
+ const red='#c23a2e',gold='#e8b93c',purple='#6a3a8c',paint='#f4d27a';
+ const path=points=>{g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));};
+ const fill=(ink,points)=>{path(points);g.closePath();g.fillStyle=ink;g.fill();};
+ const stroke=(ink,width,points)=>{path(points);g.strokeStyle=ink;g.lineWidth=width;g.stroke();};
+ const stitch=(x,y)=>stroke('#f2e2b8',.55,[[x,y],[x+2.6,y-.5]]);
+ g.save();
+ path([[1,1],[39,0],[39,39],[35,43],[39,42],[39,64],[33,71],[38,68],
+       [39,92],[33,119],[31,113],[28,116],[25,98],[24,108],[20,104],
+       [17,120],[14,116],[13,104],[10,94],[9,108],[7,105],[5,113],
+       [2,99],[3,86],[0,90],[1,66],[5,58],[0,61],[0,16]]);
+ g.closePath();g.clip();
+ g.fillStyle=purple;g.fillRect(0,0,40,120);
+ fill(gold,[[0,31],[40,31],[40,76],[31,78],[24,76],[14,81],[8,80],[0,83]]);
+ fill(red,[[0,0],[40,0],[40,35],[35,34],[26,37],[17,36],[7,40],[0,39]]);
+ fill('#f2e2b8',[[7,45],[28,42],[34,46],[33,71],[29,72],[30,75],[8,77],[6,71]]);
+ storyFace(g,'luis',9,48,1.1);
+ // Individual brush silhouettes give each letter its own weight and baseline.
+ const brush=[
+   [[8,12],[11,13.4],[8.9,19],[7.5,26],[9,25.5],[12,24.3],[11.3,28.7],[4.4,30.5],[4.9,26.8],[5.6,22],[6.5,18],[6.9,14]],
+   [[14.7,16],[18,14.4],[15.9,24.8],[16.4,28.1],[18.3,26.6],[20,21],[21.5,12.5],[23.6,14],[22.5,20.6],[20.7,27.2],[18.7,30.5],[15.1,31.2],[13.2,28.2],[13.5,23]],
+   [[27.2,8.5],[30.4,9.7],[28.2,15.2],[27.5,21],[25.4,26.2],[22.8,25.4],[24.4,19.5],[25.8,15],[26,11]],
+   [[37,12.2],[35.8,16],[33.7,16.3],[31.7,19],[32.5,20.4],[35,21.5],[35.2,24.6],[33.6,27.8],[30.5,30.6],[26.8,30],[28,27.4],[30.6,26.9],[32.4,24.2],[29.8,22.7],[29.1,19.5],[30.6,15.8],[33,13.5]]
+ ];
+ brush.forEach(letter=>fill(paint,letter));
+ fill(paint,[[4,35],[12,33.5],[24,34],[32.5,32.4],[35,33.1],[30.7,34.8],[19,35.8],[11.6,35.3],[5,37]]);
+ stroke(red,.55,[[4.8,29.3],[8.8,27.9]]);
+ stroke(red,.65,[[25,24.5],[26.4,19.8]]);
+ stroke(paint,.6,[[3,23],[2.5,25]]);
+ stroke(paint,.62,[[36,25],[37.8,22.9]]);
+ // A small rallying star and paint flecks replace the ceremonial trim.
+ stroke(paint,1.6,[[12,101],[19,85],[25,99],[10,91],[29,90],[12,101]]);
+ stroke(paint,.8,[[28,98],[34,95]]);
+ stroke(paint,.65,[[7,86],[4,83]]);
+ g.globalAlpha=.32;
+ fill('#b58ab7',[[28,106],[40,98],[40,120],[31,120]]);
+ for(let i=0;i<5;i++)stitch(29+i*2.15,105-i*1.35);
+ g.globalAlpha=.14;
+ const rng=seeded(916);
+ for(let i=0;i<170;i++){
+   g.fillStyle=i%3?'#3a2a1e':'#f2e2b8';
+   g.fillRect(rng()*40,rng()*120,.4+rng()*1.6,.35+rng()*.75);
+ }
+ g.restore();
+ // Small holes let the wall show through the lower half of the flag.
+ g.globalCompositeOperation='destination-out';
+ fill('#000',[[4,78],[7,76],[5.1,82],[3.6,84]]);
+ fill('#000',[[33,81],[36,79],[34,84],[31.3,86]]);
+ fill('#000',[[18.8,107],[22,104],[20.2,110]]);
+ g.globalCompositeOperation='source-over';
+ for(const x of [3,34]){
+   fill('#3a2a1e',[[x,2],[x+4,2],[x+4,5],[x,5]]);
+   stroke('#d8a040',1.2,[[x,4],[x+.6,.8],[x+2.8,.4],[x+3.4,4]]);
+ }
  return c;
 }
 function bannerDraw(){
@@ -9074,8 +9121,8 @@ function bannerDraw(){
  if(!W.banGL){const pre='#version 300 es\n';
    program('banner',pre+projectSrc+'\nlayout(location=0) in vec3 pos;layout(location=1) in vec2 uv;out vec2 vUv;void main(){vUv=uv;gl_Position=projectWorld(pos);}',
      pre+'precision highp float;uniform sampler2D uBan;uniform float uNight;in vec2 vUv;out vec4 pixel;void main(){vec4 c=texture(uBan,vUv);if(c.a<.5)discard;pixel=vec4(c.rgb*mix(vec3(1.),vec3(.42,.46,.7),uNight),1.);}');
-   const was=gl.getParameter(gl.ACTIVE_TEXTURE);W.banTex=texture(13,gl.RGBA,40,120,gl.RGBA,null,gl.NEAREST,false);gl.activeTexture(gl.TEXTURE13);gl.bindTexture(gl.TEXTURE_2D,W.banTex);
-   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bannerPaint());gl.activeTexture(was);
+   const art=bannerPaint(),was=gl.getParameter(gl.ACTIVE_TEXTURE);W.banTex=texture(13,gl.RGBA,art.width,art.height,gl.RGBA,null,gl.NEAREST,false);gl.activeTexture(gl.TEXTURE13);gl.bindTexture(gl.TEXTURE_2D,W.banTex);
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,art);gl.activeTexture(was);
    W.banVao=gl.createVertexArray();gl.bindVertexArray(W.banVao);W.banBuf=buffer(new Float32Array((W.banners.length+24)*8*6*5),gl.DYNAMIC_DRAW);attr(0,3,5,0);attr(1,2,5,3);gl.bindVertexArray(null);W.banGL=true;gl.useProgram(prev);}
  const q=[],rows=8;
  for(const b of [...W.banners,...(keep.banners||[])].slice(0,W.banners.length+24)){const d=dot(sub(b.top,cam.p),cam.f);if(d<-80||d>4500)continue;
