@@ -22,8 +22,7 @@ footer{height:52px;justify-content:space-between;gap:12px;border-top:1px solid #
 #touchControls{display:none;position:absolute;right:14px;bottom:17px;gap:6px;z-index:2}#touchControls button{background:#1e2530df;border:1px solid #a6a0a0;color:#ffdda3;font-size:11px;min-width:41px;min-height:40px;padding:4px 7px;user-select:none;touch-action:none}#touchControls .pressed{background:#875f42}#touchHint{display:none}.error{position:absolute;z-index:6;top:50%;left:50%;transform:translate(-50%,-50%);width:min(390px,90%);padding:20px;background:#222532;border:1px solid #bb9867;color:#ffe3b4;font-size:14px;line-height:1.6}.error button{background:#3d3941;border:1px solid #ac8e72;padding:4px 10px;margin-top:10px}
 @media(max-width:800px){.hints{gap:12px}.hint{font-size:11px}.stores{gap:6px}.stores .label{display:none}}
 @media(max-width:620px){header{height:44px}.brand{font-size:15px}.sigil{width:25px;height:16px}.identity,.cam,.sound{gap:6px}.switches{gap:9px}.sound{padding-left:9px}.marks{display:none!important}footer{height:43px}.hints{gap:9px}.hint{gap:4px}.hint canvas{width:13px;height:13px}.stores canvas{display:none}#titleArt{width:240px}.eyebrow{font-size:9px}.cam,.sound{font-size:11px}}
-@media(pointer:coarse),(max-width:560px){#touchControls{display:flex}.hints{display:none}#touchHint{display:block;font-size:11px;color:#c2c0c0}.stores canvas{display:inline-block;width:43px;height:13px}.enter{display:none}#fly{min-width:120px}
-#netPick{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:0;pointer-events:auto}#netPick button{height:28px;padding:0 9px;font-size:10px;letter-spacing:.08em;background:#20222ce0;color:#f3ddb2;border:1px solid #6d6064}#netPick button:hover{border-color:#e9c58f}#netStatus{display:block;flex-basis:100%;font-size:10px!important;line-height:1.5;margin-top:2px}#netStatus:empty{display:none}#netCode{width:70px;height:28px;box-sizing:border-box;padding:0 8px;font:inherit;font-size:13px;letter-spacing:.3em;text-transform:uppercase;text-align:center;color:inherit;background:#0008;border:1px solid #b9ad9c88;border-radius:3px}#netStatus{font-size:10px;letter-spacing:.14em;color:#ffd9a0}.netLock{opacity:.45;pointer-events:none!important}}
+@media(pointer:coarse),(max-width:560px){#touchControls{display:flex}.hints{display:none}#touchHint{display:block;font-size:11px;color:#c2c0c0}.stores canvas{display:inline-block;width:43px;height:13px}.enter{display:none}#fly{min-width:120px}}
 @media(max-height:480px){header{height:36px}footer{height:34px}#cover{top:17px;left:24px}#titleArt{width:168px}h1{margin:7px 0 8px}.eyebrow{font-size:9px}#fly,#loading{height:28px}}
 #flightSecret{display:flex;align-items:center;gap:8px;width:max-content;max-width:min(340px,calc(100vw - 48px));margin-top:12px;padding:6px 9px 6px 7px;border-left:2px solid #f9bf6b;background:#292634ed;box-shadow:2px 2px #493c4b9c;color:#f5dfb7;font-size:11px;line-height:1.3}#flightSecret kbd{color:#ffcd83;white-space:nowrap;font-family:inherit;font-weight:600;line-height:16px}
 @media(max-height:480px){#flightSecret{margin-top:8px;padding-block:4px}}
@@ -96,13 +95,20 @@ footer{height:52px;justify-content:space-between;gap:12px;border-top:1px solid #
 #infoArms{width:100%;padding:7px;background:#2b3140;border:1px solid #6b7486;color:#d6ecff;font-size:10px;letter-spacing:.1em}#infoArms:hover{border-color:#e4f1ff;background:#35405a}
 @media(max-height:700px){#hangar canvas{width:104px!important;height:60px!important}#hangar button{width:116px!important}#mapPick button,#sidePick button,#heroPick button{height:26px!important}#heroPick i,#sidePick i{display:none!important}#fly{height:42px!important}#loading{height:42px!important}}
 @media(max-width:900px),(max-height:520px){#cover{grid-template-columns:1fr;grid-template-areas:"brand" "go" "left" "bar";grid-template-rows:auto;overflow-y:auto;pointer-events:auto;align-content:start;background:#10121ab0}#wtInfo{display:none}#wtGo{justify-self:start;justify-items:start}#wtBar{flex-wrap:wrap}#wtLeft{max-height:none}#fly{min-width:200px}}
+/* ===== Multiplayer room ===== */
+#netPick{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:0;pointer-events:auto}#netPick button{height:28px;padding:0 9px;font-size:10px;letter-spacing:.08em;background:#20222ce0;color:#f3ddb2;border:1px solid #6d6064}#netPick button:hover{border-color:#e9c58f}#netStatus{display:block;flex-basis:100%;font-size:10px!important;line-height:1.5;margin-top:2px}#netStatus:empty{display:none}#netLobby{flex-basis:100%;display:grid;gap:2px;font-size:9px;letter-spacing:.06em;line-height:1.35;color:#d6cbb6}#netLobby:empty{display:none}#netLobby div{padding:3px 5px;background:#20222ce0;border-left:3px solid #6d6064}#netLobby div.ready{border-left-color:#8fd28a;color:#e9ffe2}#netLobby div b{color:#f3ddb2;font-weight:600}#netLobby div i{float:right;font-style:normal;color:#b9ad9c}#netLobby div.ready i{color:#8fd28a}#fly.netWait{filter:grayscale(.8);opacity:.75}
+#cover.netRoom{background:#10121a!important;pointer-events:auto}#cover.netRoom:before{display:none}
+#cover.netRoom #wtInfo,#cover.netRoom #flightSecret,#cover.netRoom #storyBtn,#cover.netRoom #battlePick.netLock,#cover.netRoom #mapPick.netLock{display:none!important}
+#cover.netRoom #wtGo{order:0}#cover.netRoom #netLobby{order:-1;width:min(520px,86vw);font-size:11px;gap:5px;margin-bottom:6px}
+#cover.netRoom #netLobby:before{content:attr(data-title);font-size:15px;letter-spacing:.2em;color:#ffe6b3;padding:2px 0 6px;border-bottom:1px solid #4a4f5c;margin-bottom:2px}
+#cover.netRoom #netLobby div{padding:7px 10px;border-left-width:4px}#netCode{width:70px;height:28px;box-sizing:border-box;padding:0 8px;font:inherit;font-size:13px;letter-spacing:.3em;text-transform:uppercase;text-align:center;color:inherit;background:#0008;border:1px solid #b9ad9c88;border-radius:3px}#netStatus{font-size:10px;letter-spacing:.14em;color:#ffd9a0}.netLock{opacity:.45;pointer-events:none!important}
 </style>
 </head><body class="mode-tank">
 <main id="deck">
 <header><div class="identity"><canvas id="logo" class="sigil" width="33" height="21" aria-hidden="true"></canvas><span class="brand" id="brandName" hidden>Dusk Armor</span><canvas id="brandFallback" class="brandFallback" width="76" height="9" aria-label="Dusk Armor"></canvas></div><div class="switches"><button id="modeBtn" class="cam" title="Switch vehicle (restarts the patrol)" aria-label="Switch vehicle">Tank</button><button id="controlsBtn" class="cam" title="Customize controls" aria-label="Customize controls">Keys</button><button id="pauseBtn" class="cam" title="Pause (Esc)" aria-label="Pause">Pause</button><button id="armsBtn" class="cam" title="Weapons hangar" aria-label="Weapons hangar">Hangar</button><button class="cam" id="camBtn" title="Cycle camera (Space)" aria-label="Cycle camera, current view Chase"><canvas id="camIcon" width="16" height="16" aria-hidden="true"></canvas><span id="camText">Chase</span><span class="marks" aria-hidden="true"><i class="on"></i><i></i><i hidden></i></span></button><button class="sound" id="soundBtn" aria-label="Toggle sound" aria-pressed="false" title="Toggle sound (N)"><canvas id="soundIcon" width="16" height="16" aria-hidden="true"></canvas><span id="soundText">Sound off</span></button></div></header>
 <section id="scene" aria-label="Dusk Patrol play area"><canvas id="world" tabindex="0" aria-label="Jet: fly with the mouse, click to roll, hold to boost, F to launch. Tank: drive with W A S D, aim the turret with the mouse, click to fire. Space changes camera."></canvas><canvas id="glass" aria-hidden="true"></canvas>
 <canvas id="loadingArt" aria-hidden="true"></canvas>
-<div id="cover"><div class="eyebrow"><span id="eyebrowMode">ARMORED PATROL</span> &nbsp;/&nbsp; AMBER LAKES</div><h1><span class="sr" id="titleText">Dusk Armor</span><canvas id="titleArt" width="147" height="56" aria-hidden="true"></canvas></h1><div class="menuLabel">VEHICLE CLASS</div><div id="modePick" role="radiogroup" aria-label="Vehicle"><button data-mode="jet" role="radio" aria-checked="false"><canvas width="40" height="22" aria-hidden="true"></canvas>JET</button><button data-mode="tank" role="radio" aria-checked="true"><canvas width="40" height="22" aria-hidden="true"></canvas>TANK</button><button data-mode="heli" role="radio" aria-checked="false"><canvas width="40" height="22" aria-hidden="true"></canvas>HELI</button><button data-mode="boat" role="radio" aria-checked="false"><canvas width="40" height="22" aria-hidden="true"></canvas>BOAT</button></div><div class="menuLabel">MISSION</div><div id="battlePick" role="radiogroup" aria-label="Mission"><button data-battle="0" role="radio" aria-checked="true"><canvas id="patrolIcon" width="16" height="12" aria-hidden="true"></canvas><span><b>PATROL</b><i>Free roam, hunt contacts</i></span></button><button data-battle="1" role="radio" aria-checked="false"><canvas id="battleIcon" width="16" height="12" aria-hidden="true"></canvas><span><b>LAND BATTLE</b><i>Tanks, helicopters, jets</i></span></button><button data-battle="1" data-front="sea" role="radio" aria-checked="false"><canvas id="seaIcon" width="16" height="12" aria-hidden="true"></canvas><span><b>SEA BATTLE</b><i>Ships and jets</i></span></button></div><div class="menuLabel">MAP</div><div id="mapPick" role="radiogroup" aria-label="Map"><button data-map="dusk" role="radio" aria-checked="true"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>DUSK VALLEY</b><i>The original</i></span></button><button data-map="normandy" role="radio" aria-checked="false"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>NORMANDY</b><i>Landing beaches</i></span></button><button data-map="iwo" role="radio" aria-checked="false"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>IWO JIMA</b><i>Volcanic island</i></span></button><button data-map="city" role="radio" aria-checked="false"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>TEL AVIV</b><i>City under attack</i></span></button><button data-map="stjames" role="radio" aria-checked="false"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>ST JAMES</b><i>Caribbean island</i></span></button><button data-map="madrid" role="radio" aria-checked="false"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>MADRID CENTRO</b><i>Atocha · Sol · Moncloa</i></span></button></div><div class="menuLabel">SIDE</div><div id="sidePick" role="radiogroup" aria-label="Side"><button data-side="rebel" role="radio" aria-checked="true"><span><b>REBELS OF LUIS</b><i>The Republic and the revolution</i></span></button><button data-side="empire" role="radio" aria-checked="false"><span><b>EMPIRE OF JAVOMANIAKO</b><i>Long live the Emperor</i></span></button></div><div class="menuLabel">MULTIPLAYER</div><div id="netPick"><button id="netHost" type="button">HOST GAME</button><input id="netCode" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code"><button id="netJoin" type="button">JOIN</button><button id="netLeave" type="button" hidden>LEAVE ROOM</button><span id="netStatus" role="status"></span></div><div class="menuLabel">HERO</div><div id="heroPick" role="radiogroup" aria-label="Hero"><button data-hero="javo" role="radio" aria-checked="false"><span><b>EMPEROR JAVOMANIAKO</b><i>+35% firepower</i></span></button><button data-hero="gabro" role="radio" aria-checked="false"><span><b>MARSHAL GABRO</b><i>-35% damage, faster reload</i></span></button><button data-hero="luis" role="radio" aria-checked="false"><span><b>LUIS THE BRAVE</b><i>Hull repairs itself, +10% speed</i></span></button><button data-hero="marcos" role="radio" aria-checked="false"><span><b>MARCOS &amp; PAULA</b><i>Two vehicles, fury when one falls</i></span></button><button data-hero="santi" role="radio" aria-checked="false"><span><b>SANTI THE ANARCHIST</b><i>Mercenary: fires 35% faster</i></span></button></div><div class="menuLabel">HANGAR</div><div id="hangar" role="radiogroup" aria-label="Vehicle model"></div><div id="loading"><span id="loadText">Charting terrain</span><progress id="progress" max="100" value="1" aria-label="World generation"></progress></div><button id="fly" hidden><span class="tri" aria-hidden="true"></span><span id="flyText">Roll out</span><span class="enter">ENTER</span></button><div id="flightSecret"><kbd aria-hidden="true" id="tipKey">WASD</kbd><span id="tipText">Drive the hull. The mouse swings the turret.</span></div></div>
+<div id="cover"><div class="eyebrow"><span id="eyebrowMode">ARMORED PATROL</span> &nbsp;/&nbsp; AMBER LAKES</div><h1><span class="sr" id="titleText">Dusk Armor</span><canvas id="titleArt" width="147" height="56" aria-hidden="true"></canvas></h1><div class="menuLabel">VEHICLE CLASS</div><div id="modePick" role="radiogroup" aria-label="Vehicle"><button data-mode="jet" role="radio" aria-checked="false"><canvas width="40" height="22" aria-hidden="true"></canvas>JET</button><button data-mode="tank" role="radio" aria-checked="true"><canvas width="40" height="22" aria-hidden="true"></canvas>TANK</button><button data-mode="heli" role="radio" aria-checked="false"><canvas width="40" height="22" aria-hidden="true"></canvas>HELI</button><button data-mode="boat" role="radio" aria-checked="false"><canvas width="40" height="22" aria-hidden="true"></canvas>BOAT</button></div><div class="menuLabel">MISSION</div><div id="battlePick" role="radiogroup" aria-label="Mission"><button data-battle="0" role="radio" aria-checked="true"><canvas id="patrolIcon" width="16" height="12" aria-hidden="true"></canvas><span><b>PATROL</b><i>Free roam, hunt contacts</i></span></button><button data-battle="1" role="radio" aria-checked="false"><canvas id="battleIcon" width="16" height="12" aria-hidden="true"></canvas><span><b>LAND BATTLE</b><i>Tanks, helicopters, jets</i></span></button><button data-battle="1" data-front="sea" role="radio" aria-checked="false"><canvas id="seaIcon" width="16" height="12" aria-hidden="true"></canvas><span><b>SEA BATTLE</b><i>Ships and jets</i></span></button></div><div class="menuLabel">MAP</div><div id="mapPick" role="radiogroup" aria-label="Map"><button data-map="dusk" role="radio" aria-checked="true"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>DUSK VALLEY</b><i>The original</i></span></button><button data-map="normandy" role="radio" aria-checked="false"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>NORMANDY</b><i>Landing beaches</i></span></button><button data-map="iwo" role="radio" aria-checked="false"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>IWO JIMA</b><i>Volcanic island</i></span></button><button data-map="city" role="radio" aria-checked="false"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>TEL AVIV</b><i>City under attack</i></span></button><button data-map="stjames" role="radio" aria-checked="false"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>ST JAMES</b><i>Caribbean island</i></span></button><button data-map="madrid" role="radio" aria-checked="false"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>MADRID CENTRO</b><i>Atocha · Sol · Moncloa</i></span></button></div><div class="menuLabel">SIDE</div><div id="sidePick" role="radiogroup" aria-label="Side"><button data-side="rebel" role="radio" aria-checked="true"><span><b>REBELS OF LUIS</b><i>The Republic and the revolution</i></span></button><button data-side="empire" role="radio" aria-checked="false"><span><b>EMPIRE OF JAVOMANIAKO</b><i>Long live the Emperor</i></span></button></div><div class="menuLabel">MULTIPLAYER</div><div id="netPick"><button id="netHost" type="button">HOST GAME</button><input id="netCode" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code"><button id="netJoin" type="button">JOIN</button><button id="netLeave" type="button" hidden>LEAVE ROOM</button><span id="netStatus" role="status"></span><div id="netLobby" aria-label="Players in the room"></div></div><div class="menuLabel">HERO</div><div id="heroPick" role="radiogroup" aria-label="Hero"><button data-hero="javo" role="radio" aria-checked="false"><span><b>EMPEROR JAVOMANIAKO</b><i>+35% firepower</i></span></button><button data-hero="gabro" role="radio" aria-checked="false"><span><b>MARSHAL GABRO</b><i>-35% damage, faster reload</i></span></button><button data-hero="luis" role="radio" aria-checked="false"><span><b>LUIS THE BRAVE</b><i>Hull repairs itself, +10% speed</i></span></button><button data-hero="marcos" role="radio" aria-checked="false"><span><b>MARCOS &amp; PAULA</b><i>Two vehicles, fury when one falls</i></span></button><button data-hero="santi" role="radio" aria-checked="false"><span><b>SANTI THE ANARCHIST</b><i>Mercenary: fires 35% faster</i></span></button></div><div class="menuLabel">HANGAR</div><div id="hangar" role="radiogroup" aria-label="Vehicle model"></div><div id="loading"><span id="loadText">Charting terrain</span><progress id="progress" max="100" value="1" aria-label="World generation"></progress></div><button id="fly" hidden><span class="tri" aria-hidden="true"></span><span id="flyText">Roll out</span><span class="enter">ENTER</span></button><div id="flightSecret"><kbd aria-hidden="true" id="tipKey">WASD</kbd><span id="tipText">Drive the hull. The mouse swings the turret.</span></div></div>
 <div id="pauseMenu" hidden role="dialog" aria-label="Paused"><h2>Paused</h2><p>The fight waits for you.</p><button id="resumeBtn">Resume</button><button id="quitBtn">Back to menu</button></div><div id="armory" hidden role="dialog" aria-label="Weapons hangar"><h2>Weapons hangar</h2><p>Pick the main weapon each model carries.</p><div id="armList"></div><div class="menufoot"><span></span><button id="closeArms">Done</button></div></div><div id="bindingsMenu" hidden role="dialog" aria-label="Controls"><h2 id="bindTitle">Tank controls</h2><p>Select an action, then press a key.</p><div id="bindList"></div><div class="menufoot"><button id="resetKeys">Defaults</button><button id="closeKeys">Resume</button></div></div><div id="touchControls" aria-label="Controls"><button class="driveOnly" data-drive="Left" aria-label="Turn left">◀</button><button class="driveOnly" data-drive="Forward" aria-label="Forward">▲</button><button class="driveOnly" data-drive="Reverse" aria-label="Reverse">▼</button><button class="driveOnly" data-drive="Right" aria-label="Turn right">▶</button><button class="heliOnly" data-drive="Up" aria-label="Climb">UP</button><button class="heliOnly" data-drive="Down" aria-label="Descend">DN</button><button id="gunTouch">Gun</button><button id="rollTouch" class="jetOnly">Roll</button><button id="boostTouch" aria-pressed="false">Boost</button><button id="fireTouch">Fire</button><button id="specialTouch" hidden></button><button id="secretTouch" class="jetOnly" aria-label="T, the flight surprise button">T</button></div><span id="formStatus" class="sr" role="status"></span><div id="error" class="error" role="alert" hidden></div></section>
 <footer><div class="hints" aria-label="Controls"><span class="hint"><canvas id="moveIcon" width="16" height="16"></canvas><span id="mouseHint">Turret</span></span><span id="keyHints" style="display:contents"></span></div><span id="touchHint">Drag to aim</span><div class="stores" aria-label="Ready rounds"><span class="label" id="storesLabel">SHELLS</span><canvas id="storesArt" width="62" height="18" aria-hidden="true"></canvas><span><strong id="count">04</strong><small>/04</small></span></div></footer>
 </main>
@@ -12079,7 +12085,7 @@ function initBattle(){
 }
 // ---- Multiplayer: up to four players in one battle, joined by a room code. The host's game runs both armies; every player drives their own vehicle.
 const NET_LIB='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js',NET_SRI='sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR',NET_MAX=4,NET_KINDS=['armor','heli','jet','gunboat'];
-const net={on:false,host:false,peer:null,conns:[],code:'',id:0,next:1,players:new Map(),units:new Map(),world:null,gen:0,nid:1,uid:1,sendAt:0,snapAt:0,applying:false,busy:false,fx:[],frameAt:0,simAt:0,shotAt:0,lastBy:0};
+const net={on:false,host:false,peer:null,conns:[],code:'',id:0,next:1,players:new Map(),units:new Map(),world:null,gen:0,nid:1,uid:1,sendAt:0,snapAt:0,applying:false,busy:false,fx:[],bullets:[],ghosts:[],mid:0,gt:0,go:false,started:false,ready:false,lobby:new Map(),roster:[],lobbySent:'',frameAt:0,simAt:0,shotAt:0,lastBy:0};
 const netClient=()=>net.on&&!net.host,netOther=s=>s==='rebel'?'empire':'rebel';
 const nX=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const nNum=(v,lo=-1e5,hi=1e5)=>{v=+v;return Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):0;},nVec=v=>Array.isArray(v)&&v.length===3?v.map(x=>nNum(x)):null;
@@ -12088,7 +12094,7 @@ function netStatus(text){const s=$('netStatus');if(s)s.textContent=text;}
 function netUI(){
  const off=!net.on&&!net.peer;$('netHost').hidden=!off;$('netCode').hidden=!off;$('netJoin').hidden=!off;$('netLeave').hidden=off;
  for(const id of ['mapPick','battlePick'])$(id).classList.toggle('netLock',netClient());
- if(net.on)netStatus('ROOM '+net.code+'  /  '+(1+(net.host?net.conns.length:Math.max(1,net.players.size)))+' OF '+NET_MAX+' PLAYERS'+(net.host?'  /  SHARE THE CODE':''));
+ netLobbyUI();
 }
 function netLib(){return net.lib||(net.lib=new Promise((ok,no)=>{if(window.Peer)return ok();const s=document.createElement('script');s.src=NET_LIB;s.integrity=NET_SRI;s.crossOrigin='anonymous';s.onload=()=>ok();s.onerror=()=>{net.lib=null;no(new Error('lib'));};document.head.appendChild(s);}));}
 function netFail(e){const t=e&&e.type;netLeave(t==='unavailable-id'?'CODE IN USE  /  TRY AGAIN':t==='peer-unavailable'?'ROOM NOT FOUND':t==='lib'||e&&e.message==='lib'?'NO CONNECTION':'CONNECTION LOST');}
@@ -12097,14 +12103,14 @@ async function netHostGame(){
  try{await netLib();}catch(e){netFail(e);return;}
  const abc='ABCDEFGHJKLMNPQRSTUVWXYZ';let code='';for(let i=0;i<4;i++)code+=abc[Math.floor(Math.random()*abc.length)];
  const peer=net.peer=new Peer('duskarmor-'+code,{debug:0});
- peer.on('open',()=>{Object.assign(net,{on:true,host:true,code,id:1,next:1,gen:0});net.players.clear();netUI();if(battle.on)netBattleInit();});
+ peer.on('open',()=>{Object.assign(net,{on:true,host:true,code,id:1,next:1,gen:0,go:engaged,started:engaged,ready:true});net.players.clear();netUI();if(battle.on)netBattleInit();});
  peer.on('connection',c=>{
    c.on('open',()=>{
      if(net.conns.length>=NET_MAX-1){try{c.send({t:'full'});}catch{}setTimeout(()=>c.close(),400);return;}
-     c.pid=++net.next;net.conns.push(c);c.send({t:'hi',id:c.pid});if(net.world)c.send(net.world);netUI();netFeed('P'+c.pid+' JOINED');
+     c.pid=++net.next;net.conns.push(c);c.send({t:'hi',id:c.pid,started:net.started});if(net.world)c.send(net.world);netUI();netFeed('P'+c.pid+' JOINED');
    });
    c.on('data',m=>{try{netMsg(m,c);}catch(e){console.warn('net',e);}});
-   c.on('close',()=>{const i=net.conns.indexOf(c);if(i<0)return;net.conns.splice(i,1);netDrop(c.pid);netSend({t:'bye',id:c.pid});netUI();});
+   c.on('close',()=>{const i=net.conns.indexOf(c);if(i<0)return;net.conns.splice(i,1);net.lobby.delete(c.pid);netDrop(c.pid);netSend({t:'bye',id:c.pid});netUI();});
  });
  peer.on('error',e=>{if(!net.on||e.type==='unavailable-id')netFail(e);});
 }
@@ -12125,7 +12131,7 @@ function netLeave(why=''){
  const p=net.peer;net.peer=null;const was=net.on,hostWas=net.host;
  for(const id of [...net.players.keys()])netDrop(id);
  if(was&&!net.host){for(const e of net.units.values()){const l=e.team?enemies:allies,i=l.indexOf(e);if(i>=0)l.splice(i,1);}}
- net.units.clear();Object.assign(net,{on:false,host:false,conns:[],code:'',id:0,world:null});
+ net.units.clear();Object.assign(net,{on:false,host:false,conns:[],code:'',id:0,world:null,go:false,started:false,ready:false,roster:[],lobbySent:''});net.lobby.clear();netLobbyUI();
  if(p)try{p.destroy();}catch{}
  netUI();netStatus(why);if(was&&engaged&&why)notifyCombat(why);
  // Left alone, the battle goes on against the computer.
@@ -12143,6 +12149,7 @@ function netMsg(m,c){
    if(m.t==='st'||m.t==='fx'){netSend(m,c);netGot(m);}
    else if(m.t==='pd'||m.t==='kd'){m.by=c.pid;m.to=nNum(m.to,1,NET_MAX);netTo(m);}
    else if(m.t==='hit')netHit(m);
+   else if(m.t==='lb')net.lobby.set(c.pid,{side:m.side==='empire'?'empire':'rebel',hero:String(m.hero||'').slice(0,28),veh:String(m.veh||'').slice(0,24),ready:!!m.ready});
    return;
  }
  netGot(m);
@@ -12153,13 +12160,51 @@ function netGot(m){
    case 'fx':{const p=nVec(m.p),d=nVec(m.d);if(p&&d&&battle.on){const dir=unit(d),P=net.players.get(m.id),team=P&&P.unit?P.unit.team:1;burstCombat(p,3.3);aiShots.push({p,to:madv(p,dir,700),dir,dist:700,travel:0,target:null,sure:false,team});}break;}
    case 'pd':netHurt(m);break;
    case 'kd':{const P=net.players.get(m.by);notifyCombat((P&&P.unit?P.unit.name:'PLAYER')+' DOWN');combat.defeats++;say('kill','ground',.35);break;}
-   case 'hi':if(!net.host){net.on=true;net.id=nNum(m.id,2,NET_MAX);net.players.clear();netUI();}break;
+   case 'hi':if(!net.host){net.on=true;net.id=nNum(m.id,2,NET_MAX);net.players.clear();net.started=!!m.started;net.go=engaged;net.ready=false;netUI();}break;
+   case 'ls':if(!net.host&&Array.isArray(m.list)){net.roster=m.list.slice(0,NET_MAX).map(r=>({id:nNum(r&&r.id,1,NET_MAX),side:r&&r.side==='empire'?'empire':'rebel',hero:String(r&&r.hero||'').slice(0,28),veh:String(r&&r.veh||'').slice(0,24),ready:!!(r&&r.ready)}));net.started=!!m.started;}break;
+   case 'go':if(!net.host){net.started=true;if(net.ready&&!engaged){net.go=true;engage();}}break;
    case 'w':if(!net.host){net.world=m;netSetup();}break;
    case 's':if(!net.host)netSnapIn(m);break;
    case 'bye':if(!net.host){netDrop(m.id);netUI();}break;
    case 'full':if(!net.host)netLeave('ROOM IS FULL');break;
  }
 }
+// ---- The lobby: everyone picks a side, a commander and a vehicle, says they are ready, and the host starts the game.
+const netMine=()=>({side:SIDE,hero:HERO().name||'',veh:VEH().name||'',ready:net.host||net.ready||engaged});
+function netRoster(){return net.host?[{id:1,...netMine()},...net.conns.map(c=>({id:c.pid,...(net.lobby.get(c.pid)||{side:'rebel',hero:'',veh:'',ready:false})}))]:net.roster;}
+const netAllReady=()=>net.conns.every(c=>net.lobby.get(c.pid)?.ready);
+// The big button in a room: READY for a guest, START GAME for the host. Returns true when this player may roll out now.
+function netLobbyPress(){
+ if(net.host){
+   if(!netAllReady()){netStatus('ROOM '+net.code+'  /  WAITING FOR EVERYONE TO BE READY');return false;}
+   net.started=net.go=true;netSend({t:'go'});netLobbyOut();return true;
+ }
+ if(net.started){net.go=true;return true;}
+ net.ready=!net.ready;netLobbyTick();return false;
+}
+function netLobbyOut(){netSend({t:'ls',list:netRoster(),started:net.started});}
+function netLobbyUI(){
+ const box=$('netLobby'),fly=$('fly');if(!box)return;
+ if(!net.on){$('cover').classList.remove('netRoom');if(box.parentNode!==$('netPick'))$('netPick').append(box);if(box.firstChild){box.textContent='';fly.classList.remove('netWait');$('flyText').textContent='To battle';}return;}
+ const room=!engaged,cover=$('cover'),home=room&&$('wtGo')?$('wtGo'):$('netPick');cover.classList.toggle('netRoom',room);
+ if(box.parentNode!==home){if(home.id==='wtGo')fly.after(box);else home.append(box);}
+ box.dataset.title='ONLINE LOBBY  /  ROOM '+net.code;
+ const rows=netRoster();box.textContent='';
+ for(const r of rows){const d=document.createElement('div'),b=document.createElement('b'),s=document.createElement('i');
+   b.textContent='P'+r.id+(r.id===1?' HOST':'')+(r.id===net.id?' (YOU)':'');s.textContent=r.ready?'READY':'CHOOSING';
+   d.append(b,s,document.createElement('br'),(r.side==='empire'?'EMPIRE':'REBELS')+(r.hero?'  /  '+r.hero:'')+(r.veh?'  /  '+r.veh:''));if(r.ready)d.className='ready';box.append(d);}
+ if(engaged){cover.classList.remove('netRoom');return;}
+ const all=netAllReady(),label=net.host?(all?'Start game':'Waiting for players'):net.started?'Join battle':net.ready?'Ready  /  waiting for host':'Ready';
+ $('flyText').textContent=label;fly.classList.toggle('netWait',net.host?!all:net.ready&&!net.started);
+ netStatus('ROOM '+net.code+'  /  '+rows.length+' OF '+NET_MAX+' PLAYERS'+(net.host?'  /  SHARE THE CODE':net.started?'  /  GAME IN PROGRESS':''));
+}
+function netLobbyTick(){
+ if(!net.on)return;
+ if(net.host)netLobbyOut();
+ else{const me=netMine(),key=JSON.stringify(me);net.lobbyN=(net.lobbyN||0)+1;if(key!==net.lobbySent||net.lobbyN%4===0){net.lobbySent=key;netSend({t:'lb',...me});}}
+ netLobbyUI();
+}
+setInterval(netLobbyTick,500);
 // Follow the host's map, mission and field.
 async function netSetup(){
  const W=net.world;if(!W||net.busy||!ready)return void setTimeout(()=>{if(net.world===W&&!net.busy)netSetup();},800);
@@ -12225,9 +12270,31 @@ function netPlayer(m){
    if(P.unit){const l=P.unit.team?enemies:allies,i=l.indexOf(P.unit);if(i>=0)l.splice(i,1);}
    P.k=m.k;P.v=vid;P.unit=netUnit(m.k,vid,team,'',{pid:id});P.unit.name='P'+id+' '+P.unit.variant.name.split(' ').pop();P.unit.hp=0;
  }
- const e=P.unit,hp=nNum(m.hp,0,100);netAim(e,m.a,0);
+ const e=P.unit,hp=nNum(m.hp,0,100);netAim(e,m.a,0);netShotsIn(P,m);
  if(hp>0){if(!e.hp){e.snap=true;e.fall=null;e.mods=makeMods(kindClass[e.kind]);}e.hp=Math.max(.05,Math.round(hp/100*enemyTypes[e.kind].hp/e.variant.armor*100)/100);}
  else if(e.hp){netPose(e,clock);netKill(e);}
+}
+// Other players' fire is only drawn here: what it hits is decided in the game of whoever fired it.
+function netShotsIn(P,m){
+ if(Array.isArray(m.b))for(const s of m.b.slice(0,14)){if(!Array.isArray(s))continue;const p=nVec(s.slice(0,3)),d=nVec(s.slice(3,6));if(p&&d&&length(d)>.5&&net.bullets.length<300)net.bullets.push({p,dir:unit(d),life:1.6});}
+ const G=P.shots||(P.shots=new Map()),seen=new Set();
+ if(Array.isArray(m.m))for(const s of m.m.slice(0,16)){
+   if(!Array.isArray(s)||s.length<9)continue;const id=nNum(s[0],0,1e9),p=nVec(s.slice(3,6)),d=nVec(s.slice(6,9));if(!p||!d||length(d)<.5)continue;seen.add(id);
+   let g=G.get(id);if(!g){const f=nNum(s[1],0,7);g={p,dir:unit(d),v:0,trail:[],shell:!!(f&1),rocket:!!(f&2),bomb:!!(f&4),sample:0};G.set(id,g);net.ghosts.push(g);burstCombat(p,2.5);}
+   g.v=nNum(s[2],0,2000);g.dir=unit(d);g.to=p;g.at=clock;if(length(sub(p,g.p))>80)g.p=p;
+ }
+ for(const [id,g] of G)if(!seen.has(id)){G.delete(id);if(!g.dead){g.dead=clock||.001;burstCombat(g.p,g.shell&&!g.rocket&&!g.bomb?5:12);}}
+}
+function netGhostStep(dt){
+ for(let i=net.bullets.length-1;i>=0;i--){const s=net.bullets[i];s.life-=dt;s.p=madv(s.p,s.dir,880*dt);if(s.life<=0||s.p[1]<floorAt(s.p[0],s.p[2]))net.bullets.splice(i,1);}
+ for(let i=net.ghosts.length-1;i>=0;i--){const g=net.ghosts[i];
+   if(!g.dead){
+     if(clock-g.at>1){g.dead=clock;continue;}
+     g.p=lerpV(madv(g.p,g.dir,g.v*dt),madv(g.to,g.dir,g.v*(clock-g.at)),1-Math.exp(-dt*10));
+     if(clock>=g.sample){g.sample=clock+.04;g.trail.push({p:g.p.slice(),t:clock});}
+   }
+   while(g.trail.length&&clock-g.trail[0].t>3)g.trail.shift();
+   if(g.dead&&!g.trail.length)net.ghosts.splice(i,1);}
 }
 // Another player or the host's army hit this player.
 function netHurt(m){
@@ -12250,7 +12317,7 @@ function netSnapOut(){
    if(!e.nid)e.nid=net.nid++;
    u.push([e.nid,NET_KINDS.indexOf(e.kind),VARIANTS[kindClass[e.kind]].indexOf(e.variant),s,e.hp,...e.p.map(nR1),...e.B.f.map(nR3),...e.B.u.map(nR3),nR3(e.yaw||0),nR3(e.turret||0),nR3(e.elev||0)]);
  }
- netSend({t:'s',gen:net.gen,u,tk:battle.tickets,z:battle.zones.map(z=>[z.owner,nR3(z.prog),z.contested?1:0]),ov:battle.over?battle.result:'',f:net.fx.splice(0,40)});
+ netSend({t:'s',gen:net.gen,u,tk:battle.tickets,z:battle.zones.map(z=>[z.owner,nR3(z.prog),z.contested?1:0]),ov:battle.over?battle.result:'',wx:wx.kind,f:net.fx.splice(0,40)});
 }
 function netSnapIn(m){
  const W=net.world;if(!W||!battle.on||m.gen!==W.gen||net.appliedGen!==W.gen||net.appliedSide!==SIDE||!Array.isArray(m.u))return;
@@ -12269,14 +12336,19 @@ function netSnapIn(m){
  if(Array.isArray(m.z))m.z.forEach((s,i)=>{const z=battle.zones[i];if(!z||!Array.isArray(s))return;let o=nNum(s[0],-1,1),p=nNum(s[1],-1,1);if(!same){o=o<0?-1:1-o;p=-p;}
    if(o!==z.owner&&o>=0&&engaged){notifyCombat(o===0?'ZONE '+z.name+' CAPTURED':'ZONE '+z.name+' LOST');sfx('roll');say(o===0?'zoneWon':'zoneLost');}z.owner=o;z.prog=p;z.contested=!!s[2];});
  if(Array.isArray(m.f))for(const s of m.f.slice(0,40)){const p=nVec(s&&s[0]),to=nVec(s&&s[1]);if(!p||!to)continue;const d=sub(to,p),dist=length(d);if(dist<1)continue;aiShots.push({p,to,dir:mul(d,1/dist),dist,travel:0,target:null,sure:false,team:(s[2]===0)===same?0:1});}
+ if(typeof m.wx==='string'&&Object.hasOwn(WEATHERS,m.wx)&&m.wx!==wx.kind)setWeather(m.wx);
  if(m.ov&&!battle.over&&engaged)endBattle((m.ov==='VICTORY')===same?'VICTORY':'DEFEAT');
 }
 // Runs with every step of the game: tell the others where this vehicle is, and from the host, where the armies are.
 function netStep(){
  if(!net.on||!engaged||!battle.on)return;const now=performance.now(),a=aircraft;
- if(TANK&&a.nextShot!==net.shotAt){if(net.shotAt&&a.nextShot>net.shotAt&&raid.hp)netSend({t:'fx',id:net.id,p:gunPivot.map(nR1),d:gunB.f.map(nR3)});net.shotAt=a.nextShot;}
+ netGhostStep(clamp(clock-net.gt,0,.1));net.gt=clock;
  if(now>=net.sendAt){net.sendAt=now+66;
-   netSend({t:'st',id:net.id,side:SIDE,k:BOAT?'gunboat':TANK?'armor':HELI?'heli':'jet',v:VEH().id,hp:raid.hp&&clock>=raid.respawn?raid.hp:0,
+   // This player's own fire, so the others see it: new bullets once, shells and missiles for as long as they fly.
+   const nb=[],nm=[];
+   for(const s of raid.shots){if(s.nsent)continue;s.nsent=1;if(nb.length<14)nb.push([...s.p.map(nR1),...s.dir.map(nR3)]);}
+   for(const s of shots){if(s.dead)continue;if(!s.nid)s.nid=++net.mid;if(nm.length<16)nm.push([s.nid,(s.shell?1:0)|(s.rocket?2:0)|(s.bomb?4:0),Math.round(s.v||0),...s.p.map(nR1),...s.dir.map(nR3)]);}
+   netSend({t:'st',b:nb,m:nm,id:net.id,side:SIDE,k:BOAT?'gunboat':TANK?'armor':HELI?'heli':'jet',v:VEH().id,hp:raid.hp&&clock>=raid.respawn?raid.hp:0,
      a:[...a.p.map(nR1),...body.f.map(nR3),...body.u.map(nR3),nR3(a.yaw),nR3(TANK||BOAT?a.turret:a.yaw),nR3(TANK?a.elev||0:0)]});}
  if(net.host&&now>=net.snapAt){net.snapAt=now+100;netSnapOut();}
 }
@@ -13011,6 +13083,7 @@ function raidFX(){
  const t=clock-raid.gunFlash;
  if(t<.065){if(TANK||HELI||SK()==='gunship')sprite(madv(muzzle(),gunB.f,.9),.9,.7,color('ffe7a0'),1,1);else sprite(madv(muzzle(),body.f,2.9),2.2,1.6,color('ffe7a0'),1,1);}
  for(const s of raid.shots)band(madv(s.p,s.dir,-27),s.p,.42,.85,color('ffcd73'),.2,1);
+ for(const s of net.bullets)band(madv(s.p,s.dir,-27),s.p,.42,.85,color('ffcd73'),.2,1);
  const win=clock-raid.win;
  if(win<4)for(let i=0;i<38;i++){const a=i*2.4+win*2,r=7+win*11;sprite(modelPoint([Math.cos(a)*r,Math.sin(a)*r,7-i*.8-win*9],aircraft.p,body),1.5,2.4,color(i%2?'ffcf68':'fff3b8'),1-win/4);}
 }
@@ -13134,6 +13207,8 @@ function camClip(dt){
 }
 function engage(){
  if(engaged||!ready||mapBusy)return;
+ // In a room nobody rolls out until the host starts the game.
+ if(net.on&&!net.go)return;
  engaged=true;combat.started=clock;if(MAP==='city')giants.walkers=[];if(BATTLE&&MAP==='city'&&battle.on&&!battle.sea&&battle.side!==SIDE)initBattle();if(netClient()&&net.appliedSide!==SIDE)netApplyWorld();notifyCombat(TANK?'NO LOCK  /  LEAD AND RANGE YOUR SHOTS':'AIM AT A CONTACT TO LOCK');
  luisIdleAt=clock+35;
  // The first start also turns the score on; N or the header button mutes it again.
@@ -14134,7 +14209,7 @@ function drawFX(){
    }
  }
  drawArms();
- for(const m of shots){
+ for(const m of (net.ghosts.length?[...shots,...net.ghosts]:shots)){
    const life=m.rocket?1.5:m.shell?.8:2.6;
    for(let i=1;i<m.trail.length;i++){
      const e=m.trail[i-1],f=m.trail[i],t=clock-f.t;if(t>life)continue;
@@ -15200,7 +15275,7 @@ function setWeather(kind,now=false){
  const w=WEATHERS[kind];if(!w)return;wx.kind=kind;if(now)Object.assign(wx,{dim:w.dim,rain:w.rain,wind:w.wind});
  wx.nextAt=clock+80+Math.random()*130;wx.sayAt=clock+(now?5:.01);wx.boltAt=clock+4+Math.random()*8;wx.thunderAt=0;
 }
-function rollWeather(now=false){const kinds=Object.keys(WEATHERS).filter(k=>now||k!==wx.kind);setWeather(kinds[Math.floor(Math.random()*kinds.length)],now);}
+function rollWeather(now=false){if(netClient()&&net.started)return;const kinds=Object.keys(WEATHERS).filter(k=>now||k!==wx.kind);setWeather(kinds[Math.floor(Math.random()*kinds.length)],now);}
 function stepWeather(dt){
  const w=WEATHERS[wx.kind];
  // A front takes some fifteen seconds to come in.
@@ -15980,7 +16055,7 @@ function musicTick(){
    music.next+=stepDur;music.step=(st+1)%S.steps;if(music.step===0)music.bar++;
  }
 }
-$('fly').onclick=()=>{engage();world.focus({preventScroll:true});};$('netHost').onclick=netHostGame;$('netJoin').onclick=()=>netJoinGame($('netCode').value);$('netLeave').onclick=()=>netLeave('LEFT THE ROOM');for(const k of ['keydown','keyup','keypress'])$('netCode').addEventListener(k,e=>{e.stopPropagation();if(k==='keydown'&&e.key==='Enter')netJoinGame($('netCode').value);});$('camBtn').onclick=changeView;$('soundBtn').onclick=toggleSound;
+$('fly').onclick=()=>{if(net.on&&!net.go&&!netLobbyPress())return;engage();world.focus({preventScroll:true});};$('netHost').onclick=netHostGame;$('netJoin').onclick=()=>netJoinGame($('netCode').value);$('netLeave').onclick=()=>netLeave('LEFT THE ROOM');for(const k of ['keydown','keyup','keypress'])$('netCode').addEventListener(k,e=>{e.stopPropagation();if(k==='keydown'&&e.key==='Enter')netJoinGame($('netCode').value);});$('camBtn').onclick=changeView;$('soundBtn').onclick=toggleSound;
 function startGun(touch=false){
  engage();
  if(!engaged||mapBusy||!menu.hidden||!$('armory').hidden||!$('pauseMenu').hidden)return;
