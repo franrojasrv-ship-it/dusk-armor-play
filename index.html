@@ -10003,7 +10003,16 @@ function cameraStep(dt){
  if(a.tv&&!a.tv.dead){const m=a.tv,B=basis(Math.atan2(m.dir[0],m.dir[2]),Math.asin(clamp(m.dir[1],-1,1)),0);cam={...cam,...B,p:madv(madv(m.p,m.dir,-10),B.u,2.4),tan:.6,panel:0,plane:1,sight:0};}
  if(sighted()&&view===2&&!transition)cam.tan=approach(prevSightTan,cam.tan,9,dt);prevSightTan=cam.tan;
  if(view===1)cam.tan*=1+.06*a.boost+.012*Math.max(0,1-(clock-raid.gunFlash)/.11);
- const floor=floorAt(cam.p[0],cam.p[2]);cam.p[1]=Math.max(cam.p[1],floor+2.8);shakeView();
+ camClip(dt);const floor=floorAt(cam.p[0],cam.p[2]);cam.p[1]=Math.max(cam.p[1],floor+2.8);shakeView();
+}
+// The chase camera stays on the near side of walls: when a building comes between it and the vehicle it closes in at once, and eases back out once the way is clear.
+let camReach=1;
+function camClip(dt){
+ const a=aircraft;if(a.tv&&!a.tv.dead||!buildings.length){camReach=1;return;}
+ const piv=[a.p[0],a.p[1]+2.2,a.p[2]],d=sub(cam.p,piv),L=length(d);if(L<4){camReach=1;return;}
+ const hit=segBuilding(piv,cam.p,.9),want=hit?clamp(hit.t-1.2/L,.04,1):1;
+ camReach=want<camReach?want:approach(camReach,want,2.5,dt);
+ if(camReach<.999)cam.p=add(piv,mul(d,camReach));
 }
 function engage(){
  if(engaged||!ready||mapBusy)return;
