@@ -8804,7 +8804,7 @@ function giantTarget(g){
  return null;
 }
 function giantStep(dt){
- const W=giants,S=warSky;if(!W.walkers.length)giantSpawn();
+ shipsStep(dt);const W=giants,S=warSky;if(!W.walkers.length)giantSpawn();
  for(const g of W.walkers){
    // Out of the surf and east along its street; past the far edge of the city the next one rises out of the sea.
    const was=Math.sin(g.phase);g.phase+=g.speed/(20*GS)*TAU*dt;g.x+=Math.sin(g.yaw)*g.speed*dt;if(g.x>GIANT_END)g.x=GIANT_SEA;
@@ -8820,7 +8820,7 @@ function giantStep(dt){
  }
 }
 function giantDraw(){
- const W=giants;if(!W.meshes)W.meshes=giantMeshes();const M=W.meshes;
+ shipsDraw();const W=giants;if(!W.meshes)W.meshes=giantMeshes();const M=W.meshes;
  const vis=p=>{const d=dot(sub(p,cam.p),cam.f);return d>-80&&d<4200;};
  for(const g of W.walkers){const q=giantPose(g);if(!vis(q.P))continue;
    objectDraw(M.body,q.P,gsB(q.B));for(const L of q.legs){objectDraw(M.thigh,L.hip,gsB(L.tB));objectDraw(M.shin,L.knee,gsB(L.sB));}
@@ -8862,10 +8862,81 @@ function giantWrecks(){
 }
 // Fire and smoke still pouring from the wrecks.
 function giantFX(){
+ shipsFX();
  for(const w of giants.wrecks||[])w.fires.forEach((f,k)=>{
    for(let i=0;i<3;i++)sprite([f[0]+Math.sin(clock*7+i*2+k)*2,f[1]+i*2.6+Math.abs(Math.sin(clock*9+i+k))*2,f[2]],6.5-i*1.5,7.5-i*1.8,color(i?'ffb347':'e8603c'),.9-.2*i);
    for(let i=0;i<7;i++){const a=(clock*.12+i/7+k*.31)%1,h=a*140,r=8+a*34;sprite([f[0]+a*40*Math.sin(k),f[1]+h,f[2]+a*28],r,r*.85,color(i%2?'3b3539':'4a4246'),(1-a)*.7*Math.min(1,a*6),.9,i+k);}
  });
+}
+
+// ===== Tel Aviv: a battle line offshore. Seven great battleships steam slowly up and down off the beach, turrets trained on the city,
+// firing salvo after salvo. Scenery only: the shells burst in the streets without harming anyone or anything, and the ships cannot be hit.
+const ships={list:[],mesh:null};
+// Turret places along the hull: [along, height, faces aft].
+const SHIP_TURRETS=[[78,9,0],[56,14,0],[-74,9,1],[-96,4.5,1]];
+function shipMeshes(){
+ const grey='5e666e',dark='474e55',deck='7a6a56',hull=new Mesh(),rings=[];
+ const beam=z=>z>60?17*Math.sqrt(Math.max(.02,1-((z-60)/66)**2)):z<-95?17*Math.sqrt(Math.max(.1,1-((z+95)/40)**2)):17;
+ for(let z=-126;z<=126;z+=14)rings.push([z,0,-1,beam(z),9]);
+ hull.loft(rings,rings.slice(1).map((_,i)=>i%2?grey:dark),8,Math.PI/8);
+ const side=[];for(let z=-124;z<=124;z+=8)side.push([beam(z)*.93,7.2,z]);hull.face([...side,...side.slice().reverse().map(([x,y,z])=>[-x,y,z])],deck,[0,1,0]);
+ mkBox(hull,-17.3,17.3,-1.2,.4,-110,108,'8a2e2a','6e2422','6e2422');
+ // Citadel, bridge tower and fighting top, two raked funnels, the mainmast.
+ mkBox(hull,-9,9,7,17,-40,30,grey,dark,dark);mkBox(hull,-6,6,17,26,-4,26,grey,dark,dark);mkBox(hull,-4,4,26,40,6,22,grey,dark,dark);mkBox(hull,-5,5,40,44,8,20,dark,dark,dark);
+ mkCyl(hull,0,30,44,56,.9,dark,6);mkBox(hull,-7,7,52,53,29,31,dark,dark,dark);
+ for(const z of [-4,-22]){mkCyl(hull,0,z,17,36,4.2,dark,10,3.8);mkCyl(hull,0,z,36,37.5,3.9,'2b2e33',10);}
+ mkCyl(hull,0,-48,17,44,.8,dark,6);
+ for(const s of [-1,1])for(const z of [-30,-12,8])mkBox(hull,s*9-2,s*9+2,17,20,z-3,z+3,grey,dark,dark);
+ const tur=new Mesh();mkBox(tur,-8,8,0,6,-8,9,grey,dark,dark);mkBox(tur,-8,8,6,6.6,-7,8,dark,dark,dark);mkBox(tur,-9,9,0,2,-9,-6,dark,dark,dark);
+ const gun=new Mesh();for(const x of [-4,0,4])gun.loft([[0,x,0,.9,.9],[24,x,0,.7,.7],[24.6,x,0,.85,.85]],['3a3f45','2b2e33'],6);
+ return {hull:hull.finish(),tur:tur.finish(),gun:gun.finish()};
+}
+function shipsSpawn(){
+ ships.list=[];
+ for(let i=0;i<7;i++){const row=i%2,z=-1650+i*340+warRand(-60,60),x=(row?-1500:-1150)+warRand(-80,80),north=i%3!==1;
+   ships.list.push({x,z,dir:north?1:-1,speed:warRand(2.2,3.4),roll:Math.random()*TAU,salvo:warRand(2,10),turrets:SHIP_TURRETS.map(()=>({yaw:0,elev:.1})),target:null,flash:[]});}
+}
+// Where every turret stands and where it points, for drawing and for firing.
+function shipPose(s){
+ const yaw=s.dir>0?0:Math.PI,B=basis(yaw,.006*Math.sin(clock*.35+s.roll),.018*Math.sin(clock*.5+s.roll)),P=[s.x,.5*Math.sin(clock*.6+s.roll),s.z];
+ const T=SHIP_TURRETS.map(([along,h,aft],k)=>{const p=madv(madv(P,B.f,along),B.u,h),tu=s.turrets[k],TB=basis(tu.yaw,0,0),GB=basis(tu.yaw,tu.elev,0),g=madv(madv(p,TB.f,6),TB.u,3);return {p,TB,GB,g};});
+ return {P,B,T};
+}
+function shipTarget(){
+ for(let k=0;k<10;k++){const x=warRand(-420,1000),z=warRand(-1650,700);if(Math.hypot(x-aircraft.p[0],z-aircraft.p[2])>170&&ground(x,z)>5)return [x,warFloor(x,z)+2,z];}
+ return null;
+}
+function shipsStep(dt){
+ if(!ships.list.length)shipsSpawn();const S=warSky;
+ for(const s of ships.list){
+   s.z+=s.dir*s.speed*dt;if(s.z>900&&s.dir>0||s.z<-1900&&s.dir<0)s.dir*=-1;
+   if(!s.target||(s.salvo<1.5&&!s.aimed)){s.target=shipTarget();s.aimed=true;}
+   const pose=shipPose(s);
+   // Turrets swing round toward the next target and raise their guns to the range.
+   s.turrets.forEach((tu,k)=>{if(!s.target)return;const d=sub(s.target,pose.T[k].p),want=Math.atan2(d[0],d[2]),range=Math.hypot(d[0],d[2]);
+     let dy=((want-tu.yaw+Math.PI)%TAU+TAU)%TAU-Math.PI;tu.yaw+=clamp(dy,-.12*dt,.12*dt);tu.elev+=clamp(.06+range/14000-tu.elev,-.05*dt,.05*dt);});
+   if((s.salvo-=dt)<0&&s.target){s.salvo=warRand(7,14);s.aimed=false;
+     const dist=length(sub(pose.P,cam.p));warSound('big',dist);setTimeout(()=>warSound('boom',dist*1.1),90);
+     pose.T.forEach((T,k)=>{for(const x of [-4,0,4]){const m=madv(madv(T.g,T.GB.r,x),T.GB.f,25);
+       if(x===0)S.booms.push({p:m,age:0,scale:.7,air:true,wet:false});
+       const aim=add(s.target,[warRand(-45,45),0,warRand(-45,45)]),time=warRand(5,7.5);
+       S.shells.push({p:m.slice(),v:[(aim[0]-m[0])/time,(aim[1]-m[1])/time+4.9*time,(aim[2]-m[2])/time],age:0,trail:[]});}
+       s.flash.push({p:madv(T.g,T.GB.f,30),age:0});});}
+   for(const f of s.flash)f.age+=dt;s.flash=s.flash.filter(f=>f.age<.5);
+ }
+}
+function shipsDraw(){
+ if(!ships.mesh)ships.mesh=shipMeshes();const M=ships.mesh;
+ for(const s of ships.list){const q=shipPose(s),d=dot(sub(q.P,cam.p),cam.f);if(d<-200||d>6500)continue;
+   objectDraw(M.hull,q.P,q.B);for(const T of q.T){objectDraw(M.tur,T.p,T.TB);objectDraw(M.gun,T.g,T.GB);}}
+}
+// Muzzle fire, the bow wave and the wake.
+function shipsFX(){
+ for(const s of ships.list){const q=shipPose(s);
+   for(const f of s.flash){const k=1-f.age/.5;sprite(f.p,40*k+10,26*k+8,color(f.age<.12?'fff0b0':'ffb347'),k);}
+   const bow=madv(q.P,q.B.f,124),stern=madv(q.P,q.B.f,-124);
+   sprite([bow[0],1.5,bow[2]],16,4,color('dfe8ea'),.8,0,1);
+   for(let i=0;i<6;i++){const a=(clock*.25+i/6)%1,p=madv(stern,q.B.f,-a*160);sprite([p[0],1,p[2]],18+a*40,3+a*2,color('cfdadc'),(1-a)*.7,0,i);}}
 }
 
 function drawEnemies(){
