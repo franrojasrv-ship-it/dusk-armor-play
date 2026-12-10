@@ -8501,6 +8501,73 @@ function initEnemyModels(){
  enemyModels={croc:crocodilePlane(),goose:goosePlane(),boat:patrolBoat(),base:outpost(),ruins:outpost(true),blades:blades.finish()};initBuildings();
 }
 
+// ===== Propaganda zeppelins over the cities: three airships drift in wide circles above Tel Aviv and Madrid, each carrying a screen on
+// both flanks that plays the Emperor's broadcast — his face speaking, slogan cards, a news ticker, scanlines and static. Scenery only:
+// they cannot be hit, show on no radar and hurt no one.
+const zep={list:[],map:null,mesh:null,canvas:null,tex:null,frame:-1,vao:null,buf:null,last:null};
+const ZEP_W=96,ZEP_H=72,ZEP_TICK='LONG LIVE THE EMPEROR JAVOMANIAKO  *  OBEY  *  CRUSH THE REBELS  *  THE EMPIRE IS ETERNAL  *  ';
+function zepText(g,s,x,y,ink,k=1){g.fillStyle=ink;for(const ch of s){const gl5=FONT[ch];if(!gl5){x+=4*k;continue;}
+ gl5.split('/').forEach((row,j)=>{for(let i=0;i<row.length;i++)if(row[i]==='1')g.fillRect(x+i*k,y+j*k,k,k);});x+=6*k;}return x;}
+const zepWidth=(s,k=1)=>[...s].reduce((w,ch)=>w+(FONT[ch]?6:4)*k,0);
+// One frame of the broadcast, ten a second: a sixteen-second loop of the Emperor speaking, a slogan card and a victory card.
+function zepPaint(t){
+ const g=zep.canvas.getContext('2d'),W=ZEP_W,H=ZEP_H,s=t%16,R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
+ if(s<9||s>=13){
+   R(0,0,W,H,'#5a1418');for(let i=0;i<12;i++){g.fillStyle=i%2?'#7a1c20':'#651619';g.beginPath();g.moveTo(W/2,30);const a=i/12*TAU+t*.15,b=(i+1)/12*TAU+t*.15;g.lineTo(W/2+Math.cos(a)*120,30+Math.sin(a)*120);g.lineTo(W/2+Math.cos(b)*120,30+Math.sin(b)*120);g.fill();}
+   const talk=s<9&&Math.floor(t*6)%3!==0,blink=(t*10|0)%37===0;
+   storyFace(g,'javo',W/2-20,16,2,s>=13?{angry:true,glow:true}:{grin:talk&&Math.floor(t*4)%2===0,angry:talk&&Math.floor(t*4)%2===1,blink});
+   if(s>=13){R(0,0,W,13,'#17141a');const w=zepWidth('VICTORY',2);zepText(g,'VICTORY',(W-w)/2,0,(t*3|0)%2?'#e8b93c':'#f4efe6',2);}
+   else{R(0,0,W,9,'#17141a');R(3,2,4,4,(t*2|0)%2?'#ff3a2a':'#5a1418');zepText(g,'LIVE',10,1,'#f4efe6');zepText(g,'EMPIRE TV',W-58,1,'#e8b93c');}
+   R(0,H-10,W,10,'#17141a');R(0,H-10,W,1,'#e8b93c');const tw=zepWidth(ZEP_TICK),x=W-((t*22)%(tw+W));zepText(g,ZEP_TICK,x,H-8,'#f4efe6');zepText(g,ZEP_TICK,x+tw,H-8,'#f4efe6');
+ }else{
+   R(0,0,W,H,'#17141a');R(3,3,W-6,H-6,'#e8b93c');R(5,5,W-10,H-10,'#17141a');
+   const card=s<11?['OBEY','THE','EMPEROR']:['DEATH','TO THE','REBELS'];
+   card.forEach((line,i)=>{const w=zepWidth(line,2);zepText(g,line,(W-w)/2,9+i*18,i===1?'#f4efe6':(t*2|0)%2?'#e8b93c':'#ff5a3a',2);});
+ }
+ // A tube's scanlines, now and then a roll of static.
+ g.fillStyle='rgba(0,0,0,.22)';for(let y=0;y<H;y+=2)g.fillRect(0,y,W,1);
+ if((t*10|0)%53<2)for(let i=0;i<260;i++){g.fillStyle=Math.random()<.5?'#d8d8d8':'#3a3a3a';g.fillRect(Math.random()*W|0,Math.random()*H|0,2,1);}
+}
+function zepModel(){
+ const m=new Mesh(),rings=[];for(let i=0;i<=12;i++){const z=-100+i*200/12,k=z/100,r=Math.max(1.5,24*Math.sqrt(Math.max(0,1-k*k))*(k<0?1-.12*k*k:1));rings.push([z,0,0,r,r]);}
+ m.loft(rings,rings.slice(1).map((_,i)=>i===2?'a8242c':i%3===0?'7b8087':'9aa0a6'),12);
+ for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const P=(x,y,z)=>[a*x+b*y*0,b?b*x:y,z],o=[a,b,0];
+   m.face([[a*4,b*4,-78],[a*26,b*26,-98],[a*26,b*26,-84],[a*8,b*8,-62]].map(([x,y,z])=>[x,y,z]),'5c6168',[b,-a,0]);}
+ mkBox(m,-5,5,-30,-24,-18,14,'3a3e44','2b2e33','2b2e33');mkBox(m,-5.2,5.2,-28,-26,-16,12,'e8b93c','e8b93c','e8b93c');
+ for(const s of [-1,1])mkBox(m,s*25.6-.8,s*25.6+.8,-26,26,-24,44,'17141a','17141a','17141a');
+ return m.finish();
+}
+function zepGL(){
+ if(zep.tex||!gl)return;const pre='#version 300 es\n';
+ program('zepscreen',pre+projectSrc+'\nlayout(location=0) in vec3 pos;layout(location=1) in vec2 uv;out vec2 vUv;void main(){vUv=uv;gl_Position=projectWorld(pos);}',
+   pre+'precision highp float;uniform sampler2D uScreen;in vec2 vUv;out vec4 pixel;void main(){pixel=vec4(texture(uScreen,vUv).rgb*1.08,1.);}');
+ const was=gl.getParameter(gl.ACTIVE_TEXTURE);zep.tex=texture(12,gl.RGBA,ZEP_W,ZEP_H,gl.RGBA,null,gl.NEAREST,false);gl.activeTexture(was);
+ zep.vao=gl.createVertexArray();gl.bindVertexArray(zep.vao);zep.buf=buffer(new Float32Array(6*5*2*3),gl.DYNAMIC_DRAW);attr(0,3,5,0);attr(1,2,5,3);gl.bindVertexArray(null);
+}
+function zepSpawn(){
+ zep.map=MAP;zep.list=[];const c=aircraft.p;
+ for(let i=0;i<3;i++){const a=i/3*TAU+Math.random(),d=warRand(250,900),cx=c[0]+Math.cos(a)*d,cz=c[2]+Math.sin(a)*d;
+   zep.list.push({cx,cz,r:warRand(450,850),a:Math.random()*TAU,dir:Math.random()<.5?1:-1,y:Math.max(0,ground(cx,cz))+warRand(250,330),speed:warRand(7,10),bob:Math.random()*TAU});}
+}
+function zepDraw(){
+ if(!engaged||(MAP!=='city'&&MAP!=='madrid')){zep.list=[];zep.map=null;return;}
+ if(zep.map!==MAP||!zep.list.length)zepSpawn();if(!zep.mesh)zep.mesh=zepModel();zepGL();
+ const dt=zep.last===null||clock<zep.last?0:Math.min(.1,clock-zep.last);zep.last=clock;
+ const quads=[];
+ for(const z of zep.list){z.a+=z.dir*z.speed/z.r*dt;
+   const p=[z.cx+Math.cos(z.a)*z.r,z.y+Math.sin(clock*.3+z.bob)*3,z.cz+Math.sin(z.a)*z.r],tan=[-Math.sin(z.a)*z.dir,0,Math.cos(z.a)*z.dir],yaw=Math.atan2(tan[0],tan[2]),B=basis(yaw,0,.03*Math.sin(clock*.2+z.bob));
+   const d=dot(sub(p,cam.p),cam.f);if(d<-130||d>6000)continue;objectDraw(zep.mesh,p,B);
+   for(const s of [-1,1]){const c=(a,b)=>madv(madv(madv(p,B.r,s*26.6),B.f,10+a*(-s)*32),B.u,b*24);
+     // Seen from outside each flank, the picture reads left to right.
+     const v=[[c(-1,-1),0,1],[c(1,-1),1,1],[c(1,1),1,0],[c(-1,-1),0,1],[c(1,1),1,0],[c(-1,1),0,0]];for(const [q,u,w] of v)quads.push(q[0],q[1],q[2],u,w);}
+ }
+ if(!gl||!quads.length)return;
+ const f=Math.floor(clock*10);if(f!==zep.frame){zep.frame=f;if(!zep.canvas){zep.canvas=document.createElement('canvas');zep.canvas.width=ZEP_W;zep.canvas.height=ZEP_H;}zepPaint(clock);
+   const was=gl.getParameter(gl.ACTIVE_TEXTURE);gl.activeTexture(gl.TEXTURE12);gl.bindTexture(gl.TEXTURE_2D,zep.tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,zep.canvas);gl.activeTexture(was);}
+ const L=use('zepscreen');gl.uniform1i(L.uScreen,12);gl.bindVertexArray(zep.vao);gl.bindBuffer(gl.ARRAY_BUFFER,zep.buf);gl.bufferSubData(gl.ARRAY_BUFFER,0,new Float32Array(quads));
+ gl.drawArrays(gl.TRIANGLES,0,quads.length/5);gl.bindVertexArray(null);use('object');
+}
+
 // ===== A war in the distance: dogfights, flak, ack-ack, bombers and artillery, for the look and the sound only =====
 // None of it can be hit, hurts anyone or anything, shows on the radar or counts for the score: it lives around the camera and is only drawn.
 const warSky={last:null,fights:[],puffs:[],booms:[],bullets:[],bombs:[],falls:[],shells:[],guns:[],bombers:null,t:{flak:3,boom:6,ack:4,bombers:25,shell:9}};
@@ -8708,7 +8775,7 @@ function giantFX(){
 
 function drawEnemies(){
  if(!enemyModels)return;drawRaidModels();
- use('object');warModels();
+ use('object');warModels();zepDraw();
  for(const e of [...enemies,...allies]){
    if(e.kind==='boss')continue;const local=sub(e.p,cam.p),depth=dot(local,cam.f),extent=e.kind==='base'?48:e.kind==='gunboat'?40:29;
    if(depth< -extent||depth>2350||Math.abs(dot(local,cam.r))>Math.max(0,depth)*cam.tan*size.w/size.h+extent||
