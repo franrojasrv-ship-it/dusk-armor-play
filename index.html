@@ -9512,11 +9512,12 @@ function layCity(){
  const put=(type,x,z,yaw)=>addBuilding(type,x,z,yaw,9);
  for(let m=0;m<28;m++)for(let k=0;k<14;k++){
    const cx=X0+k*104+52,cz=Z0+m*88+44,core=Math.hypot(cx-640,cz+250)<340,roll=rng();
-   if(core){if(roll<.8)put(rng()<.4?T.spire:T.tower,cx,cz,0);else for(const s of [-1,1])put(T.slab,cx,cz+s*20,0);continue;}
+   // Blocks are built out: up to four towers in the centre, two rows of three flats or four long slabs elsewhere.
+   if(core){if(roll<.8){for(const sx of [-1,1])for(const sz of [-1,1])if(rng()<.88)put(rng()<.4?T.spire:T.tower,cx+sx*26,cz+sz*22,0);}else for(const sx of [-1,1])for(const s of [-1,1])put(T.slab,cx+sx*23,cz+s*20,0);continue;}
    if(roll<.07){cityParks.push([cx,cz]);for(let dz=-36;dz<=36;dz+=8)for(let dx=-44;dx<=44;dx+=8)tintGround(cx+dx,cz+dz,park,.8);continue;}
-   if(k===0){if(roll<.65)put(T.hotel,cx+6,cz,Math.PI/2);else for(const s of [-1,1])put(T.flat,cx,cz+s*20,0);continue;}
-   if(roll<.3){for(const s of [-1,1])if(rng()<.9)put(T.slab,cx,cz+s*20,0);}
-   else for(const sx of [-1,1])for(const sz of [-1,1])if(rng()<.85)put(T.flat,cx+sx*24,cz+sz*20,sz>0?0:Math.PI);
+   if(k===0){if(roll<.65){put(T.hotel,cx+6,cz,Math.PI/2);for(const s of [-1,1])put(T.flat,cx-30,cz+s*20,s>0?0:Math.PI);}else for(const sx of [-1,0,1])for(const s of [-1,1])put(T.flat,cx+sx*32,cz+s*20,s>0?0:Math.PI);continue;}
+   if(roll<.3){for(const sx of [-1,1])for(const s of [-1,1])if(rng()<.94)put(T.slab,cx+sx*23,cz+s*20,0);}
+   else for(const sx of [-1,0,1])for(const sz of [-1,1])if(rng()<.94)put(T.flat,cx+sx*32,cz+sz*20,sz>0?0:Math.PI);
  }
  const low=buildings.filter(b=>b.T===T.flat||b.T===T.slab);
  for(let i=0;i<14&&low.length;i++){const b=low[Math.floor(rng()*low.length)];if(b.fallAt!==null)continue;b.hp=0;b.fallAt=-100;mapFires.push([b.p[0],b.p[1]+2,b.p[2]]);}
