@@ -7512,7 +7512,7 @@ function tintGround(x,z,rgb,soft=.85){
  for(let c=0;c<3;c++)surfaceData[q+c]=Math.round(mix(surfaceData[q+c],rgb[c]*l,soft));surfaceData[q+3]=0;
 }
 function layWorld(){
- mapFires.length=0;fallingBuildings.clear();sjTemple=null;
+ mapFires.length=0;cityParks.length=0;fallingBuildings.clear();sjTemple=null;
  if(MAP==='madrid'){buildings.length=0;villages.length=0;bGrid.clear();layMadrid();}
  else if(MAP==='iwo'||MAP==='city'||MAP==='stjames'){buildings.length=0;villages.length=0;bGrid.clear();if(BT){if(MAP==='iwo')layIwo();else if(MAP==='city')layCity();else layStJames();}}
  else{layVillages();if(MAP==='normandy'&&BT)layNormandy();}
@@ -7591,7 +7591,7 @@ function layCity(){
  for(let m=0;m<28;m++)for(let k=0;k<14;k++){
    const cx=X0+k*104+52,cz=Z0+m*88+44,core=Math.hypot(cx-640,cz+250)<340,roll=rng();
    if(core){if(roll<.8)put(rng()<.4?T.spire:T.tower,cx,cz,0);else for(const s of [-1,1])put(T.slab,cx,cz+s*20,0);continue;}
-   if(roll<.07){for(let dz=-36;dz<=36;dz+=8)for(let dx=-44;dx<=44;dx+=8)tintGround(cx+dx,cz+dz,park,.8);continue;}
+   if(roll<.07){cityParks.push([cx,cz]);for(let dz=-36;dz<=36;dz+=8)for(let dx=-44;dx<=44;dx+=8)tintGround(cx+dx,cz+dz,park,.8);continue;}
    if(k===0){if(roll<.65)put(T.hotel,cx+6,cz,Math.PI/2);else for(const s of [-1,1])put(T.flat,cx,cz+s*20,0);continue;}
    if(roll<.3){for(const s of [-1,1])if(rng()<.9)put(T.slab,cx,cz+s*20,0);}
    else for(const sx of [-1,1])for(const sz of [-1,1])if(rng()<.85)put(T.flat,cx+sx*24,cz+sz*20,sz>0?0:Math.PI);
@@ -7866,7 +7866,7 @@ let sTarget=null,facadeBudget=0;
 const sKey=(x,z)=>(Math.floor((wrapW(x)+4096)/256)&31)*64+(Math.floor((wrapW(z)+4096)/256)&31);
 function sTile(x,z){
  const k=sKey(x,z);let t=streetTiles.get(k);
- if(!t)streetTiles.set(k,t={x:Math.floor(k/64)*256-4096+128,z:(k%64)*256-4096+128,m:new Mesh(),cars:[],mesh:null,base:null,build:null});
+ if(!t)streetTiles.set(k,t={x:Math.floor(k/64)*256-4096+128,z:(k%64)*256-4096+128,m:new Mesh(),cars:[],props:[],mesh:null,base:null,build:null});
  return t;
 }
 function sFace(pts,ink,out){
@@ -7927,7 +7927,7 @@ function carGeo(c){
 }
 function sFinish(m){const vao=gl.createVertexArray();gl.bindVertexArray(vao);const buf=buffer(new Float32Array(m.data));attr(0,3,9,0);attr(1,3,9,3);attr(2,3,9,6);return {vao,buf,n:m.data.length/9};}
 function rebuildTile(t){
- const m=new Mesh();m.data=t.base.slice();t.build=m;sTarget=t;for(const c of t.cars)carGeo(c);sTarget=null;t.build=null;
+ const m=new Mesh();m.data=t.base.slice();t.build=m;sTarget=t;for(const c of t.cars)carGeo(c);for(const q of t.props)if(!q.down)propGeo(q);sTarget=null;t.build=null;
  if(t.mesh){gl.deleteVertexArray(t.mesh.vao);gl.deleteBuffer(t.mesh.buf);}
  t.mesh=m.data.length?sFinish(m):null;
 }
@@ -7943,6 +7943,7 @@ function layStreets(){
  else if(MAP==='iwo')airbaseIwo();
  else if(MAP==='stjames')streetsStJames();
  if(MAP==='dusk'||MAP==='normandy')streetsVillages();
+ propsDown.length=0;
  for(const t of streetTiles.values()){t.base=t.m.data;t.m=null;rebuildTile(t);}
 }
 function drawStreets(){
@@ -7952,13 +7953,68 @@ function drawStreets(){
    if(depth< -ext||depth>1500||Math.abs(dot(d,cam.r))>Math.max(0,depth)*cam.tan*aspect+ext||Math.abs(dot(d,cam.u))>Math.max(0,depth)*cam.tan+ext)continue;
    objectDraw(t.mesh,[cam.p[0]+d[0],0,cam.p[2]+d[2]],STREET_I);
  }
+ drawPropsDown();
 }
-// A tank that rolls over a parked car flattens it.
+// A tank that rolls over a parked car flattens it, and knocks down whatever furniture it drives into.
 function stepStreets(){
- if(!engaged||!TANK||!streetTiles.size)return;const p=aircraft.p,t=streetTiles.get(sKey(p[0],p[2]));if(!t)return;
+ if(!engaged||!TANK||!streetTiles.size)return;const p=aircraft.p,R=3.1*VEH().size;
+ for(const k of new Set([[-R,-R],[R,-R],[-R,R],[R,R]].map(([a,b])=>sKey(p[0]+a,p[2]+b)))){const T=streetTiles.get(k);if(!T)continue;let hit=false;for(const q of T.props)if(!q.down&&Math.hypot(wrapW(q.x-p[0]),wrapW(q.z-p[2]))<R+q.r*.6){knockProp(T,q,p);hit=true;}if(hit){sfx('impact');rebuildTile(T);}}
+ const t=streetTiles.get(sKey(p[0],p[2]));if(!t)return;
  let hit=null;for(const c of t.cars)if(!c.dead&&Math.hypot(wrapW(c.x-p[0]),wrapW(c.z-p[2]))<3.3){c.dead=true;hit=c;}
  if(hit){chips([p[0]+wrapW(hit.x-p[0]),hit.g+1,p[2]+wrapW(hit.z-p[2])],[hit.ink,'2c3440','2a2627'],14);sfx('impact');rebuildTile(t);}
 }
+// ===== Street furniture that can be knocked down: bins, signs, benches, bollards, shelters, hedges, poles and stores stand baked in their tile; a tank or a blast topples them, and they lie where they fell =====
+const propsDown=[],propMeshes=new WeakMap();
+// Tip a frame over by ang, away from the local direction (lx,lz) of whatever hit it.
+function topple(B,lx,lz,ang){
+ const w=add(mul(B.r,lx),mul(B.f,lz)),k=unit(cross(w,B.u)),c=Math.cos(ang),s=Math.sin(ang);
+ const R=v=>add(add(mul(v,c),mul(cross(k,v),s)),mul(k,dot(k,v)*(1-c)));
+ return {r:R(B.r),u:R(B.u),f:R(B.f)};
+}
+// A prop is a list of boxes in its own frame: [ox,y0,oz,hx,hy,hz,inks].
+function sProp(x,z,yaw,boxes){const t=sTile(x,z);let r=0,h=0;for(const b of boxes){r=Math.max(r,Math.hypot(Math.abs(b[0])+b[3],Math.abs(b[2])+b[5]));h=Math.max(h,b[1]+2*b[4]);}t.props.push({x,z,yaw,g:ground(x,z),boxes,r,h,down:false});}
+function propGeo(q){for(const [ox,y0,oz,hx,hy,hz,inks] of q.boxes)sBox(q.x,q.z,q.yaw,hx,hy,hz,y0,inks,q.g,ox,oz);}
+function propMesh(boxes){let m=propMeshes.get(boxes);if(!m){const M=new Mesh();for(const [ox,y0,oz,hx,hy,hz,inks] of boxes)block(M,[ox,y0+hy,oz],[hx,hy,hz],inks);m=M.finish();propMeshes.set(boxes,m);}return m;}
+// Topple a prop away from the point that hit it.
+function knockProp(t,q,from){
+ q.down=true;const dx=wrapW(from[0]-q.x),dz=wrapW(from[2]-q.z),c=Math.cos(q.yaw),s=Math.sin(q.yaw),l=Math.hypot(dx,dz)||1;
+ propsDown.push({q,lean:[(dx*c-dz*s)/l,(dx*s+dz*c)/l],t0:clock});if(propsDown.length>500)propsDown.shift();
+ chips([q.x,q.g+q.h*.6,q.z],q.boxes.map(b=>b[6][0]),6,.6);
+}
+function drawPropsDown(){
+ for(const d of propsDown){
+   const q=d.q,dx=wrapW(q.x-cam.p[0]),dz=wrapW(q.z-cam.p[2]);if(dx*dx+dz*dz>500*500)continue;
+   const age=clock-d.t0,dur=.35+Math.sqrt(q.h)*.25,k=Math.min(1,age/dur),bounce=k>=1?.06*Math.exp(-(age-dur)*7)*Math.sin((age-dur)*20):0;
+   const ang=(Math.PI/2-.03)*(k*k-bounce),[lx,lz]=d.lean;
+   objectDraw(propMesh(q.boxes),[cam.p[0]+dx,q.g,cam.p[2]+dz],topple(basis(q.yaw,0,0),lx,lz,ang));
+ }
+}
+// Everything within reach of a point: props topple, parked cars burn, trees come down.
+function knockStreets(p,r,carsToo){
+ if(!streetTiles.size)return;const keys=new Set();
+ for(const ox of [-r,0,r])for(const oz of [-r,0,r])keys.add(sKey(p[0]+ox,p[2]+oz));
+ for(const k of keys){
+   const t=streetTiles.get(k);if(!t)continue;let dirty=false;
+   for(const q of t.props)if(!q.down&&Math.hypot(wrapW(q.x-p[0]),wrapW(q.z-p[2]))<r+q.r){knockProp(t,q,p);dirty=true;}
+   if(carsToo)for(const c of t.cars)if(!c.dead&&!c.burnt&&Math.hypot(wrapW(c.x-p[0]),wrapW(c.z-p[2]))<r*.7){c.burnt=true;dirty=true;}
+   if(dirty)rebuildTile(t);
+ }
+}
+// The kit.
+const PROP_GREY=['8d9294','767b7e','62676a'],PROP_WOOD=['6b5240','5a4434','4a3829'];
+const BIN=[[0,0,0,.06,.55,.06,['5d6266','4d5256','4d5256']],[0,.6,0,.24,.3,.24,['3d4246','5d6266','4d5256']]];
+const BENCH=[[0,.42,0,.9,.04,.22,['7a5a40','6a4d36','5a412e']],[0,.55,-.24,.9,.2,.04,['7a5a40','6a4d36','5a412e']],[-.75,0,0,.05,.22,.2,['2e3133','2e3133','2e3133']],[.75,0,0,.05,.22,.2,['2e3133','2e3133','2e3133']]];
+const BOLLARD=[[0,0,0,.13,.45,.13,['3a3c3e','222426','2b2d2f']]];
+const SHELTER=[[0,2.7,0,2,.05,.75,['3a3f44','4a5055','4a5055']],[0,.4,-.72,2,1.15,.03,['a9c3cc','9fb8c2','9fb8c2']],[-1.95,.3,0,.05,1.2,.7,['6a7074','a9c3cc','a9c3cc']],[1.95,.3,0,.05,1.2,.7,['6a7074','a9c3cc','a9c3cc']],[0,.75,-.45,.9,.04,.2,['5d6266','4d5256','4d5256']]];
+const CITY_LAMP=[[0,0,0,.07,3.6,.07,PROP_GREY],[.6,7.1,0,.6,.05,.05,PROP_GREY],[1.2,7,0,.4,.08,.25,['d9dcdc','ffe7b0','9fa4a6']]];
+const SIGNPOST=[[0,0,0,.08,1.3,.08,PROP_WOOD],[.6,2.1,0,.65,.12,.04,['ece3cf','d8ceb8','d8ceb8']],[-.6,1.7,0,.65,.12,.04,['ece3cf','d8ceb8','d8ceb8']]];
+const POLE=[[0,0,0,.11,2.4,.11,PROP_WOOD],[0,4.3,0,.7,.05,.06,PROP_WOOD]];
+const HEDGE=[[0,0,0,.45,.42,2.6,['4f7a3a','44703a','3a6030']]];
+const BOCAGE=[[0,0,0,.6,.9,4.1,['4d5f38','435432','3a4a2c']]];
+const CRATE=[[0,0,0,.6,.4,.6,['8a7356','75614a','62513e']]];
+const DRUMS=[0,1,2,3].map(k=>[(k%2)*.7-.35,0,(k>>1)*.7-.35,.3,.45,.3,['5c5b3d','6a6848','4c4b33']]);
+const signKit=new Map();
+const SIGN=ink=>{let s=signKit.get(ink);if(!s)signKit.set(ink,s=[[0,0,0,.05,1.2,.05,PROP_GREY],[0,2.15,0,.3,.3,.03,[ink,ink,ink]]]);return s;};
 // Nearby segments of other roads: [ax,az,bx,bz,halfWidth,roadId]. Roads running the same way are the same street and are ignored.
 function roadIndex(segs){
  const grid=new Map(),C=24,key=(i,j)=>i*8192+j;
@@ -7980,12 +8036,40 @@ function sArrow(x,z,ux,uz){
  const nx=-uz,nz=ux,P=(a,o)=>{const px=x+ux*a+nx*o,pz=z+uz*a+nz*o;return [px,ground(px,pz)+.17,pz];};
  sFace([P(0,-.15),P(3.2,-.15),P(3.2,.15),P(0,.15)],WHITE);sFace([P(3.1,-.6),P(4.6,0),P(3.1,.6)],WHITE);
 }
-function sBin(x,z,yaw){sBox(x,z,yaw,.06,.55,.06,0,['5d6266','4d5256','4d5256']);sBox(x,z,yaw,.24,.3,.24,.6,['3d4246','5d6266','4d5256']);}
-function sBench(x,z,yaw){sBox(x,z,yaw,.9,.04,.22,.42,['7a5a40','6a4d36','5a412e']);sBox(x,z,yaw,.9,.2,.04,.55,['7a5a40','6a4d36','5a412e'],undefined,0,-.24);for(const o of [-.75,.75])sBox(x,z,yaw,.05,.22,.2,0,['2e3133','2e3133','2e3133'],undefined,o);}
-function sSign(x,z,yaw,ink){sBox(x,z,yaw,.05,1.2,.05,0,['8d9294','767b7e','62676a']);sBox(x,z,yaw,.3,.3,.03,2.15,[ink,ink,ink]);}
-function sShelter(x,z,yaw){
- const g=ground(x,z)+.3;sBox(x,z,yaw,2,.05,.75,2.4,['3a3f44','4a5055','4a5055'],g);sBox(x,z,yaw,2,1.15,.03,.1,['a9c3cc','9fb8c2','9fb8c2'],g,0,-.72);
- for(const o of [-1.95,1.95])sBox(x,z,yaw,.05,1.2,.7,0,['6a7074','a9c3cc','a9c3cc'],g,o);sBox(x,z,yaw,.9,.04,.2,.45,['5d6266','4d5256','4d5256'],g,0,-.45);
+function sBin(x,z,yaw){sProp(x,z,yaw,BIN);}
+function sBench(x,z,yaw){sProp(x,z,yaw,BENCH);}
+function sSign(x,z,yaw,ink){sProp(x,z,yaw,SIGN(ink));}
+function sShelter(x,z,yaw){sProp(x,z,yaw,SHELTER);}
+
+// ===== City parks: sand promenades lined with clipped hedges, rows of trees (some turning gold and orange), old iron lanterns, benches and flower beds on the lawns =====
+const cityParks=[];
+function inRing(x,z,ring){let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [a,b]=ring[i],[p,q]=ring[j];if((b>z)!==(q>z)&&x<(p-a)*(z-b)/(q-b)+a)c=!c;}return c;}
+function sPark(ring,seed,onRoad=()=>false){
+ let best=0,ux=1,uz=0;for(let i=0;i<ring.length;i++){const [a,b]=ring[i],[c,d]=ring[(i+1)%ring.length],L=Math.hypot(c-a,d-b);if(L>best){best=L;ux=(c-a)/L;uz=(d-b)/L;}}
+ const nx=-uz,nz=ux,[ox,oz]=ring[0];let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;
+ for(const [x,z] of ring){const u=(x-ox)*ux+(z-oz)*uz,v=(x-ox)*nx+(z-oz)*nz;u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v);}
+ if(u1-u0<30||v1-v0<24)return;
+ const P=(u,v)=>[ox+ux*u+nx*v,oz+uz*u+nz*v],ok=(u,v,m=0)=>{const [x,z]=P(u,v);if(!inRing(x,z,ring)||onRoad(x,z))return false;if(m){const [a,b]=P(u+m,v),[c,d]=P(u-m,v);if(!inRing(a,b,ring)||!inRing(c,d,ring))return false;}return true;};
+ const yaw=Math.atan2(ux,uz),hedge=['4f7a3a','44703a','3a6030'],sand='d6c7a6',T=BT;let k=0;
+ const promenade=(v,wide)=>{
+   const hw=wide?4:2.6;
+   for(let u=u0+4;u<u1-4;u+=6){
+     if(!ok(u+3,v,4)||!ok(u+3,v+hw+1)||!ok(u+3,v-hw-1))continue;k++;
+     const [ax,az]=P(u,v),[bx,bz]=P(u+6,v);sStrip(ax,az,bx,bz,-hw,hw,sand,.14,6);
+     for(const s of [-1,1]){
+       if(k%5!==0){const [hx,hz]=P(u+3,v+s*(hw+.5));sProp(hx,hz,yaw,HEDGE);}
+       if(k%3===0&&ok(u+3,v+s*(hw+4))){const [tx,tz]=P(u+3,v+s*(hw+4)),r=hash(seed,k*2+s,31);localTreeSpots.push([tx,tz,10+hash(seed,k,33)*5,r<.12?2:r<.24?1:5,hash(seed,k,35)]);}
+       if(k%5===1&&s>0){const [lx,lz]=P(u+3,v+s*(hw+.3));addBuilding(T.lamp,lx,lz,0,1);}
+       if(k%4===2){const [cx,cz]=P(u+3,v+s*(hw-.6));sBench(cx,cz,yaw+(s>0?-Math.PI/2:Math.PI/2));}
+     }
+   }
+ };
+ const step=wideStep=>{for(let v=v0+14;v<v1-10;v+=wideStep)promenade(v,Math.round((v-v0)/wideStep)%2===0);};
+ step(Math.max(26,Math.min(40,(v1-v0)/3)));
+ // Cross paths, and flower beds out on the lawns.
+ for(let u=u0+30;u<u1-20;u+=70)for(let v=v0+4;v<v1-4;v+=6){if(!ok(u,v)||!ok(u,v+6))continue;const [ax,az]=P(u,v),[bx,bz]=P(u,v+6);sStrip(ax,az,bx,bz,-2,2,sand,.13,6);}
+ for(let u=u0+18;u<u1-18;u+=34)for(let v=v0+8;v<v1-8;v+=17){if(hash(seed,u|0,v|0)<.6||!ok(u,v,4))continue;const [ax,az]=P(u-4,v),[bx,bz]=P(u+4,v);
+   sStrip(ax,az,bx,bz,-1.4,1.4,'5a3e2c',.15,8);const inks=['c8463e','e0b33a','d9d9e0','b04a8a'];for(let i=0;i<4;i++){const [fx,fz]=P(u-3+i*2,v);sBlob(fx,fz,.8,.5,[inks[mod(i+(u|0),4)],inks[(i+1)%4],'3d6130'],.15);}}
 }
 // ===== Madrid: granite pavements and kerbs, lane lines, zebras and stop lines, a planted median on the widest avenues, plane trees, lamps, bins, benches, bus shelters, parked cars and the iron railings of the parks =====
 function streetsMadrid(){
@@ -8010,7 +8094,7 @@ function streetsMadrid(){
          sStrip(...P0,...P1,side*hw,side*(hw+sw),GRANITE,.3,8);sKerb(...P0,...P1,side*hw,.1,.3,KERB);
          const slot=Math.floor(here/4.5);
          // Parking along the kerb, kept clear of the corners.
-         if(lane){if(side>0&&!crossing)sBox(mx+nx*(hw-.35),mz+nz*(hw-.35),0,.13,.45,.13,0,['3a3c3e','222426','2b2d2f']);}
+         if(lane){if(side>0&&!crossing)sProp(mx+nx*(hw-.35),mz+nz*(hw-.35),0,BOLLARD);}
          else if(!crossing&&!near(mx,mz,r,7,ux,uz)&&(!ave||side>0)&&rng()<(ave?.35:.6))sCar(mx+nx*side*(hw-1.05),mz+nz*side*(hw-1.05),Math.atan2(ux,uz)+(rng()<.5?0:Math.PI)+Math.PI/2);
          const kx=mx+nx*side*(hw+.45),kz=mz+nz*side*(hw+.45);
          if(slot%11===3&&side<0)sBin(kx,kz,Math.atan2(ux,uz));
@@ -8061,6 +8145,7 @@ function streetsMadrid(){
    const g0=ground(ax,az)+.7,g1=ground(bx,bz)+.7;sFace([[ax,g0,az],[bx,g1,bz],[bx,g1+1.7,bz],[ax,g0+1.7,az]],'2b2d2e');
    for(let s=0;s<len;s+=3.2){const x=ax+(bx-ax)*s/len,z=az+(bz-az)*s/len;sBox(x,z,yaw,.08,1.25,.08,.7,['3a3c3e','2b2d2e','2b2d2e']);}
  }
+ data.parks.forEach((ring,i)=>sPark(ring,i,(x,z)=>!!near(x,z,-1,1)));
 }
 // The street fronts of Madrid's blocks, built when the camera comes near: granite ground floor and shop fronts, tall windows, iron balconies, a cornice.
 function facadeFor(T){
@@ -8120,7 +8205,7 @@ function sHeap(x,z,r,h,seed){
      // Kerbs painted red and white for the last metres before each corner: no stopping there.
      for(let s=0;s<len;s+=2){const red=(s<14||s>len-16),ink=red?(Math.floor(s/2)%2?'c8463e':WHITE):KERB;sKerb(ax+ux*s,az+uz*s,ax+ux*Math.min(len,s+2),az+uz*Math.min(len,s+2),side*hw,.1,.3,ink,4);}
      for(let s=16;s<len-16;s+=6)if(rng()<.22)sCar(ax+ux*s+nx*side*(hw-1),az+uz*s+nz*side*(hw-1),yaw+Math.PI/2,{burnt:rng()<.35});
-     if(side>0)for(let s=10;s<len;s+=32){const x=ax+ux*s+nx*(hw+.5),z=az+uz*s+nz*(hw+.5);sBox(x,z,yaw,.07,3.6,.07,0,['8d9294','767b7e','62676a']);sBox(x,z,yaw,.05,.05,.8,7.1,['8d9294','767b7e','62676a'],undefined,0,0);sBox(x-nx*1.2,z-nz*1.2,yaw,.25,.08,.4,7,['d9dcdc','ffe7b0','9fa4a6']);}
+     if(side>0)for(let s=10;s<len;s+=32){const x=ax+ux*s+nx*(hw+.5),z=az+uz*s+nz*(hw+.5);sProp(x,z,yaw,CITY_LAMP);}
    }
    if(blvd){
      sStrip(ax,az,bx,bz,-2,2,'c2b8a4',.34,16);for(const o of [-2,2])sKerb(ax,az,bx,bz,o,.1,.34,KERB,16);
@@ -8129,6 +8214,7 @@ function sHeap(x,z,r,h,seed){
    }else for(let s=8;s<len-8;s+=9)sStrip(ax+ux*s,az+uz*s,ax+ux*(s+3),az+uz*(s+3),-.08,.08,WHITE,.17);
    sZebra(ax,az,ux,uz,1,4.5,hw);sZebra(bx,bz,-ux,-uz,1,4.5,hw);
  }
+ cityParks.forEach(([cx,cz],i)=>sPark([[cx-44,cz-36],[cx+44,cz-36],[cx+44,cz+36],[cx-44,cz+36]],100+i));
  // The war. Shell craters in the roads, cars burnt where they stood or pushed across the lanes.
  for(let i=0;i<300;i++){
    const [ax,az,bx,bz,hw]=streets[Math.floor(rng()*streets.length)],k=.15+rng()*.7,o=(rng()-.5)*hw*1.2;
@@ -8173,8 +8259,7 @@ function streetsVillages(){
    if(v.size){lane(-v.reach,v.reach,-4.5,4.5,street,.2);lane(-v.reach,v.reach,-4.9,-4.5,edge,.22);lane(-v.reach,v.reach,4.5,4.9,edge,.22);}
    if(v.size===2){lane(-70,70,-3.5,3.5,street,.21);}
    for(const e of [-1,1]){
-     const [x,z]=at(e*(v.reach+8),6.5);sBox(x,z,v.yaw,.08,1.3,.08,0,['6b5240','5a4434','4a3829']);
-     for(const [y,t] of [[2.1,.3],[1.7,-.4]])sBox(x,z,v.yaw+t,.65,.12,.04,y,['ece3cf','d8ceb8','d8ceb8'],undefined,.6,0);
+     const [x,z]=at(e*(v.reach+8),6.5);sProp(x,z,v.yaw,SIGNPOST);
    }
  }
  // The same cart roads layVillages painted, now with ruts and a grass crown, poles alongside, and hedges in Normandy.
@@ -8191,11 +8276,11 @@ function streetsVillages(){
      let prev=null;
      for(let s=s0;s<=s1;s+=55){
        const [x,z]=at(s,5.5),g=ground(x,z);if(g<2){prev=null;continue;}
-       sBox(x,z,0,.11,2.4,.11,0,['6b5240','5a4434','4a3829'],g);const p2=at(s+1,5.5),yaw=Math.atan2(p2[0]-x,p2[1]-z)+Math.PI/2;sBox(x,z,yaw,.7,.05,.06,4.3,['6b5240','5a4434','4a3829'],g);
+       const p2=at(s+1,5.5),yaw=Math.atan2(p2[0]-x,p2[1]-z)+Math.PI/2;sProp(x,z,yaw,POLE);
        const c=Math.cos(yaw),sn=Math.sin(yaw),tops=[[x-.6*c,g+4.45,z+.6*sn],[x+.6*c,g+4.45,z-.6*sn]];
        if(prev)for(let q=0;q<2;q++)sWire(prev[q],tops[q],.7,'2a2a2a',.05);prev=tops;
      }
-     if(norm)for(let s=s0;s<s1;s+=8){if(hash(i*7+k,s|0,13)<.18)continue;for(const o of [-7,7]){const [x,z]=at(s+4,o),p2=at(s+5,o);sBox(x,z,Math.atan2(p2[0]-x,p2[1]-z),.6,.9,4.1,0,['4d5f38','435432','3a4a2c']);}}
+     if(norm)for(let s=s0;s<s1;s+=8){if(hash(i*7+k,s|0,13)<.18)continue;for(const o of [-7,7]){const [x,z]=at(s+4,o),p2=at(s+5,o);sProp(x,z,Math.atan2(p2[0]-x,p2[1]-z),BOCAGE);}}
    }
  });
 }
@@ -8246,7 +8331,7 @@ function airbaseIwo(){
  for(let i=0;i<16;i++)put(T.tent,-470+(i%4)*14,-310-Math.floor(i/4)*12,face);
  // Vehicles, stores and sandbags, baked into the ground tiles.
  for(let i=0;i<22;i++){const p=at(-600+rng()*560,-230-rng()*50);sCar(p[0],p[1],along+(rng()<.5?0:Math.PI)+(rng()-.5)*.3,{kind:rng()<.5?'truck':'jeep'});}
- for(let i=0;i<40;i++){const p=at(-560+rng()*420,-268-rng()*22),yaw=along+(rng()-.5)*.4;if(rng()<.5)sBox(p[0],p[1],yaw,.6,.4,.6,0,['8a7356','75614a','62513e']);else for(let k=0;k<4;k++)sBox(p[0]+(k%2)*.7,p[1]+(k>>1)*.7,0,.3,.45,.3,0,['5c5b3d','6a6848','4c4b33']);}
+ for(let i=0;i<40;i++){const p=at(-560+rng()*420,-268-rng()*22),yaw=along+(rng()-.5)*.4;if(rng()<.5)sProp(p[0],p[1],yaw,CRATE);else sProp(p[0]+.35,p[1]+.35,0,DRUMS);}
  const tw=at(-150,-178);for(let k=0;k<12;k++){const a=k*TAU/12;sBox(tw[0]+Math.cos(a)*8,tw[1]+Math.sin(a)*8,a+Math.PI/2,1.4,.45,.5,0,['b3a57a','9c8f68','857a58']);}
  // A windsock by the runway, and the wire on the perimeter.
  const ws=at(-300,-60);sBox(ws[0],ws[1],0,.07,3.2,.07,0,['ececec','c8c8c8','c8c8c8']);sBox(ws[0],ws[1],along+.6,.3,.25,1.4,5.9,['e07030','d06028','c05020'],undefined,0,1.2);
@@ -8376,17 +8461,108 @@ function initBuildings(){
  for(let i=0;i<4;i++){const a=i*TAU/4+.3,c=Math.cos(a),s=Math.sin(a),p=(x,y)=>[x*c-y*s,x*s+y*c,0];bl.face([p(.6,-.25),p(7.2,-.9),p(7.2,.9),p(.6,.25)],'e8d9b6',[0,0,1]);bl.face([p(.2,-.12),p(7.4,-.12),p(7.4,.12),p(.2,.12)],'7a5a48',[0,0,1]);}
  millBlades=bl.finish();BT=T;
 }
+// Hit shapes that follow each model instead of one box round it: the model's triangles are laid onto a grid over its footprint, keeping for every cell the lowest and highest geometry there.
+// Cells a vehicle cannot pass under (anything lower than 4.5 m) and anything they enclose are solid at ground level; overhangs such as a lamp's arm only stop shots.
+function hitCells(T){
+ if(T.cells!==undefined)return T.cells;T.cells=null;
+ const s=T.mesh.source||T.mesh.data;if(!s||!s.length)return null;
+ let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
+ for(let i=0;i<s.length;i+=9)if(s[i+1]>.3){x0=Math.min(x0,s[i]);x1=Math.max(x1,s[i]);z0=Math.min(z0,s[i+2]);z1=Math.max(z1,s[i+2]);}
+ if(x0>x1)return null;
+ const R=Math.hypot(T.hw,T.hd)+8;x0=Math.max(x0,-R);x1=Math.min(x1,R);z0=Math.max(z0,-R);z1=Math.min(z1,R);
+ const cs=clamp(Math.max(x1-x0,z1-z0)/48,.5,2),W=Math.ceil((x1-x0)/cs)+1,H=Math.ceil((z1-z0)/cs)+1,N=W*H;
+ const lo=new Float32Array(N).fill(1e9),hi=new Float32Array(N).fill(-1e9);
+ const mark=(x,z,l,h)=>{const i=Math.floor((x-x0)/cs),j=Math.floor((z-z0)/cs);if(i<0||j<0||i>=W||j>=H)return;const k=i+j*W;if(l<lo[k])lo[k]=l;if(h>hi[k])hi[k]=h;};
+ for(let i=0;i+26<s.length;i+=27){
+   const ax=s[i],ay=s[i+1],az=s[i+2],bx=s[i+9],by=s[i+10],bz=s[i+11],cx=s[i+18],cy=s[i+19],cz=s[i+20];
+   const yh=Math.max(ay,by,cy);if(yh<=.3)continue;const yl=Math.max(-3,Math.min(ay,by,cy));
+   for(const [px,pz,qx,qz] of [[ax,az,bx,bz],[bx,bz,cx,cz],[cx,cz,ax,az]]){const n=Math.ceil(Math.hypot(qx-px,qz-pz)/(cs*.5));for(let k=0;k<=n;k++)mark(px+(qx-px)*k/n,pz+(qz-pz)*k/n,yl,yh);}
+   const area=(bx-ax)*(cz-az)-(cx-ax)*(bz-az);if(Math.abs(area)<cs*cs*.1)continue;
+   const i0=Math.max(0,Math.floor((Math.min(ax,bx,cx)-x0)/cs)),i1=Math.min(W-1,Math.floor((Math.max(ax,bx,cx)-x0)/cs));
+   const j0=Math.max(0,Math.floor((Math.min(az,bz,cz)-z0)/cs)),j1=Math.min(H-1,Math.floor((Math.max(az,bz,cz)-z0)/cs));
+   for(let jj=j0;jj<=j1;jj++)for(let ii=i0;ii<=i1;ii++){
+     const px=x0+(ii+.5)*cs,pz=z0+(jj+.5)*cs,u=((bx-px)*(cz-pz)-(cx-px)*(bz-pz))/area,v=((cx-px)*(az-pz)-(ax-px)*(cz-pz))/area;
+     if(u>=0&&v>=0&&u+v<=1)mark(px,pz,yl,yh);
+   }
+ }
+ // Flood in from the edge through cells a vehicle could drive through; whatever it cannot reach is inside the building.
+ const open=new Uint8Array(N),queue=[];
+ const pass=k=>hi[k]<-1e8||lo[k]>4.5;
+ for(let i=0;i<W;i++)for(const j of [0,H-1]){const k=i+j*W;if(!open[k]&&pass(k)){open[k]=1;queue.push(k);}}
+ for(let j=0;j<H;j++)for(const i of [0,W-1]){const k=i+j*W;if(!open[k]&&pass(k)){open[k]=1;queue.push(k);}}
+ while(queue.length){const k=queue.pop(),i=k%W,j=(k-i)/W;for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){const a=i+di,b=j+dj;if(a<0||b<0||a>=W||b>=H)continue;const q=a+b*W;if(!open[q]&&pass(q)){open[q]=1;queue.push(q);}}}
+ const g=new Uint8Array(N);
+ for(let k=0;k<N;k++)if(!open[k]){g[k]=1;if(hi[k]<-1e8)hi[k]=T.h;lo[k]=-3;}
+ return T.cells={x0,z0,cs,W,H,lo,hi,g,x1:x0+W*cs,z1:z0+H*cs};
+}
+// Is a circle of radius r at local (lx,lz) touching the model at ground level?
+function hitLocal(T,lx,lz,r){
+ const C=hitCells(T);
+ if(!C)return Math.abs(lx)<T.hw+r&&Math.abs(lz)<T.hd+r;
+ if(lx<C.x0-r||lx>C.x1+r||lz<C.z0-r||lz>C.z1+r)return false;
+ const i0=Math.max(0,Math.floor((lx-r-C.x0)/C.cs)),i1=Math.min(C.W-1,Math.floor((lx+r-C.x0)/C.cs));
+ const j0=Math.max(0,Math.floor((lz-r-C.z0)/C.cs)),j1=Math.min(C.H-1,Math.floor((lz+r-C.z0)/C.cs));
+ for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+   if(!C.g[i+j*C.W])continue;const ax=C.x0+i*C.cs,az=C.z0+j*C.cs;
+   const dx=Math.max(ax-lx,0,lx-ax-C.cs),dz=Math.max(az-lz,0,lz-az-C.cs);if(dx*dx+dz*dz<Math.max(r*r,1e-9))return true;
+ }
+ return false;
+}
+// The deepest solid cell under a circle: how far to push it out, and which way.
+function pushLocal(T,lx,lz,r){
+ const C=hitCells(T);
+ if(!C){const px=T.hw+r-Math.abs(lx),pz=T.hd+r-Math.abs(lz);if(px<=0||pz<=0)return null;return px<pz?{ox:(Math.sign(lx)||1)*px,oz:0,nx:Math.sign(lx)||1,nz:0}:{ox:0,oz:(Math.sign(lz)||1)*pz,nx:0,nz:Math.sign(lz)||1};}
+ if(lx<C.x0-r||lx>C.x1+r||lz<C.z0-r||lz>C.z1+r)return null;
+ const i0=Math.max(0,Math.floor((lx-r-C.x0)/C.cs)),i1=Math.min(C.W-1,Math.floor((lx+r-C.x0)/C.cs));
+ const j0=Math.max(0,Math.floor((lz-r-C.z0)/C.cs)),j1=Math.min(C.H-1,Math.floor((lz+r-C.z0)/C.cs));
+ let best=null,deep=0;
+ for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+   if(!C.g[i+j*C.W])continue;const ax=C.x0+i*C.cs,az=C.z0+j*C.cs,bx=ax+C.cs,bz=az+C.cs;
+   let nx,nz,pen;
+   if(lx>ax&&lx<bx&&lz>az&&lz<bz){
+     // Centre inside the cell: leave by the nearest side.
+     const e=[[lx-ax,-1,0],[bx-lx,1,0],[lz-az,0,-1],[bz-lz,0,1]].sort((p,q)=>p[0]-q[0])[0];nx=e[1];nz=e[2];pen=e[0]+r;
+   }else{const qx=clamp(lx,ax,bx),qz=clamp(lz,az,bz),d=Math.hypot(lx-qx,lz-qz);if(d>=r)continue;nx=(lx-qx)/d;nz=(lz-qz)/d;pen=r-d;}
+   if(pen>deep){deep=pen;best={ox:nx*pen,oz:nz*pen,nx,nz};}
+ }
+ return best;
+}
+// Where along a local segment (A + D t, t in [t0,t1]) it first enters the model, or -1.
+function segLocal(T,A,D,t0,t1,pad,hs){
+ const C=hitCells(T);if(!C)return t0;
+ const len=Math.hypot(D[0],D[2])*(t1-t0),n=Math.min(4000,Math.ceil(len/(C.cs*.5))+1);
+ for(let k=0;k<=n;k++){
+   const t=t0+(t1-t0)*k/n,x=A[0]+D[0]*t,y=A[1]+D[1]*t,z=A[2]+D[2]*t;
+   const i0=Math.floor((x-pad-C.x0)/C.cs),i1=Math.floor((x+pad-C.x0)/C.cs),j0=Math.floor((z-pad-C.z0)/C.cs),j1=Math.floor((z+pad-C.z0)/C.cs);
+   for(let j=Math.max(0,j0);j<=Math.min(C.H-1,j1);j++)for(let i=Math.max(0,i0);i<=Math.min(C.W-1,i1);i++){
+     const q=i+j*C.W;if(C.hi[q]<-1e8)continue;if(y>=C.lo[q]-pad&&y<=C.hi[q]*hs+pad)return t;
+   }
+ }
+ return -1;
+}
+// The point of the model nearest a blast, for splash damage.
+function nearLocal(T,x,y,z,r,hs){
+ const C=hitCells(T);if(!C)return [clamp(x,-T.hw,T.hw),clamp(y,-3,T.h*hs),clamp(z,-T.hd,T.hd)];
+ const i0=Math.max(0,Math.floor((x-r-C.x0)/C.cs)),i1=Math.min(C.W-1,Math.floor((x+r-C.x0)/C.cs));
+ const j0=Math.max(0,Math.floor((z-r-C.z0)/C.cs)),j1=Math.min(C.H-1,Math.floor((z+r-C.z0)/C.cs));
+ let best=null,bd=1e9;
+ for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+   const q=i+j*C.W;if(C.hi[q]<-1e8)continue;const ax=C.x0+i*C.cs,az=C.z0+j*C.cs;
+   const p=[clamp(x,ax,ax+C.cs),clamp(y,C.lo[q],Math.max(C.lo[q],C.hi[q]*hs)),clamp(z,az,az+C.cs)],d=Math.hypot(x-p[0],y-p[1],z-p[2]);if(d<bd){bd=d;best=p;}
+ }
+ return best||[1e4,1e4,1e4];
+}
 const wallAt=(x,z,r)=>{const b=solidAt(x,z,r);return !!b&&!b.T.crush;};
 function solidAt(x,z,r=0){
- for(const b of bNear(x,z)){if(!bSolid(b))continue;const [lx,lz]=bLocal(b,x,z);if(Math.abs(lx)<b.T.hw+r&&Math.abs(lz)<b.T.hd+r)return b;}
+ for(const b of bNear(x,z)){if(!bSolid(b))continue;const [lx,lz]=bLocal(b,x,z);if(hitLocal(b.T,lx,lz,r))return b;}
  return null;
 }
 // Push a circle out of the nearest wall. Returns the corrected spot, the wall's outward normal and the building.
 function pushOut(x,z,r){
  for(const b of bNear(x,z)){
-   if(!bSolid(b))continue;const [lx,lz]=bLocal(b,x,z),px=b.T.hw+r-Math.abs(lx),pz=b.T.hd+r-Math.abs(lz);
-   if(px<=0||pz<=0)continue;
-   const nx=px<pz?(Math.sign(lx)||1):0,nz=px<pz?0:(Math.sign(lz)||1),ox=nx*px,oz=nz*pz;
+   if(!bSolid(b))continue;const [lx,lz]=bLocal(b,x,z),q=pushLocal(b.T,lx,lz,r);
+   if(!q)continue;
+   const {nx,nz,ox,oz}=q;
    return {b,x:x+ox*b.c+oz*b.s,z:z-ox*b.s+oz*b.c,n:[nx*b.c+nz*b.s,-nx*b.s+nz*b.c]};
  }
  return null;
@@ -8398,14 +8574,14 @@ function segBuilding(from,to,pad=0){
    for(const b of bNear(from[0]+d[0]*k,from[2]+d[2]*k)){
      if(b.mark===stamp)continue;b.mark=stamp;if(!bSolid(b))continue;
      const [ax,az]=bLocal(b,from[0],from[2]),[bx,bz]=bLocal(b,to[0],to[2]);
-     const w=b.T.hw+pad,h=bHeight(b),depth=b.T.hd+pad;
-     const A=[ax,from[1]-b.p[1],az],D=[bx-ax,to[1]-from[1],bz-az],lo=[-w,-3,-depth],hi=[w,h,depth];
+     const C=hitCells(b.T),h=bHeight(b);
+     const A=[ax,from[1]-b.p[1],az],D=[bx-ax,to[1]-from[1],bz-az],lo=C?[C.x0-pad,-3-pad,C.z0-pad]:[-b.T.hw-pad,-3,-b.T.hd-pad],hi=C?[C.x1+pad,h+pad,C.z1+pad]:[b.T.hw+pad,h,b.T.hd+pad];
      let t0=0,t1=1;
      for(let j=0;j<3&&t0<=t1;j++){
        if(Math.abs(D[j])<1e-6){if(A[j]<lo[j]||A[j]>hi[j])t0=2;}
        else{let u=(lo[j]-A[j])/D[j],v=(hi[j]-A[j])/D[j];if(u>v)[u,v]=[v,u];t0=Math.max(t0,u);t1=Math.min(t1,v);}
      }
-     if(t0<=t1&&(!best||t0<best.t))best={t:t0,b};
+     if(t0<=t1){const t=segLocal(b.T,A,D,t0,t1,pad,h/b.T.h);if(t>=0&&(!best||t<best.t))best={t,b};}
    }
  }
  return best;
@@ -8520,11 +8696,13 @@ function drawBuildings(){
  for(const b of buildings){
    const d=[wrapW(b.p[0]-cam.p[0]),b.p[1]-cam.p[1],wrapW(b.p[2]-cam.p[2])],depth=dot(d,cam.f),ext=b.T.ext;
    if(depth< -ext||depth>(b.T.crush?700:b.T.h>30?3400:1750)||Math.abs(dot(d,cam.r))>Math.max(0,depth)*cam.tan*aspect+ext||Math.abs(dot(d,cam.u))>Math.max(0,depth)*cam.tan+ext+20)continue;
-   const p=add(cam.p,d),t=bFall(b);
-   if(t>=.44)objectDraw(b.T.rubble,p,b.B);
-   if(t>=1)continue;
+   const p=add(cam.p,d),t=bFall(b),tips=b.T.crush&&b.T.h>1.8*Math.max(b.T.hw,b.T.hd);
+   if(!tips){if(t>=.44)objectDraw(b.T.rubble,p,b.B);if(t>=1)continue;}
    let B=b.B;
-   if(t>0){
+   if(tips&&b.fallAt!==null){
+     const age=clock-b.fallAt,dur=.45+Math.sqrt(b.T.h)*.22,k=Math.min(1,age/dur),bounce=k>=1?.05*Math.exp(-(age-dur)*6)*Math.sin((age-dur)*18):0,ang=(Math.PI/2-.04)*(k*k-bounce),[x,z]=b.lean;
+     B=topple(B,x,z,ang);
+   }else if(t>0){
      const [x,z]=b.lean,drop=t*t,tilt=(b.T.crush?.72:.46)*drop;
      B=rotF(rotR(B,z*tilt),x*tilt);
      p[1]-=(b.T.h+Math.hypot(b.T.hw,b.T.hd)*.5)*drop;
@@ -10283,6 +10461,7 @@ function special(){
 }
 // Blast damage around a point: full strength near the middle, nothing at the edge.
 function splash(p,r,dmg,skip,skipBuilding=null){
+ knockStreets(p,r,dmg>.3);if(r>3)fellTrees(p[0],p[2],Math.min(r*.45,10),random()*TAU);
  for(const e of enemies){
    if(!e.hp||e===skip||e.kind==='boss')continue;
    const d=length(sub(contactPoint(e),p))-e.radius*.4;if(d>=r)continue;
@@ -10294,7 +10473,7 @@ function splash(p,r,dmg,skip,skipBuilding=null){
      if(b.mark===stamp||b===skipBuilding||b.fallAt!==null)continue;
      b.mark=stamp;
      const [x,z]=bLocal(b,p[0],p[2]),y=p[1]-b.p[1];
-     const near=[clamp(x,-b.T.hw,b.T.hw),clamp(y,-3,b.T.h),clamp(z,-b.T.hd,b.T.hd)];
+     const near=nearLocal(b.T,x,y,z,r,bHeight(b)/b.T.h);
      const d=Math.hypot(x-near[0],y-near[1],z-near[2]);
      if(d<r)strikeBuilding(b,modelPoint(near,bWorld(b,p),b.B),dmg*(1-d/r));
    }
