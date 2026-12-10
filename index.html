@@ -8505,8 +8505,11 @@ function initEnemyModels(){
 // None of it can be hit, hurts anyone or anything, shows on the radar or counts for the score: it lives around the camera and is only drawn.
 const warSky={last:null,fights:[],puffs:[],booms:[],bullets:[],bombs:[],falls:[],shells:[],guns:[],bombers:null,t:{flak:3,boom:6,ack:4,bombers:25,shell:9}};
 const warRand=(a,b)=>a+Math.random()*(b-a),warAround=(c,r0,r1)=>{const a=Math.random()*TAU,r=warRand(r0,r1);return [c[0]+Math.sin(a)*r,c[2]+Math.cos(a)*r];};
-const warFar=(x,z,d)=>Math.hypot(x-aircraft.p[0],z-aircraft.p[2])>d;
+
 const warFloor=(x,z)=>Math.max(0,ground(x,z));
+// A bomber box like the Flying Fortresses over Europe: three stepped groups of four, the lead high, the low group behind and below. Offsets are [across, along, up] in metres.
+const WAR_BOX=[];for(const [bx,ba,bu] of [[0,0,0],[-75,-70,22],[75,-70,-24]])for(const [x,a,u] of [[0,0,0],[-24,-20,5],[24,-20,-5],[0,-40,-10]])WAR_BOX.push([bx+x,ba+a,bu+u]);
+const warBomberAt=(B,o)=>[B.p[0]+B.d[2]*o[0]+B.d[0]*o[1],B.p[1]+o[2]+Math.sin(clock*.7+o[0])*.8,B.p[2]-B.d[0]*o[0]+B.d[2]*o[1]];
 // A distant thump, arriving as late as the sound would; flak pops higher and shorter, an incoming shell whistles down.
 function warSound(kind,dist){
  if(!sound.enabled||!sound.ac||!sound.noise)return;const ac=sound.ac,t=ac.currentTime+Math.min(6,dist/340),g=ac.createGain(),f=ac.createBiquadFilter();
@@ -8519,8 +8522,10 @@ function warSound(kind,dist){
  s.connect(f).connect(g).connect(sound.master);s.onended=()=>{s.disconnect();f.disconnect();g.disconnect();};s.start(t);s.stop(t+len+.05);
 }
 function warBoom(x,z,scale=1,y=null){
- const g=warFloor(x,z),wet=ground(x,z)<0;warSky.booms.push({p:[x,y??g,z],age:0,scale,air:y!==null,wet});if(warSky.booms.length>24)warSky.booms.shift();
- warSound(y!==null?'flak':scale>1.3?'big':'boom',length(sub([x,y??g,z],cam.p)));
+ const W=warSky,g=warFloor(x,z),wet=ground(x,z)<0,p=[x,y??g,z];W.booms.push({p,age:0,scale,air:y!==null,wet});if(W.booms.length>70)W.booms.shift();
+ const d=length(sub(p,cam.p));if(clock-(W.heard||0)>.12||d<300){W.heard=clock;warSound(y!==null?'flak':scale>1.3?'big':'boom',d);}
+ // A bomb landing close shakes the camera, and that is all it does.
+ const near=Math.hypot(x-aircraft.p[0],z-aircraft.p[2]);if(y===null&&near<240)kick((1-near/240)*.55*scale,.45,.2);
 }
 function warFight(){
  const [x,z]=warAround(cam.p,900,2000),R=warRand(180,320),dir=Math.random()<.5?-1:1;
@@ -8548,9 +8553,13 @@ function warStep(){
    for(let k=0,n=1+Math.floor(Math.random()*3);k<n;k++){const P=[x+warRand(-40,40),y+warRand(-25,25),z+warRand(-40,40)];W.puffs.push({p:P,age:-k*.18});}
    warSound('flak',Math.hypot(x-C[0],y-C[1],z-C[2]));if(W.puffs.length>60)W.puffs.splice(0,W.puffs.length-60);}
  // Ack-ack: a gun on the ground hosing tracer up into the dusk.
- if((W.t.ack-=dt)<0){W.t.ack=warRand(2,5);const [x,z]=warAround(C,900,2000),g=warFloor(x,z);if(ground(x,z)>0)W.guns.push({p:[x,g+1,z],aim:[warRand(-.5,.5),1,warRand(-.5,.5)],left:warRand(1,2.5),next:0,ink:Math.random()<.5?'ff8a5a':'b7f08a'});}
+ if((W.t.ack-=dt)<0){const B=W.bombers,hunt=B&&Math.random()<.8;W.t.ack=B?warRand(.5,1.4):warRand(2,5);
+   let x,z;if(hunt){const ahead=warRand(-200,900),side=warRand(-600,600);x=B.p[0]+B.d[0]*ahead+B.d[2]*side;z=B.p[2]+B.d[2]*ahead-B.d[0]*side;}else[x,z]=warAround(C,900,2000);
+   const g=warFloor(x,z);if(ground(x,z)>0)W.guns.push({p:[x,g+1,z],aim:[warRand(-.5,.5),1,warRand(-.5,.5)],left:warRand(1.2,3),next:0,hunt,ink:Math.random()<.5?'ff8a5a':'b7f08a'});}
  for(let i=W.guns.length-1;i>=0;i--){const g=W.guns[i];g.left-=dt;g.next-=dt;g.aim[0]+=Math.sin(clock*1.3+i)*dt*.2;
-   if(g.next<0){g.next=.08;W.bullets.push({p:g.p.slice(),v:mul(unit(add(g.aim,[warRand(-.02,.02),0,warRand(-.02,.02)])),480),age:0,life:1.7,ink:g.ink,drop:1});}
+   // Hunting guns lead a bomber in the box by the time their tracer takes to climb to it.
+   if(g.hunt&&W.bombers){const B=W.bombers,live=B.planes.filter(q=>q.alive);if(live.length){const q=live[i%live.length],P=warBomberAt(B,q.o),T=length(sub(P,g.p))/480;g.aim=sub(madv(P,B.d,80*T),g.p);g.reach=T+.4;}}
+   if(g.next<0){g.next=.08;W.bullets.push({p:g.p.slice(),v:mul(unit(add(unit(g.aim),[warRand(-.025,.025),warRand(-.02,.02),warRand(-.025,.025)])),480),age:0,life:g.reach||1.7,ink:g.ink,drop:g.hunt?0:1});}
    if(g.left<0)W.guns.splice(i,1);}
  for(let i=W.bullets.length-1;i>=0;i--){const b=W.bullets[i];b.age+=dt;b.v[1]-=9.8*b.drop*dt;b.p=madv(b.p,b.v,dt);if(b.age>b.life)W.bullets.splice(i,1);}
  if(W.bullets.length>160)W.bullets.splice(0,W.bullets.length-160);
@@ -8559,13 +8568,18 @@ function warStep(){
  if(!W.bombers&&(W.t.bombers-=dt)<0){
    const side=Math.random()<.5?-1:1,h=Math.random()*TAU,dx=Math.sin(h),dz=Math.cos(h),off=warRand(650,1100)*side;
    const start=[C[0]-dx*2600+dz*off,0,C[2]-dz*2600-dx*off];start[1]=Math.max(warFloor(start[0],start[2]),warFloor(C[0],C[2]))+warRand(520,700);
-   W.bombers={p:start,d:[dx,0,dz],run:5200,drop:warRand(1,3)};
+   W.bombers={p:start,d:[dx,0,dz],run:5200,planes:WAR_BOX.map(o=>({o,alive:true,drop:warRand(0,1.2)}))};
  }
- if(W.bombers){const B=W.bombers;B.p=madv(B.p,B.d,80*dt);B.run-=80*dt;B.drop-=dt;
-   if(B.drop<0){B.drop=warRand(.5,1.1);const slot=Math.floor(Math.random()*5),o=[[0,0],[-24,-22],[24,-22],[-48,-44],[48,-44]][slot],P=[B.p[0]+B.d[2]*o[0]+B.d[0]*o[1],B.p[1]-3,B.p[2]-B.d[0]*o[0]+B.d[2]*o[1]];W.bombs.push({p:P,v:mul(B.d,80),age:0});}
+ if(W.bombers){const B=W.bombers;B.p=madv(B.p,B.d,80*dt);B.run-=80*dt;
+   // Over the target every bomber lets go its stick, one bomb after another; flak and tracer bring a few of them down.
+   const along=dot(sub(C,B.p),B.d),run=along<1900&&along>-900,live=B.planes.filter(q=>q.alive).length;
+   for(const q of B.planes){if(!q.alive)continue;const P=warBomberAt(B,q.o);
+     if(run&&(q.drop-=dt)<0){q.drop=warRand(.45,.8);W.bombs.push({p:[P[0],P[1]-3,P[2]],v:mul(B.d,80),age:0});}
+     if(run&&live>7&&Math.random()<dt*.035){q.alive=false;W.falls.push({p:P,v:add(mul(B.d,72),[0,-4,0]),age:0,trail:[],kind:'goose'});warBoom(P[0],P[2],1.1,P[1]);}
+   }
    if(B.run<0){W.bombers=null;W.t.bombers=warRand(35,70);}}
  for(let i=W.bombs.length-1;i>=0;i--){const b=W.bombs[i];b.age+=dt;b.v[1]-=9.8*dt;b.p=madv(b.p,b.v,dt);
-   if(b.p[1]<warFloor(b.p[0],b.p[2])){if(warFar(b.p[0],b.p[2],380))warBoom(b.p[0],b.p[2],1.5);W.bombs.splice(i,1);}}
+   if(b.p[1]<warFloor(b.p[0],b.p[2])){warBoom(b.p[0],b.p[2],1.4);W.bombs.splice(i,1);}}
  // Artillery: a shell screams in on a steep arc and bursts on the ground, never close enough to touch you.
  if((W.t.shell-=dt)<0){W.t.shell=warRand(6,16);const [x,z]=warAround(aircraft.p,260,900),h=Math.random()*TAU,T=warRand(2.2,3);
    const g=warFloor(x,z),start=[x-Math.sin(h)*420,g+260,z-Math.cos(h)*420];W.shells.push({p:start,v:[(x-start[0])/T,(g-start[1])/T+4.9*T,(z-start[2])/T],age:0,trail:[]});
@@ -8580,14 +8594,14 @@ function warModels(){
  const draw=(kind,p,f,bank)=>{const m=enemyModels[kind];if(!m)return;const d=dot(sub(p,cam.p),cam.f);if(d<20||d>3600)return;objectDraw(m,p,basis(Math.atan2(f[0],f[2]),Math.asin(clamp(f[1],-1,1)),bank));};
  for(const f of W.fights)for(const [k,off] of [[0,0],[1,-.32*f.dir]]){const a=f.a+off,p=warPlane(f,a),q=warPlane(f,a+.01*f.dir);draw(f.kinds[k],p,unit(sub(q,p)),-.7*f.dir);}
  for(const f of W.falls)draw(f.kind,f.p,unit(f.v),f.age*3);
- if(W.bombers){const B=W.bombers;for(const [a,b] of [[0,0],[-24,-22],[24,-22],[-48,-44],[48,-44]])draw('goose',[B.p[0]+B.d[2]*a+B.d[0]*b,B.p[1]+Math.sin(clock+a)*.6,B.p[2]-B.d[0]*a+B.d[2]*b],B.d,0);}
+ if(W.bombers){const B=W.bombers;for(const q of B.planes)if(q.alive)draw('goose',warBomberAt(B,q.o),B.d,0);}
 }
 // Fire, smoke, flak and tracer, drawn with the other effects.
 function warFX(){
  if(!engaged)return;const W=warSky,px=q=>Math.max(.25,length(sub(q,cam.p))*cam.tan/size.h*1.6);
  for(const b of W.bullets){const tail=madv(b.p,unit(b.v),-Math.min(40,b.age*600)),w=px(b.p);band(tail,b.p,w*.5,w,color(b.ink),.05,.95);}
  for(const s of W.shells){for(let k=1;k<s.trail.length;k++){const w=px(s.trail[k]);band(s.trail[k-1],s.trail[k],w*.4,w*.7,color('ffe0a0'),.1*k,.12*k);}}
- for(const b of W.bombs)sprite(b.p,px(b.p)*1.4,px(b.p)*1.4,color('2b2a30'),.9);
+ for(const b of W.bombs){const w=px(b.p);band(madv(b.p,unit(b.v),-Math.max(2.2,w*3)),b.p,w*.7,w*.7,color('2b2a30'),.95,.95);}
  for(const f of W.falls){f.trail.forEach((s,k)=>{const age=f.age-s.t;sprite(s.p,4+age*5,4+age*5,color(k>f.trail.length-4?'f4a863':'4b4248'),(1-age/5)*.7,.9,k);});sprite(f.p,5,5,color('ffb35c'),.95);}
  for(const p of W.puffs){if(p.age<0)continue;const t=p.age,s=12+t*7;if(t<.15)sprite(p.p,18,18,color('ffd28a'),1);sprite(p.p,s,s*.85,color('3d363d'),(1-t/3.5)*.85,.9,p.p[0]);}
  for(const b of W.booms){
