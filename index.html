@@ -6693,7 +6693,31 @@ function buildTankKits(){
   const b=new Mesh();
   b.loft([[-.3,0,0,.42,.42],[.5,0,0,.3,.3],[3.4,0,0,.25,.25],[3.45,0,0,.36,.36],[4.6,0,0,.36,.36],[4.65,0,0,.23,.23],[7.2,0,0,.21,.21],[7.25,0,0,.42,.42],[7.6,0,0,.42,.42],[7.65,0,0,.26,.26],[7.85,0,0,.26,.26],[7.9,0,0,.42,.42],[8.3,0,0,.42,.42]],['edge','skin','edge','camo','edge','skin','ink','pipe','black','ink','pipe','black'],8);
   KITS.tank.bastion={hull:m.finish(),turret:t.finish(),barrel:b.finish(),mount:[0,.95,-.7],trun:[0,.7,3.0],bore:8.3};}
-}
+ // FK-35 Falke: a self-propelled anti-aircraft gun on the Warden's hull. A tall box turret with the search radar folded up on a mast at the back,
+ // the round tracking radar on its face, and a 35 mm cannon in an armoured housing on each cheek; the housings rise with the guns.
+ {const t=new Mesh();
+  prism(t,[[-2.45,.05],[-2.6,1.3],[-2.15,1.78],[1.15,1.78],[1.95,1.2],[2.05,.05]],-1.32,1.32,'skin',['edge','spine','skin','light','edge','ink'],'skin');
+  block(t,[0,1.2,2.12],[.62,.5,.16],['darkCamo','camo','edge']);discZ(t,0,1.2,2.3,.52,.48,'darkCamo',1,10);discZ(t,0,1.2,2.31,.3,.28,'pipe',1,8);
+  block(t,[.45,1.92,.25],[.3,.14,.36],['spine','edge','camo']);block(t,[.45,2.07,.25],[.22,.03,.26],['ink','ink','ink']);
+  block(t,[-.5,1.9,-.55],[.34,.12,.34],['spine','edge','camo']);block(t,[-.5,2.03,-.55],[.26,.03,.26],['ink','ink','ink']);
+  block(t,[.95,1.92,1.05],[.18,.14,.22],['ink','glassHi','edge']);
+  // Search radar: a mast and a wide, shallow dish standing up behind the roof.
+  block(t,[0,2.05,-1.75],[.16,.28,.16],['pipe','ink','ink']);block(t,[0,2.4,-1.75],[.32,.1,.22],['darkCamo','camo','ink']);
+  prism(t,[[-1.62,2.45],[-1.86,2.82],[-1.9,3.35],[-1.72,3.62],[-1.6,3.6],[-1.76,3.34],[-1.72,2.84],[-1.5,2.47]],-1.05,1.05,'darkCamo',['edge','camo','spine','edge','darkCamo','camo','darkCamo','ink'],'camo');
+  block(t,[0,.7,-2.72],[1.0,.42,.22],['darkCamo','camo','darkCamo']);block(t,[1.2,2.8,-2.1],[.03,1.0,.03],['ink','ink','ink']);
+  for(const s of [-1,1]){
+    for(let k=0;k<3;k++)block(t,[s*.95,.95-k*.18,2.15],[.09,.07,.12],['pipe','pipe','ink']);
+    const flank=(pts,col,k=0)=>t.face(pts.map(([z,y])=>[s*(1.32+k),y,z]),col,[s,0,0]);
+    flank([[-2.0,.4],[-2.0,.9],[-1.5,.9],[-1.5,.4]],'red',.01);flank([[-.95,.7],[-.6,.95],[-.25,.7],[-.6,.45]],'insignia',.01);
+  }
+  const b=new Mesh();
+  for(const s of [-1,1]){
+    const x=s*1.72;
+    block(b,[x,0,.15],[.34,.5,1.05],['edge','camo','darkCamo']);block(b,[x,.38,-.55],[.36,.2,.42],['spine','camo','ink']);
+    block(b,[x,-.05,1.28],[.2,.22,.12],['darkCamo','camo','ink']);
+    b.loft([[1.3,x,.12,.13,.13],[1.45,x,.12,.09,.09],[4.3,x,.12,.075,.075],[4.36,x,.12,.12,.12],[4.7,x,.12,.12,.12],[4.75,x,.12,.07,.07]],['edge','skin','ink','pipe','black'],8);
+  }
+  KITS.tank.falke={hull:tankMesh,turret:t.finish(),barrel:b.finish(),mount:[0,.55,-.4],trun:[0,1.0,.35],bore:4.75};}}
 function buildHeliKits(){
  KITS.heli.hornet={hull:armorModels.playerHeli,rotors:[{mesh:armorModels.rotor,at:[0,1.95,.15],rate:1},{mesh:armorModels.tailRotor,at:[.32,2.1,-8.9],side:true,rate:2.6}],rails:[[-2.45,-.38,1.3],[2.45,-.38,1.3],[-2.45,-.58,1.3],[2.45,-.58,1.3]]};
  const skin='b4aa84',dark='7b8466',tail='c75f51',ink='303640';
@@ -8916,7 +8940,9 @@ const VARIANTS={
   {id:'bastion',name:'HT-9 BASTION',role:'Heavy breakthrough',scale:1,barrel:1,size:1.2,mass:1.7,speed:.7,armor:.6,fire:1.6,reload:7,tint:[.84,.93,.84],stats:[.35,.95,.95]},
   {id:'hydra',name:'ML-20 HYDRA',role:'Rocket truck  /  nuclear',kind:'mlrs',secret:true,scale:1,barrel:1,size:1.1,mass:1.1,speed:1.05,armor:1.2,fire:1,reload:9,tint:[1,1,1],stats:[.6,.3,1]},
   // Listed after the secret one so saved picks keep pointing at the same models. auto: the gun keeps firing while the trigger is held.
-  {id:'jackal',name:'RC-4 JACKAL',role:'Fast recon car  /  autocannon',auto:true,scale:1,barrel:1,size:.9,mass:.5,speed:1.6,armor:1.45,fire:.3,reload:1.3,tint:[1,1.04,.9],stats:[1,.3,.6]}],
+  {id:'jackal',name:'RC-4 JACKAL',role:'Fast recon car  /  autocannon',auto:true,scale:1,barrel:1,size:.9,mass:.5,speed:1.6,armor:1.45,fire:.3,reload:1.3,tint:[1,1.04,.9],stats:[1,.3,.6]},
+  // flak: no cannon; both triggers fire the twin 35 mm guns, which run cool for longer and barely scratch armour.
+  {id:'falke',name:'FK-35 FALKE',role:'Anti-aircraft  /  twin 35 mm',flak:true,auto:true,scale:1,barrel:1,size:1,mass:1,speed:.95,armor:.95,fire:.3,reload:1,tint:[1,1,1],stats:[.6,.55,.7]}],
  heli:[
   {id:'kestrel',name:'AH-3 KESTREL',role:'Bubble scout',scale:1,barrel:1,size:.8,mass:.6,speed:1.3,armor:1.35,fire:.75,reload:3.2,tint:[1.1,1.05,.86],stats:[.95,.35,.5]},
   {id:'hornet',name:'AH-6 HORNET',role:'Attack helicopter',scale:1,barrel:1,size:1,mass:1,speed:1,armor:1,fire:1,reload:4.2,tint:[1,1,1],stats:[.7,.6,.7]},
@@ -9874,7 +9900,7 @@ function goldCopy(mesh){
  for(let i=6;i<data.length;i+=9){const v=.25+.75*(data[i]*.38+data[i+1]*.48+data[i+2]*.14);data[i]=Math.min(1,v*1.6);data[i+1]=v*1.08;data[i+2]=v*.36;}
  m.data=data;const gold=m.finish();goldMeshes.set(mesh,gold);return gold;
 }
-function muzzle(){return SK()==='gunship'?madv(gunPivot,gunB.f,1.6):TANK?modelPoint([.6,.14,.9],gunPivot,gunB):HELI?modelPoint([0,0,.9],gunPivot,gunB):modelPoint([2.15,-.38,8.2],aircraft.p,body);}
+function muzzle(){return SK()==='gunship'?madv(gunPivot,gunB.f,1.6):TANK&&VEH().flak?modelPoint([(raid.side||1)*1.72,.12,4.8],gunPivot,gunB):TANK?modelPoint([.6,.14,.9],gunPivot,gunB):HELI?modelPoint([0,0,.9],gunPivot,gunB):modelPoint([2.15,-.38,8.2],aircraft.p,body);}
 function scaleBasis(B,n){return {r:mul(B.r,n),u:mul(B.u,n),f:mul(B.f,n)};}
 function spawnBoss(){
  const f=[Math.sin(aircraft.turret),0,Math.cos(aircraft.turret)],p=madv(aircraft.p,f,JET?7400:HELI?2600:1700);
@@ -9897,10 +9923,12 @@ function hurt(n){
 }
 function gunShot(){
  if(!raid.hp||clock<raid.cool||clock<raid.next||piloting())return;
- const k=SK(),hg=ARM()==='heavygun',p=muzzle(),target=TANK||k==='gunship'?null:findCombatLock(),aim=target?unit(sub(contactPoint(target),p)):gunB.f;
+ const flak=TANK&&VEH().flak;if(flak)raid.side=-(raid.side||1);
+ // The flak guns lay themselves on an aircraft near the sight; on the ground they shoot where they point.
+ const k=SK(),hg=ARM()==='heavygun',p=muzzle(),lock=flak?findCombatLock():null,target=flak?(lock&&enemyTypes[lock.kind]?.air?lock:null):TANK||k==='gunship'?null:findCombatLock(),aim=target?unit(sub(contactPoint(target),p)):gunB.f;
  if(k==='stealth')aircraft.revealUntil=clock+1.6;
- raid.shots.push({p,dir:unit(lerpV(gunB.f,aim,.95)),life:1.65,dmg:k==='gunship'?.34:hg?.95:0});raid.heat=Math.min(1,raid.heat+(hg?.13:.066)*HERO().heat);
- raid.gunFlash=clock;raid.next=clock+(hg?.42:.095);if(raid.heat>.99){raid.cool=clock+3;notifyCombat('GUN OVERHEATED');}
+ raid.shots.push({p,dir:unit(lerpV(gunB.f,aim,.95)),life:1.65,dmg:k==='gunship'?.34:hg?.95:flak?.28:0});raid.heat=Math.min(1,raid.heat+(hg?.13:flak?.008:.066)*HERO().heat);
+ raid.gunFlash=clock;raid.next=clock+(hg?.42:flak?.03:.095);if(raid.heat>.99){raid.cool=clock+3;notifyCombat('GUN OVERHEATED');}
  playGunBurst();
 }
 function puff(p,r){motes.push({p:p.slice(),v:[-2,6+r*1.4,0],age:0,life:1.9,r,kind:'smoke',seed:clock*17});}
@@ -9956,7 +9984,7 @@ function raidStep(dt,prev){
  stepWaves();
  if(raid.cool>clock)raid.heat=Math.min(1,(raid.cool-clock)/3);
  else if((raid.held||raid.touch)&&raid.hp&&!piloting())gunShot();
- else raid.heat=Math.max(0,raid.heat-dt*.29);
+ else if(!(TANK&&VEH().flak&&(armHeld||heldKeys.has('Cannon'))))raid.heat=Math.max(0,raid.heat-dt*.29);
  for(let i=raid.shots.length-1;i>=0;i--){const s=raid.shots[i],old=s.p;s.life-=dt;s.p=madv(old,s.dir,880*dt);const h=missileContact(old,s.p);
   const w=segBuilding(old,s.p);if(w&&w.t<=h.t){strikeBuilding(w.b,lerpV(old,s.p,w.t),.12);s.life=0;}else
   if(h.enemy){damageContact(h.enemy,lerpV(old,s.p,h.t),(s.dmg||.16)*HERO().fire);s.life=0;}if(s.life<=0||s.p[1]<floorAt(s.p[0],s.p[2])){if(s.dmg&&s.life>0)burstCombat(s.p,2.4);raid.shots.splice(i,1);}
@@ -9988,7 +10016,7 @@ function drawRaidModels(){
   if(gl)gl.uniform1f(programs.object.loc.uFill,0);
  }
  for(const c of raid.coins){const d=sub(cam.p,c.p),B=rollBasis(basis(Math.atan2(d[0],d[2])+.82*Math.sin(c.age*9),0,0),c.age*3);objectDraw(coinModels[+c.gold],c.p,scaleBasis(B,c.gold?18:8));}
- if(cam.plane>.05){const gm=gunModels[Math.min(3,Math.floor(raid.heat*4))];if(TANK||HELI)objectDraw(gm,madv(muzzle(),gunB.f,-.8),scaleBasis(gunB,HELI?.36:.3),0,planeVis());else objectDraw(gm,muzzle(),SK()==='gunship'?gunB:body,0,cam.plane);}
+ if(cam.plane>.05){const gm=gunModels[Math.min(3,Math.floor(raid.heat*4))];if(TANK&&VEH().flak);else if(TANK||HELI)objectDraw(gm,madv(muzzle(),gunB.f,-.8),scaleBasis(gunB,HELI?.36:.3),0,planeVis());else objectDraw(gm,muzzle(),SK()==='gunship'?gunB:body,0,cam.plane);}
 }
 function raidFX(){
  const t=clock-raid.gunFlash;
@@ -10311,7 +10339,7 @@ function aimTurret(dt){
  const a=aircraft,tf=modF(playerMods,'turret',.55,.25),traverse=(Number(heldKeys.has('TurretRight'))-Number(heldKeys.has('TurretLeft')))*tf;
  const response=v=>Math.sign(v)*Math.pow(Math.max(0,Math.abs(v)-.06)/.94,1.4);
  // The rocket pack cannot dip below its cab, but it can be laid far higher than a gun.
- const mlrs=SK()==='mlrs',lo=mlrs?.02:-.09,hi=mlrs?.64:.42;
+ const mlrs=SK()==='mlrs',flak=VEH().flak,lo=mlrs?.02:-.09,hi=mlrs?.64:flak?1.57:.42;
  if(view===0){
    const xx=steering.x,yy=-steering.y,magnitude=Math.hypot(xx,yy);
    if(magnitude>.06){const goal=Math.atan2(xx*size.w/size.h,yy),delta=angle(goal-a.turret);a.turret=angle(a.turret+clamp(delta*4,-1.6,1.6)*tf*dt);}
@@ -10322,7 +10350,7 @@ function aimTurret(dt){
    a.elev=clamp(a.elev-response(steering.y)*.32*k*dt,mlrs?lo:-.12,hi);
  }else{
    a.turret=angle(a.turret+(response(steering.x)*1.55*tf+traverse*1.1)*dt);
-   a.elev=approach(a.elev,clamp(.05-steering.y*.36,lo,hi),4,dt);
+   a.elev=approach(a.elev,clamp(.05-steering.y*(flak?1.6:.36),lo,hi),4,dt);
  }
  a.recoil=approach(a.recoil,0,5,dt);
  tankFrames();
@@ -10405,6 +10433,7 @@ function fireHeli(){
 }
 function fireTank(){
  const a=aircraft;if(SK()==='mlrs'){fireSalvo();return;}
+ if(VEH().flak){if(ready){engage();gunShot();}return;}
  if(!ready||!raid.hp||clock<a.nextShot)return;engage();
  if(repairEnd){notifyCombat('REPAIRING');return;}if(modF(playerMods,'gun',1,0)===0){notifyCombat((BOAT?'DECK GUN':'BREECH')+' DESTROYED');return;}let rail=-1;for(let j=0;j<4;j++){const i=(nextRail+j)%4;if(reload[i]<=clock){rail=i;break;}}
  if(rail<0)return;nextRail=(rail+1)%4;reload[rail]=clock+playerReload()*(playerMods.crew<playerMods.crewMax?1.5:1);const auto=VEH().auto;a.nextShot=clock+(auto?playerReload()/4:.85);
@@ -13385,8 +13414,8 @@ function updateInfo(){
  ['SPEED','ARMOR','FIREPOWER'].forEach((label,k)=>{const row=document.createElement('div');row.className='wtStat';const t=document.createElement('span');t.textContent=label;const track=document.createElement('span');track.className='track';const fill=document.createElement('span');fill.style.width=Math.round(v.stats[k]*100)+'%';track.appendChild(fill);row.append(t,track);bars.appendChild(row);});
  const list=$('infoList');list.textContent='';
  const add=(k,val)=>{const a=document.createElement('dt'),b=document.createElement('dd');a.textContent=k;b.textContent=val;list.append(a,b);};
- add('CLASS',v.secret?'SECRET':v.mass<.9?'LIGHT':v.mass>1.2?'HEAVY':'MEDIUM');add('RELOAD',v.reload.toFixed(1)+' S');
- add('WEAPON',v.id==='su47'?'MISSILES':w?(armPick[v.id]?w.name:w.std):(SECRET_TAGS[v.kind]||['STANDARD'])[0]);add('SKIN',v.id==='su47'?'BERKUT BLACK':sk?SKINS[sk].name:'STANDARD');add('COMMANDER',HERO().name);add('MAP',MAPS[MAP].name);
+ add('CLASS',v.secret?'SECRET':v.mass<.9?'LIGHT':v.mass>1.2?'HEAVY':'MEDIUM');add('RELOAD',v.flak?'NONE':v.reload.toFixed(1)+' S');
+ add('WEAPON',v.id==='su47'?'MISSILES':v.flak?'TWIN 35 MM':w?(armPick[v.id]?w.name:w.std):(SECRET_TAGS[v.kind]||['STANDARD'])[0]);add('SKIN',v.id==='su47'?'BERKUT BLACK':sk?SKINS[sk].name:'STANDARD');add('COMMANDER',HERO().name);add('MAP',MAPS[MAP].name);
  if(MAP==='madrid'){
    add('MAP DATA','© OpenStreetMap contributors');
    const credit=document.createElement('a');credit.href='https://www.openstreetmap.org/copyright';credit.target='_blank';credit.rel='noopener';
