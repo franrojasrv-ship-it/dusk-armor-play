@@ -8534,6 +8534,7 @@ function warFight(){
 function warPlane(f,a){const p=[f.c[0]+Math.cos(a)*f.R,f.alt+28*Math.sin(2*a+f.c[0]),f.c[1]+Math.sin(a)*f.R];return p;}
 function warStep(){
  const W=warSky,dt=W.last===null||clock<W.last?0:Math.min(.1,clock-W.last);W.last=clock;if(!dt||!engaged)return;
+ if(MAP==='city')giantStep(dt);else if(giants.walkers.length){giants.walkers=[];giants.wrecks=null;}
  const C=cam.p;
  // Dogfights: two pairs circling far off, the chaser firing bursts, until one goes down in smoke.
  while(W.fights.length<2)W.fights.push(warFight());
@@ -8590,7 +8591,7 @@ function warStep(){
 }
 // The aircraft themselves, drawn with the other models.
 function warModels(){
- warStep();if(!engaged)return;const W=warSky;
+ warStep();if(!engaged)return;const W=warSky;if(MAP==='city')giantDraw();
  const draw=(kind,p,f,bank)=>{const m=enemyModels[kind];if(!m)return;const d=dot(sub(p,cam.p),cam.f);if(d<20||d>3600)return;objectDraw(m,p,basis(Math.atan2(f[0],f[2]),Math.asin(clamp(f[1],-1,1)),bank));};
  for(const f of W.fights)for(const [k,off] of [[0,0],[1,-.32*f.dir]]){const a=f.a+off,p=warPlane(f,a),q=warPlane(f,a+.01*f.dir);draw(f.kinds[k],p,unit(sub(q,p)),-.7*f.dir);}
  for(const f of W.falls)draw(f.kind,f.p,unit(f.v),f.age*3);
@@ -8598,7 +8599,7 @@ function warModels(){
 }
 // Fire, smoke, flak and tracer, drawn with the other effects.
 function warFX(){
- if(!engaged)return;const W=warSky,px=q=>Math.max(.25,length(sub(q,cam.p))*cam.tan/size.h*1.6);
+ if(!engaged)return;if(MAP==='city')giantFX();const W=warSky,px=q=>Math.max(.25,length(sub(q,cam.p))*cam.tan/size.h*1.6);
  for(const b of W.bullets){const tail=madv(b.p,unit(b.v),-Math.min(40,b.age*600)),w=px(b.p);band(tail,b.p,w*.5,w,color(b.ink),.05,.95);}
  for(const s of W.shells){for(let k=1;k<s.trail.length;k++){const w=px(s.trail[k]);band(s.trail[k-1],s.trail[k],w*.4,w*.7,color('ffe0a0'),.1*k,.12*k);}}
  for(const b of W.bombs){const w=px(b.p);band(madv(b.p,unit(b.v),-Math.max(2.2,w*3)),b.p,w*.7,w*.7,color('2b2a30'),.95,.95);}
@@ -8610,6 +8611,99 @@ function warFX(){
    if(t<1.4)for(let i=0;i<4;i++){const a=i*2.399,r=S*(.4+t*.9);sprite([b.p[0]+Math.cos(a)*r*.5,b.p[1]+S*.5+t*S*.6,b.p[2]+Math.sin(a)*r*.5],r*.9,r*.8,color(b.wet?'d9e4e6':i%2?'e88354':'f4a863'),(1-t/1.4)*.95,.9,a);}
    if(!b.air)for(let i=0;i<6;i++){const k=i/6,rise=Math.min(1,t/6)*S*4*k+S*.6,r=S*(.7+t*.2+k*.7);sprite([b.p[0]+Math.sin(i*1.7+t*.2)*S*.3,b.p[1]+rise,b.p[2]+Math.cos(i*1.7)*S*.3],r,r*.85,color(b.wet?'c8d3d6':i%2?'4b4248':'5e5358'),Math.min(1,t*2)*(1-t/9)*.75,.9,i);}
  }
+}
+
+// ===== Tel Aviv: walking giants. Riveted war machines some sixty metres tall wade in from the east, cannon and machine guns blazing at the
+// city, while two of their kind lie wrecked and burning in its streets. Like the rest of the distant war they are only scenery: nothing they
+// fire can hurt anyone or anything, they are not targets, and the tank passes through them.
+const giants={meshes:null,walkers:[],wrecks:null};
+// The models are built at half size and drawn twice as large: a giant stands about 130 m tall.
+const GS=2,gsB=B=>({r:mul(B.r,GS),u:mul(B.u,GS),f:mul(B.f,GS)});
+function giantMeshes(){
+ const S='59625c',D='454d48',K='343a37',R='8a5a3c',E='ffb347',box=(m,x0,x1,y0,y1,z0,z1,a=S,b=D)=>mkBox(m,x0,x1,y0,y1,z0,z1,a,b,b);
+ const body=new Mesh();
+ // Pelvis and hips, a barrel chest of riveted plate, a domed head with a glowing visor, smokestacks behind the shoulders.
+ box(body,-9,9,-3,4,-6,6,D,K);box(body,-11,11,4,18,-7,7);box(body,-12,12,14,19,-8,8,S,D);box(body,-8,8,6,13,7,7.6,R,R);
+ for(const y of [7,10,13,16])for(const x of [-10,-6,6,10])box(body,x-.4,x+.4,y-.4,y+.4,7,7.5,K,K);
+ box(body,-4.5,4.5,19,25,-4.5,4.5,S,D);box(body,-5,5,24.5,26,-5,5,K,K);box(body,-3.6,3.6,21.2,22.4,4.5,4.9,E,E);
+ for(const x of [-7,7]){mkCyl(body,x,-7,19,31,1.3,K,8);mkCyl(body,x,-7,31,31.6,1.6,R,8);}
+ // The machine-gun pod on the left shoulder, twin barrels forward.
+ box(body,-17,-12,15,20,-4,5,S,K);for(const y of [16.4,18.4])body.loft([[5,-14.5,y,.5,.5],[13,-14.5,y,.45,.45]],K,6);
+ const thigh=new Mesh();box(thigh,-3.2,3.2,-16,0,-3.8,3.8);box(thigh,-3.8,3.8,-17,-14,-2.5,4.8,K,K);
+ const shin=new Mesh();box(shin,-2.8,2.8,-17,0,-3.2,3.2);box(shin,-3.4,3.4,-6,-1,-3.4,3.6,R,D);box(shin,-4.5,4.5,-19,-16.5,-6,9,K,K);
+ const upper=new Mesh();box(upper,-2.6,2.6,-13,1,-2.8,2.8);box(upper,-4,4,-2,3,-4,4,S,K);
+ const cannon=new Mesh();box(cannon,-3.4,3.4,-3.4,3.4,-4,6,S,D);cannon.loft([[6,0,0,1.6,1.6],[22,0,0,1.4,1.4]],K,8);cannon.loft([[20,0,0,2,2],[23,0,0,2,2]],R,8);
+ const claw=new Mesh();box(claw,-2.4,2.4,-11,0,-2.6,2.6);box(claw,-3.4,3.4,-13,-10,-3.4,3.4,K,K);
+ for(const a of [0,2.1,4.2]){const c=Math.cos(a)*2.2,s=Math.sin(a)*2.2;box(claw,c-.6,c+.6,-19,-13,s-.6,s+.6,R,K);}
+ return {body:body.finish(),thigh:thigh.finish(),shin:shin.finish(),upper:upper.finish(),cannon:cannon.finish(),claw:claw.finish()};
+}
+// Where every part of a giant stands: hips, knees, shoulders, elbows and the muzzle, from its place, heading and stride.
+function giantPose(g){
+ const yaw=g.yaw,legs=[],P=[g.x,0,g.z];let reach=0;
+ for(const s of [-1,1]){const ph=g.phase+(s>0?Math.PI:0),swing=.3*Math.sin(ph),knee=.5*Math.max(0,Math.sin(ph+Math.PI/2));
+   const tB=basis(yaw,swing,0),sB=basis(yaw,swing-knee,0);legs.push({s,tB,sB});reach=Math.max(reach,GS*(16*Math.cos(swing)+17*Math.cos(swing-knee)+2.5));}
+ P[1]=ground(g.x,g.z)+reach-GS;const B=basis(yaw,0,.02*Math.sin(g.phase));
+ for(const L of legs){L.hip=madv(madv(P,B.r,L.s*7*GS),B.u,-GS);L.knee=madv(L.hip,L.tB.u,-16*GS);}
+ const arms=[];for(const s of [-1,1]){const sh=madv(madv(P,B.r,s*14*GS),B.u,15.5*GS),uB=basis(yaw,s<0?.25+.15*Math.sin(g.phase):.35,0),el=madv(sh,uB.u,-12*GS);arms.push({s,sh,uB,el});}
+ const aim=g.aim||madv(P,B.f,400),gun=arms[1],d=sub(aim,gun.el),cB=basis(Math.atan2(d[0],d[2]),Math.atan2(d[1],Math.hypot(d[0],d[2])),0);
+ return {P,B,legs,arms,cB,muzzle:madv(gun.el,cB.f,23*GS),mg:madv(madv(madv(P,B.r,-14.5*GS),B.u,17.4*GS),B.f,13*GS)};
+}
+function giantSpawn(){
+ const W=giants;W.walkers=[];
+ for(let i=0;i<3;i++)W.walkers.push({x:2350+i*180+warRand(-60,60),z:-1300+i*750+warRand(-150,150),yaw:-Math.PI/2+warRand(-.15,.15),phase:Math.random()*TAU,speed:warRand(2,2.6),mg:warRand(2,5),gun:warRand(3,8),burst:0,aim:null,stepAt:0});
+}
+// A spot in the streets ahead of a giant to shoot at, never close to the player.
+function giantTarget(g){
+ for(let k=0;k<8;k++){const d=warRand(350,1100),x=g.x+Math.sin(g.yaw)*d+warRand(-260,260),z=g.z+Math.cos(g.yaw)*d+warRand(-260,260);
+   if(Math.hypot(x-aircraft.p[0],z-aircraft.p[2])>140)return [x,warFloor(x,z)+2,z];}
+ return null;
+}
+function giantStep(dt){
+ const W=giants,S=warSky;if(!W.walkers.length)giantSpawn();
+ for(const g of W.walkers){
+   // Wading on west until a stand-off line short of the city, then holding there and firing.
+   if(g.x>1350){const was=Math.sin(g.phase);g.phase+=g.speed/(20*GS)*TAU*dt;g.x+=Math.sin(g.yaw)*g.speed*dt;g.z+=Math.cos(g.yaw)*g.speed*dt;
+     if(Math.sign(Math.sin(g.phase))!==Math.sign(was))warSound('boom',Math.hypot(g.x-cam.p[0],g.z-cam.p[2])*1.4);}
+   const pose=giantPose(g);
+   if((g.mg-=dt)<0){g.mg=warRand(3,7);g.burst=warRand(1.2,2.2);g.mgAt=giantTarget(g);}
+   if(g.burst>0&&g.mgAt){g.burst-=dt;const T=g.mgAt;if(Math.random()<dt*16){const from=pose.mg,to=add(T,[warRand(-12,12),0,warRand(-12,12)]),d=length(sub(to,from));
+     S.bullets.push({p:from.slice(),v:mul(unit(sub(to,from)),520),age:0,life:d/520,ink:'ffd27a',drop:0});}
+     if(Math.random()<dt*3)warBoom(T[0]+warRand(-15,15),T[2]+warRand(-15,15),.3);}
+   if((g.gun-=dt)<0){g.gun=warRand(6,12);const T=giantTarget(g);if(T){g.aim=T;const pz=giantPose(g),m=pz.muzzle,time=warRand(1.4,2);
+     S.shells.push({p:m.slice(),v:[(T[0]-m[0])/time,(T[1]-m[1])/time+4.9*time,(T[2]-m[2])/time],age:0,trail:[]});
+     S.booms.push({p:m,age:0,scale:.9,air:true,wet:false});warSound('big',length(sub(m,cam.p)));}}
+ }
+}
+function giantDraw(){
+ const W=giants;if(!W.meshes)W.meshes=giantMeshes();const M=W.meshes;
+ const vis=p=>{const d=dot(sub(p,cam.p),cam.f);return d>-80&&d<4200;};
+ for(const g of W.walkers){const q=giantPose(g);if(!vis(q.P))continue;
+   objectDraw(M.body,q.P,gsB(q.B));for(const L of q.legs){objectDraw(M.thigh,L.hip,gsB(L.tB));objectDraw(M.shin,L.knee,gsB(L.sB));}
+   for(const A of q.arms){objectDraw(M.upper,A.sh,gsB(A.uB));if(A.s>0)objectDraw(M.cannon,A.el,gsB(q.cB));else objectDraw(M.claw,A.el,gsB(basis(g.yaw,.5+.2*Math.sin(g.phase),0)));}}
+ if(!W.wrecks)W.wrecks=giantWrecks();
+ for(const w of W.wrecks){if(!vis(w.p))continue;for(const [m,p,B] of w.parts)objectDraw(M[m],p,gsB(B));}
+}
+// Two giants brought down in the streets: one on its side with an arm torn off, one face down with its legs splayed.
+function giantWrecks(){
+ const spots=[];
+ for(let k=0;k<3000&&spots.length<2;k++){const town=k<2000,x=town?warRand(-550,1010):warRand(1010,1700),z=warRand(-1750,750),g=ground(x,z),R=town?40:55;
+   if(g<9||solidAt(x,z,R)||solidAt(x+R,z,R*.6)||solidAt(x-R,z,R*.6)||solidAt(x,z+R,R*.6)||solidAt(x,z-R,R*.6)||Math.hypot(x-aircraft.p[0],z-aircraft.p[2])<120||spots.some(s=>Math.hypot(s[0]-x,s[1]-z)<500))continue;spots.push([x,z]);}
+ return spots.map(([x,z],i)=>{const g=ground(x,z),yaw=hash(i,7,3)*TAU,f=[Math.sin(yaw),0,Math.cos(yaw)],r=[Math.cos(yaw),0,-Math.sin(yaw)],at=(a,b,h)=>[x+(r[0]*a+f[0]*b)*GS,g+h*GS,z+(r[2]*a+f[2]*b)*GS];
+   const parts=i===0?[
+     ['body',at(0,0,7),basis(yaw,-.15,1.45)],['thigh',at(-6,-9,3.2),basis(yaw+.3,1.55,0)],['shin',at(-6,-25,3),basis(yaw+.2,1.5,0)],
+     ['thigh',at(6,-8,3.2),basis(yaw-.4,1.4,.3)],['shin',at(10,-23,3),basis(yaw-.6,1.5,0)],['upper',at(-14,12,3),basis(yaw+1.2,1.5,.2)],['claw',at(-25,18,3),basis(yaw+1.4,1.55,0)],
+     ['upper',at(16,4,6),basis(yaw,.6,1.2)],['cannon',at(24,6,3),basis(yaw+.5,-.08,.2)]]:[
+     ['body',at(0,0,6),basis(yaw,1.35,.1)],['thigh',at(-8,-14,3.2),basis(yaw-.5,1.5,0)],['shin',at(-14,-28,3),basis(yaw-.7,1.5,0)],
+     ['thigh',at(8,-14,3.2),basis(yaw+.6,1.5,0)],['shin',at(15,-27,3),basis(yaw+.8,1.5,0)],['upper',at(-16,8,3),basis(yaw-1,1.5,0)],['claw',at(-24,20,3),basis(yaw-.8,1.5,0)],
+     ['cannon',at(18,14,3),basis(yaw+1.2,-.05,0)]];
+   return {p:[x,g,z],parts,fires:[at(3,4,12),at(-5,-6,8),at(20,6,5),at(-2,14,9)]};});
+}
+// Fire and smoke still pouring from the wrecks.
+function giantFX(){
+ for(const w of giants.wrecks||[])w.fires.forEach((f,k)=>{
+   for(let i=0;i<3;i++)sprite([f[0]+Math.sin(clock*7+i*2+k)*2,f[1]+i*2.6+Math.abs(Math.sin(clock*9+i+k))*2,f[2]],6.5-i*1.5,7.5-i*1.8,color(i?'ffb347':'e8603c'),.9-.2*i);
+   for(let i=0;i<7;i++){const a=(clock*.12+i/7+k*.31)%1,h=a*140,r=8+a*34;sprite([f[0]+a*40*Math.sin(k),f[1]+h,f[2]+a*28],r,r*.85,color(i%2?'3b3539':'4a4246'),(1-a)*.7*Math.min(1,a*6),.9,i+k);}
+ });
 }
 
 function drawEnemies(){
