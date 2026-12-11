@@ -13358,7 +13358,51 @@ function stepBattle(dt){
  if(battle.tickets[1]<=0)endBattle('VICTORY');
  else if(battle.tickets[0]<=0)endBattle('DEFEAT');
 }
-// AI against AI: a visible tracer whose hit is decided when it is fired, by range and luck.
+// The AI fires what the player fires: a tank or boat its cannon shell, a jet its missile (a burst of cannon rounds up close), a helicopter its
+// rockets (a gun burst at aircraft or up close). Each round flies as the player's does and hits what it meets. AI_AIM is how far off the
+// gunners point, in metres of miss per metre of range: looser against the player, and with a poorer lead, so the fight stays fair.
+const AI_AIM={unit:.016,player:.03},aiTrails=[];
+function aiWeapon(u,t,dist){
+ if(u.kind==='armor'||u.kind==='gunboat')return {kind:'shell',v:420,n:1,life:5.9,dmg:1,k:1};
+ if(u.kind==='jet'?dist<420:t.air||dist<260)return {kind:'bullet',v:880,n:5,life:1.65,dmg:.16,k:.3};
+ return u.kind==='jet'?{kind:'missile',v:160,n:1,life:8,dmg:1,k:1}:{kind:'rocket',v:215,n:2,life:5,dmg:.45,k:.6};
+}
+function aiLaunch(u,t,from,vel,list){
+ const to=contactPoint(t),dist=length(sub(to,from)),w=aiWeapon(u,t,dist),pl=!!t.player,err=pl?AI_AIM.player:AI_AIM.unit;
+ const time=dist/(w.kind==='missile'?270:w.v),fire=u.variant?u.variant.fire:1,drop=w.kind==='shell'||w.kind==='rocket'?4.9*time*time:0;let first=null;
+ for(let k=0;k<w.n;k++){
+  const lead=madv(to,vel,time*(pl?.5+.4*random():.8+.2*random()));
+  const aim=add(lead,[(random()-.5)*2*dist*err,(random()-.5)*dist*err+drop,(random()-.5)*2*dist*err]),dir=unit(sub(aim,from));
+  const muzzle=madv(from,dir,u.radius*.52),tr=w.kind==='bullet'?null:{pts:[],shell:w.kind!=='missile',rocket:w.kind==='rocket',next:0,born:clock};if(tr)aiTrails.push(tr);
+  // The player's own muzzle effects: a cannon's smoke rolling forward, a missile's or rocket's back-blast.
+  if(tr&&length(sub(muzzle,cam.p))<1100){const side=unit(cross(dir,[0,1,0]));
+   if(w.kind==='shell'){for(let i=0;i<9;i++)motes.push({p:madv(madv(muzzle,dir,1+i*.6),side,(random()-.5)*2),v:add(mul(dir,6+random()*8),[(random()-.5)*6,2+random()*4,(random()-.5)*6]),age:0,life:1.6+random(),r:1.4+random()*1.2,kind:'smoke',seed:random()*6});if(!pl)burstCombat(muzzle,2.4);}
+   else for(let i=0;i<3;i++)motes.push({p:muzzle.slice(),v:add(mul(dir,-(9+random()*9)),[(random()-.5)*4,1+random()*3,(random()-.5)*4]),age:0,life:.9+random()*.6,r:1.2+random(),kind:'smoke',seed:random()*6});}
+  list.push({sim:true,tr,kind:w.kind,p:muzzle,dir,v:w.v,age:0,wait:k*(w.kind==='bullet'?.07:.25),life:w.life,team:u.team,target:t,dmg:w.dmg*fire,k:w.k,mg:w.kind==='bullet'});
+  first=first||aim;
+ }
+ return first;
+}
+// One step of flight, the player's own rules: a missile gathers speed and steers on its target, a shell or rocket falls, a bullet flies straight.
+function aiRoundMove(s,dt,goal,guide){
+ if(s.kind==='missile'){s.v=approach(s.v,322,2.9,dt);if(goal&&s.age<10)s.dir=unit(lerpV(s.dir,unit(sub(goal,s.p)),1-Math.exp(-guide*dt)));}
+ else if(s.kind!=='bullet')s.dir=unit([s.dir[0]*s.v,s.dir[1]*s.v-9.8*dt,s.dir[2]*s.v]);
+ s.p=madv(s.p,s.dir,s.v*dt);
+ if(s.tr&&s.age>=s.tr.next){s.tr.next=s.age+.035;s.tr.pts.push({p:s.p.slice(),t:clock});}
+}
+// A round fired at another unit: it strikes the first vehicle of the other side it crosses, a building, or the ground.
+function aiRoundStep(s,i,dt){
+ if(s.wait>0){s.wait-=dt;return;}
+ const old=s.p,small=s.kind==='bullet',t=s.target;s.age+=dt;aiRoundMove(s,dt,t&&t.hp&&!t.player?contactPoint(t):null,2.2);
+ let struck=null,at=Infinity;
+ for(const e of s.team===0?enemies:allies){if(!e.hp)continue;const h=sphereEntry(sub(old,[e.prev[0],e.prev[1]+e.height,e.prev[2]]),sub(s.p,contactPoint(e)),e.radius);if(h<at){struck=e;at=h;}}
+ const wall=segBuilding(old,s.p);
+ if(wall&&wall.t<=at){const q=lerpV(old,s.p,wall.t);strikeBuilding(wall.b,q,small?.12:.5);burstCombat(q,small?2:5);aiShots.splice(i,1);return;}
+ if(struck){const q=lerpV(old,s.p,at);damageContact(struck,q,s.dmg,s.team?2:1);burstCombat(q,small?2:4);if(!small&&s.kind!=='shell')sndBlast(q);aiShots.splice(i,1);return;}
+ if(s.age>s.life||s.p[1]<floorAt(s.p[0],s.p[2])+.45){
+  if(s.age<=s.life){if(small)burstCombat(s.p,2);else{hit(s.p,ground(s.p[0],s.p[2])<0);if(s.kind!=='shell')sndBlast(s.p);}}
+  aiShots.splice(i,1);}
+}
 function aiFire(dt){
  if(battle.on&&!battle.over&&!netClient())for(const list of [allies,enemies])for(const u of list){
    if(!u.hp||!u.ai||u.net||clock<u.fireAt||!u.target||u.target.player||!u.target.hp)continue;
@@ -13366,12 +13410,13 @@ function aiFire(dt){
    const from=contactPoint(u),to=contactPoint(u.target),dist=length(sub(to,from));
    if(dist>u.range*1.15){u.fireAt=clock+.8;continue;}
    if(!openSight(from,to)){u.fireAt=clock+1.2;continue;}
-   const sure=random()<clamp(.9-dist/1300,.15,.85),aim=sure?to:add(to,[(random()-.5)*16,(random()-.3)*7,(random()-.5)*16]);
+   let vel=mul(sub(u.target.p,u.target.prev),1/Math.max(dt,.004));if(length(vel)>400)vel=[0,0,0];
+   const aim=aiLaunch(u,u.target,from,vel,aiShots);
    if(net.host&&net.fx.length<60)net.fx.push([from.map(nR1),aim.map(nR1),u.team]);
-   aiShots.push({p:from,to:aim,dir:unit(sub(aim,from)),dist:length(sub(aim,from)),travel:0,target:u.target,sure,team:u.team,dmg:(u.kind==='armor'||u.kind==='gunboat'?1:.65)*u.variant.fire});sndReport(from,u.kind==='armor'||u.kind==='gunboat');
+   sndReport(from,u.kind==='armor'||u.kind==='gunboat');
    u.fireAt=clock+(u.kind==='jet'?2.6:u.kind==='heli'?3.2:5)*(u.mods.crew<u.mods.crewMax?1.4:1)+random()*3;
  }
- for(let i=aiShots.length-1;i>=0;i--){const s=aiShots[i];s.travel+=560*dt;s.p=madv(s.to,s.dir,Math.min(0,s.travel-s.dist));
+ for(let i=aiShots.length-1;i>=0;i--){const s=aiShots[i];if(s.sim){aiRoundStep(s,i,dt);continue;}s.travel+=560*dt;s.p=madv(s.to,s.dir,Math.min(0,s.travel-s.dist));
    if(s.travel<s.dist)continue;aiShots.splice(i,1);
    if(s.sure&&s.target.hp&&!s.target.player)damageContact(s.target,s.to,s.dmg,s.team?2:1);else burstCombat(s.to,3);}
 }
@@ -13529,7 +13574,7 @@ function launchEnemyBolt(){if(clock<(combat.decoyUntil||0))return;
  }
  if(!attacker)return;
  const from=contactPoint(attacker),direction=unit(sub(aircraft.p,from));
- enemyBolts.push({p:madv(from,direction,attacker.radius*.52),dir:direction,age:0,mg:attacker.kind!=='armor'&&attacker.kind!=='gunboat'});
+ aiLaunch(attacker,PLAYER,from,mul(body.f,aircraft.speed||0),enemyBolts);
  const tune=boltTune();attacker.next=clock+(attacker.air?tune.air:tune.ground)+attacker.id*.33;combat.nextBolt=clock+tune.gap;combat.bolts++;say('warn');
  burstCombat(from,3.3);
 }
@@ -13537,6 +13582,10 @@ function launchEnemyBolt(){if(clock<(combat.decoyUntil||0))return;
 function stepCombat(dt,previousPlayer){
  netStep();
  for(const list of [enemies,allies])for(const e of list){e.prev=e.p;if(e.hp){updateContact(e,clock);
+   // The AI's tanks throw up the same dust as the player's when they drive over dry ground.
+   if(e.kind==='armor'&&!(e.disembark&&e.disembark.drop)){const mv=sub(e.p,e.prev),sp=length(mv)/Math.max(dt,.004);
+     if(sp>.8&&sp<90&&ground(e.p[0],e.p[2])>.4&&random()<sat(sp/22)*.9&&length(sub(e.p,cam.p))<700){const f=unit(mv),s=random()<.5?-1:1,x=e.p[0]-f[0]*4.4+f[2]*s*2.3,z=e.p[2]-f[2]*4.4-f[0]*s*2.3;
+       motes.push({p:[x,floorAt(x,z)+.3,z],v:[(random()-.5)*3-1.2,2+random()*3,(random()-.5)*3],age:0,life:1.6+random()*1.4,r:1.1+random()*1.1,kind:'dust',seed:random()*6});}}
    if(e.mods){
      if(length(sub(e.p,cam.p))<650)moduleSmoke(e.mods,e.p,e.B,dt,e.kind==='gunboat'?(KITS.boat[e.variant.id]||KITS.boat.heron).cam:1);
      if(e.mods.fire){e.mods.fire-=dt;if(clock>(e.burnAt||0)){e.burnAt=clock+2.2;damageContact(e,contactPoint(e),.3,e.fireBy||0);}if(e.mods&&e.mods.fire<=0)e.mods.fire=0;}
@@ -13552,21 +13601,22 @@ function stepCombat(dt,previousPlayer){
  launchEnemyBolt();aiFire(dt);stepBattle(dt);stepCollisions(dt,previousPlayer);
  if(JET&&raid.hp&&!battle.over&&armTurbo()>1)stepTurboPass(previousPlayer);
  for(let i=enemyBolts.length-1;i>=0;i--){
-   const b=enemyBolts[i],old=b.p;b.age+=dt;
+   const b=enemyBolts[i],old=b.p;if(b.wait>0){b.wait-=dt;continue;}b.age+=dt;
    // Fast driving shakes off the homing bolts.
    const tune=boltTune(),focus=tune.focus;
    // A cloaked, blinked-away or flare-decoyed target gives the bolt nothing to steer on.
    if(!b.rolled&&SK()==='gunship'&&length(sub(aircraft.p,b.p))<160){b.rolled=true;if(random()<.5){b.lost=true;flares();}}
-   if(!b.lost&&!hidden())b.dir=unit(lerpV(b.dir,unit(sub(aircraft.p,b.p)),1-Math.exp(-.85*focus*dt)));
-   b.p=madv(b.p,b.dir,tune.speed*dt);
+   if(b.sim)aiRoundMove(b,dt,!b.lost&&!hidden()?aircraft.p:null,.9*focus);
+   else{if(!b.lost&&!hidden())b.dir=unit(lerpV(b.dir,unit(sub(aircraft.p,b.p)),1-Math.exp(-.85*focus*dt)));
+   b.p=madv(b.p,b.dir,tune.speed*dt);}
    // One that passes close without hitting cracks by and jolts the crew.
    {const gap=length(sub(b.p,aircraft.p));if(!b.whiz&&raid.hp&&b.gap<tune.radius*3+16&&gap>b.gap){b.whiz=true;whiz();kick(.5,.3,.6);say('near');}b.gap=gap;}
    const wall=segBuilding(old,b.p);if(wall){const q=lerpV(old,b.p,wall.t);strikeBuilding(wall.b,q,.5);burstCombat(q,5);enemyBolts.splice(i,1);continue;}
-   if(b.age>5.9||b.p[1]<floorAt(b.p[0],b.p[2])+.45){if(b.age<5.9)hit(b.p,ground(b.p[0],b.p[2])<0);enemyBolts.splice(i,1);continue;}
+   if(b.age>(b.life||5.9)||b.p[1]<floorAt(b.p[0],b.p[2])+.45){if(b.age<(b.life||5.9)){hit(b.p,ground(b.p[0],b.p[2])<0);if(b.kind==='missile'||b.kind==='rocket')sndBlast(b.p);}enemyBolts.splice(i,1);continue;}
    if(sphereEntry(sub(old,previousPlayer),sub(b.p,aircraft.p),tune.radius)===Infinity)continue;
    enemyBolts.splice(i,1);
    if(clock<combat.recoverAt||!raid.hp||clock<raid.respawn+1.5){burstCombat(b.p,4);continue;}
-   feel.from=madv(aircraft.p,b.dir,-300);const what=playerHit(b.p,tune.damage);burstCombat(b.p,5);combat.shield=Math.max(0,combat.shield-23);combat.hitAt=clock;combat.strikes++;if(!(b.mg&&sndBulletHit()))sfx('impact');
+   feel.from=madv(aircraft.p,b.dir,-300);const what=playerHit(b.p,tune.damage*(b.k||1));burstCombat(b.p,b.mg?2.5:5);combat.shield=Math.max(0,combat.shield-23*(b.k||1));combat.hitAt=clock;combat.strikes++;if(!(b.mg&&sndBulletHit())&&!((b.kind==='missile'||b.kind==='rocket')&&sndBlast(b.p)))sfx('impact');
    if(combat.shield===0){combat.recoverAt=clock+3.4;notifyCombat(what||'SHIELD RECHARGING');}
    else notifyCombat(what||'SHIELD HIT');
  }
@@ -13591,8 +13641,9 @@ function drawCombatFX(){raidFX();
  }
  for(const z of battle.on?battle.zones:[]){const c=color(z.owner===0?'7fb6e8':z.owner===1?'ee846f':'e4ddc8');groundRing({p:z.p,wet:battle.sea,seed:0},z.r,2.4,c,.55);groundRing({p:z.p,wet:battle.sea,seed:1},z.r*Math.abs(z.prog),1.6,c,.35);}
  if(battle.on)battle.baseP.forEach((p,t)=>{const c=color(t?'ee846f':'7fb6e8');groundRing({p,wet:battle.sea,seed:2+t},90,3.2,c,.7);groundRing({p,wet:battle.sea,seed:4+t},60,1.6,c,.4);});
- for(const s of aiShots){const tint=color(s.team===0?'a8d8ff':'ff9a7a');band(madv(s.p,s.dir,-18),s.p,.25,.5,tint,.1,.95);}
+ for(const s of aiShots){if(s.sim){if(s.kind==='bullet'&&!(s.wait>0))band(madv(s.p,s.dir,-27),s.p,.42,.85,color(s.team===0?'ffcd73':'ff9a7a'),.2,1);continue;}const tint=color(s.team===0?'a8d8ff':'ff9a7a');band(madv(s.p,s.dir,-18),s.p,.25,.5,tint,.1,.95);}
  for(const b of enemyBolts){
+   if(b.sim){if(b.wait>0)continue;if(b.kind==='bullet')band(madv(b.p,b.dir,-27),b.p,.42,.85,color('ff9a7a'),.2,1);else sprite(b.p,1.7,1.7,color('f06881'),.55,1);continue;}
    const tint=color('f06881');band(madv(b.p,b.dir,-26),b.p,.52,1.35,tint,.04,.88);
    sprite(b.p,2.4,2.4,tint,.9,1);sprite(b.p,1.0,1.0,color('ffe4bd'),1);
  }
@@ -15333,6 +15384,19 @@ function drawFX(){
      else{coneFlame(madv(m.p,m.dir,-1.68),B,6.2,.72,1);sprite(m.p,1.06,1.06,color('fff3bd'));}
    }
  }
+ // The AI's smoke trails, drawn as the player's are; each lingers after its round is gone and is dropped once it has faded.
+ for(let k=aiTrails.length-1;k>=0;k--){const T=aiTrails[k],life=T.rocket?1.5:T.shell?.8:2.6,P=T.pts;
+   while(P.length&&clock-P[0].t>life)P.shift();if(!P.length&&(T.next>0||clock-T.born>3||clock<T.born)){aiTrails.splice(k,1);continue;}
+   for(let i=1;i<P.length;i++){const e=P[i-1],f=P[i],t=clock-f.t,lift=(v,age)=>[v.p[0]-age*1.5,v.p[1]+age*1.9,v.p[2]+age*.4];
+     const width=Math.max((T.shell?.2:.53)+t*1.28,length(sub(f.p,cam.p))*cam.tan/size.h);
+     band(lift(e,clock-e.t),lift(f,t),width,width,color(t<.29?'f9dfb5':'c8bbc0'),(T.shell?.6:.87)*(1-t/life));}
+ }
+ // The AI's shells, rockets and missiles: the player's own meshes and flames.
+ for(const list of [aiShots,enemyBolts])for(const m of list){if(!m.sim||m.kind==='bullet'||m.wait>0)continue;
+   const B=basis(Math.atan2(m.dir[0],m.dir[2]),Math.asin(clamp(m.dir[1],-1,1)),0),round=m.kind==='shell';use('object');objectDraw(round?shellMesh:missileMesh,m.p,B);
+   if(round){band(madv(m.p,m.dir,-14),m.p,.12,.42,color('ffcd73'),.05,1);sprite(m.p,.9,.9,color('fff3bd'));}
+   else{coneFlame(madv(m.p,m.dir,-1.68),B,6.2,.72,1);sprite(m.p,1.06,1.06,color('fff3bd'));}
+ }
  drawNukes();
  if(a.blinkFx&&clock-a.blinkFx.t<.4){const t=(clock-a.blinkFx.t)/.4,c=color('b9c6ff');band(a.blinkFx.from,a.blinkFx.to,2.2*(1-t),.3,c,.7*(1-t),.15*(1-t));sprite(a.blinkFx.from,7*(1-t),7*(1-t),c,.8*(1-t));sprite(a.blinkFx.to,5*t+2,5*t+2,color('eef2ff'),.8*(1-t));}
  for(const b of impacts){const t=b.age,p=b.p;
@@ -16869,7 +16933,7 @@ const SND_C=340,SND_KIND={
  gunboat:{range:600,ref:65,roar:[160,1.4],osc:[27,.55,'sawtooth'],two:[54.4,.2,'square'],chop:[9,.6,'square']},
  zep:{range:950,ref:120,roar:[120,.5],osc:[52,.16,'triangle'],two:[54.6,.14,'triangle'],chop:[7,.3,'sine']},
  beast:{range:800,ref:90,roar:[900,.8],osc:[120,.03,'sine'],two:[0,0,'sine'],chop:[5,.8,'sine']}};
-const snd3={hitAt:0,hitLast:-1,turret:null,seek:null,passAt:new WeakMap(),passNext:0,bus:null,own:null,voices:[],track:new WeakMap(),sub:1,mach:false,wind:null,fire:null,tread:null,whiz:new WeakSet(),whizAt:0,reportAt:0,ships:null,stats:{}};
+const snd3={blastAt:0,hitAt:0,hitLast:-1,turret:null,seek:null,passAt:new WeakMap(),passNext:0,bus:null,own:null,voices:[],track:new WeakMap(),sub:1,mach:false,wind:null,fire:null,tread:null,whiz:new WeakSet(),whizAt:0,reportAt:0,ships:null,stats:{}};
 // Every model has a voice of its own, worked out from what it is: a heavy one sits lower and has more body, a fast one runs higher, a big
 // one carries further; and a few have a trait that numbers do not tell (wheels and no tracks, two rotors one over the other, propellers on a
 // jet-class gunship, a stealth helicopter that is hard to hear).
@@ -16961,11 +17025,14 @@ function sndFlyby(e){
  if(ac.createStereoPanner){const pn=ac.createStereoPanner();pn.pan.value=clamp(dot(c,cam.r)/Math.max(60,dca),-1,1)*.6;g.connect(pn);out=pn;}
  s.connect(g);out.connect(sound.master);s.onended=()=>{s.disconnect();g.disconnect();if(out!==g)out.disconnect();};s.start(t,Math.max(0,JET_PEAK-tca));
 }
-// A missile, rocket or bomb going off at p: the recording, late and duller with distance. False while the recording is not ready.
+// A missile going off close to the player's tank: the recording, heard only from inside a tank and only within SND_BLAST_NEAR metres. False
+// everywhere else, so the caller keeps the sound it had.
+const SND_BLAST_NEAR=160;
 function sndBlast(p){
- if(!sound.enabled||!sound.ac||!sound.blast)return false;const d=length(sub(p,cam.p));snd3.stats.blasts=(snd3.stats.blasts||0)+1;if(d>2600)return true;
+ if(!sound.enabled||!sound.ac||!sound.blast||!engaged||!TANK||BOAT)return false;const d=length(sub(p,aircraft.p));if(d>SND_BLAST_NEAR)return false;
+ if(clock<snd3.blastAt)return true;snd3.blastAt=clock+.3;snd3.stats.blasts=(snd3.stats.blasts||0)+1;
  const ac=sound.ac,t=ac.currentTime+Math.min(5,d/SND_C),s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=sound.blast;s.playbackRate.value=.9+Math.random()*.2;
- f.type='lowpass';f.frequency.value=200+9000/(1+d/250);g.gain.value=1.8*300/(300+d);let out=g;
+ f.type='lowpass';f.frequency.value=200+9000/(1+d/250);g.gain.value=2*90/(90+d);let out=g;
  if(ac.createStereoPanner){const pn=ac.createStereoPanner();pn.pan.value=clamp(dot(sub(p,cam.p),cam.r)/Math.max(40,d),-1,1)*.75;g.connect(pn);out=pn;}
  s.connect(f).connect(g);out.connect(sound.master);s.onended=()=>{s.disconnect();f.disconnect();g.disconnect();if(out!==g)out.disconnect();};s.start(t);return true;
 }
