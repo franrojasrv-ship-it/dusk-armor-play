@@ -9780,7 +9780,8 @@ function drawEnemies(){
 
 const enemies=[],enemyBolts=[],combatBursts=[];
 const radarRange=1450,lockRange=1600;
-const combat={lock:null,shield:100,started:0,hitAt:-9,recoverAt:0,nextBolt:0,
+const LOCK_TIME=2;
+const combat={lock:null,track:null,lockT:0,shield:100,started:0,hitAt:-9,recoverAt:0,nextBolt:0,
  defeats:0,hits:0,bolts:0,strikes:0,notice:'',noticeUntil:0};
 const enemyTypes={
  croc:{name:'Bombardino Crocodrilo',hp:1,height:.6,range:710,radius:19,air:true},
@@ -12586,7 +12587,7 @@ function findCombatLock(){
    const pitch=Math.abs(Math.atan2(d[1],Math.hypot(d[0],d[2]))-aircraft.aimPitch);
    const width=rear?.70:JET?(e.air?.23:.31):e.air?.24:.27,height=rear?.65:view===0?(JET?.76:3):JET?(e.air?.22:.52):.3;
    if(heading>width||pitch>height)continue;
-   const score=heading/width+.64*pitch/height+.19*range/lockRange;
+   const score=(heading/width+.64*pitch/height+.19*range/lockRange)*(e===combat.track?.25:1);
    if(score<best&&openSight(aircraft.p,point)){selected=e;best=score;}
  }
  return selected;
@@ -12692,7 +12693,11 @@ function stepCombat(dt,previousPlayer){
    }}else if(e.fall)stepFall(e,dt);else if(e.kind==='armor'&&random()<dt*3)puff([e.p[0]+(random()-.5)*3,e.p[1]+1.5,e.p[2]+(random()-.5)*3],2.2);}
  for(let i=combatBursts.length-1;i>=0;i--){const b=combatBursts[i];b.age+=dt;if(b.age>1.18)combatBursts.splice(i,1);}
  if(!engaged)return;
- combat.lock=TANK||SK()==='gunship'?null:findCombatLock();launchEnemyBolt();aiFire(dt);stepBattle(dt);stepCollisions(dt,previousPlayer);
+ // Locking on takes time: the seeker has to hold the same target for LOCK_TIME before the missiles will follow it.
+ {const c=TANK||SK()==='gunship'?null:findCombatLock();
+  if(c!==combat.track){combat.track=c;combat.lockT=0;}else if(c){const was=combat.lockT<LOCK_TIME;combat.lockT=Math.min(LOCK_TIME,combat.lockT+dt);if(was&&combat.lockT>=LOCK_TIME){try{tone(1480,.11,.05,'square');}catch{}}}
+  combat.lock=c&&combat.lockT>=LOCK_TIME?c:null;}
+ launchEnemyBolt();aiFire(dt);stepBattle(dt);stepCollisions(dt,previousPlayer);
  if(JET&&raid.hp&&!battle.over&&armTurbo()>1)stepTurboPass(previousPlayer);
  for(let i=enemyBolts.length-1;i>=0;i--){
    const b=enemyBolts[i],old=b.p;b.age+=dt;
@@ -13500,7 +13505,7 @@ function fireJet(){
  if(!ready||!raid.hp)return;engage();let rail=-1;for(let j=0;j<4;j++){const i=(nextRail+j)%4;if(reload[i]<=clock){rail=i;break;}}
  if(modF(playerMods,'weapons',1,0)===0){notifyCombat('PYLONS DESTROYED');return;}
  if(rail<0)return;nextRail=(rail+1)%4;reload[rail]=clock+playerReload();
- const a=aircraft,p=flightRail(rail),target=findCombatLock();
+ const a=aircraft,p=flightRail(rail),target=combat.lock&&combat.lock.hp?combat.lock:null;
  const forward=[Math.sin(a.yaw),0,Math.cos(a.yaw)];
  let dir=body.f.slice();
  if(target)dir=unit(lerpV(body.f,unit(sub(contactPoint(target),p)),cobraRearAssist()?.95:.64));
@@ -13670,7 +13675,7 @@ function fireHeli(){
  if(!ready||!raid.hp)return;engage();let rail=-1;for(let j=0;j<4;j++){const i=(nextRail+j)%4;if(reload[i]<=clock){rail=i;break;}}
  if(modF(playerMods,'weapons',1,0)===0){notifyCombat('PYLONS DESTROYED');return;}
  if(rail<0)return;nextRail=(rail+1)%4;reload[rail]=clock+playerReload();
- const p=flightRail(rail),target=findCombatLock();
+ const p=flightRail(rail),target=combat.lock&&combat.lock.hp?combat.lock:null;
  let dir=unit(lerpV(body.f,gunB.f,.6));if(target)dir=unit(lerpV(dir,unit(sub(contactPoint(target),p)),.7));
  aircraft.revealUntil=clock+1.6;shots.push({p,dir,target,v:Math.max(0,aircraft.speed)+60,age:0,trail:[],sample:0,seed:random()*30,dmg:.85*VEH().fire*HERO().fire});
  raid.gunFlash=clock;burstCombat(p,2.2);qaStats.fired++;updateStores();playShot();say('fire');
@@ -13746,7 +13751,7 @@ function armFire(){
    beams.push({a:from,b:end,t:clock});if(ground)hit(end,floorAt(end[0],end[2])<=0&&end[1]<1);burstCombat(end,20);
    a.recoil=1;a.speed-=3*Math.sign(Math.cos(a.turret-a.yaw));kick(2.2,.7,.5);raid.gunFlash=clock;qaStats.fired++;playShot();say('fire');
  }else if(k==='pods'){
-   if(a.pod>0||reload.some(x=>x>clock))return true;reload.fill(clock+rl);a.pod=8;a.podNext=clock;a.podLock=findCombatLock();say('fire');
+   if(a.pod>0||reload.some(x=>x>clock))return true;reload.fill(clock+rl);a.pod=8;a.podNext=clock;a.podLock=combat.lock&&combat.lock.hp?combat.lock:null;say('fire');
  }else if(k==='turbo'){
    if(clock<(a.turboReady||0)){notifyCombat('TURBO COOLING');return true;}
    turboHits=new WeakSet();
@@ -14590,14 +14595,19 @@ function combatOverlay(){
    if(!p||p[0]<10||p[0]>W-10||p[1]<25||p[1]>H*(1-.275*cam.panel)-15||!openSight(cam.p,target))continue;
    if(cam.sight>.5&&Math.hypot(p[0]-W/2,p[1]-H/2)>sightRadius(W,H)-8)continue;
    const [x,y]=p,locked=e===combat.lock,c=locked?lockInk:threatInk;
-   const r=Math.round(clamp(e.radius*focal/dot(rel,cam.f)*.81+2,locked?8:4,24));
-   const k=locked?5:3;
-   for(const sx of [-1,1])for(const sy of [-1,1]){
+   const r=Math.round(clamp(e.radius*focal/dot(rel,cam.f)*.81+2,locked||e===combat.track?8:4,24));
+   const k=locked?5:3,seek=e===combat.track;
+   if(seek){
+     // The seeker's mark: a square on the target and a diamond that closes on it while the lock builds, until its points sit on the middle of the square's sides.
+     const q=clamp(combat.lockT/LOCK_TIME,0,1),R=Math.round(r*(2.5-1.5*q)),X=Math.round(x),Y=Math.round(y),sc=locked?lockInk:'#ffb36a';
+     for(const [a,b,cc,d] of [[-r,-r,r,-r],[r,-r,r,r],[r,r,-r,r],[-r,r,-r,-r]])line(g,X+a,Y+b,X+cc,Y+d,sc);
+     for(const [a,b,cc,d] of [[0,-R,R,0],[R,0,0,R],[0,R,-R,0],[-R,0,0,-R]])line(g,X+a,Y+b,X+cc,Y+d,sc);
+   }else for(const sx of [-1,1])for(const sy of [-1,1]){
      const xx=x+sx*r,yy=y+sy*r;
      line(g,xx,yy,xx-sx*k,yy,c);line(g,xx,yy,xx,yy-sy*k,c);
    }
-   if(e.kind!=='boss'&&(locked||distance<240)){
-     const label=locked?'LOCK '+e.name:e.name;
+   if(e.kind!=='boss'&&(seek||distance<240)){
+     const label=locked?'LOCK '+e.name:seek?'LOCKING '+e.name:e.name;
      rect(g,x-label.length*2-2,y-r-11,label.length*4+4,8,'#2d2830');
      txt(g,label,x,y-r-9,c,'center');
    }
