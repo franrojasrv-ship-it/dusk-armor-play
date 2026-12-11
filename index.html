@@ -99,6 +99,7 @@ footer{height:52px;justify-content:space-between;gap:12px;border-top:1px solid #
 #netPick{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:0;pointer-events:auto}#netPick button{height:28px;padding:0 9px;font-size:10px;letter-spacing:.08em;background:#20222ce0;color:#f3ddb2;border:1px solid #6d6064}#netPick button:hover{border-color:#e9c58f}#netStatus{display:block;flex-basis:100%;font-size:10px!important;line-height:1.5;margin-top:2px}#netStatus:empty{display:none}#netLobby{flex-basis:100%;display:grid;gap:2px;font-size:9px;letter-spacing:.06em;line-height:1.35;color:#d6cbb6}#netLobby:empty{display:none}#netLobby div{padding:3px 5px;background:#20222ce0;border-left:3px solid #6d6064}#netLobby div.ready{border-left-color:#8fd28a;color:#e9ffe2}#netLobby div b{color:#f3ddb2;font-weight:600}#netLobby div i{float:right;font-style:normal;color:#b9ad9c}#netLobby div.ready i{color:#8fd28a}#fly.netWait{filter:grayscale(.8);opacity:.75}
 #cover.netRoom{background:#10121a!important;pointer-events:auto}#cover.netRoom:before{display:none}
 #cover.netRoom #wtInfo,#cover.netRoom #flightSecret,#cover.netRoom #storyBtn,#cover.netRoom #battlePick.netLock,#cover.netRoom #mapPick.netLock{display:none!important}
+#wtInfo #netLobby{display:flex;flex-direction:column;gap:4px;margin:0 0 10px;font-size:10px;pointer-events:auto}#wtInfo #netLobby:before{content:attr(data-title);font-size:11px;letter-spacing:.16em;color:#ffe6b3;padding:0 0 5px;border-bottom:1px solid #4a4f5c;margin-bottom:2px}
 #cover.netRoom #wtGo{order:0}#cover.netRoom #netLobby{order:-1;width:min(520px,86vw);font-size:11px;gap:5px;margin-bottom:6px}
 #cover.netRoom #netLobby:before{content:attr(data-title);font-size:15px;letter-spacing:.2em;color:#ffe6b3;padding:2px 0 6px;border-bottom:1px solid #4a4f5c;margin-bottom:2px}
 #cover.netRoom #netLobby div{padding:7px 10px;border-left-width:4px}#netCode{width:70px;height:28px;box-sizing:border-box;padding:0 8px;font:inherit;font-size:13px;letter-spacing:.3em;text-transform:uppercase;text-align:center;color:inherit;background:#0008;border:1px solid #b9ad9c88;border-radius:3px}#netStatus{font-size:10px;letter-spacing:.14em;color:#ffd9a0}.netLock{opacity:.45;pointer-events:none!important}
@@ -6597,7 +6598,9 @@ function madRiverLevel(x,z){
  if(!madRiv){madRiv=new Map();for(const [j,i0,i1,L] of MAD_RIVER)for(let i=i0;i<=i1;i++)madRiv.set(j*4096+i,L/10);}
  return madRiv.get(Math.round(z/8)*4096+Math.round(x/8));
 }
-const SHAPES={normandy,iwo,city,stjames,madrid};
+// The menu's own place: a level airfield apron, with wooded hills a long way off.
+function garage(x,z,u,v,n2,n3){const r=Math.hypot(x,z),far=smooth(650,2600,r);H=20+far*(24+250*n2+70*n3);F=smooth(450,1300,r)*.5;}
+const SHAPES={normandy,iwo,city,stjames,madrid,garage};
 function makeHeights(y0,y1){
   const heights=new Uint16Array((y1-y0)*N),woods=new Uint8Array(heights.length),shape=SHAPES[MAP]||null;
   for(let j=y0;j<y1;j++){
@@ -9743,7 +9746,7 @@ function wallFX(){
 
 function drawEnemies(){
  if(!enemyModels)return;drawRaidModels();
- use('object');warModels();zepDraw();
+ use('object');garageDraw();warModels();zepDraw();
  for(const e of [...enemies,...allies]){
    if(e.kind==='boss')continue;const local=sub(e.p,cam.p),depth=dot(local,cam.f),extent=e.kind==='base'?48:e.kind==='gunboat'?40:29;
    if(depth< -extent||depth>2350||Math.abs(dot(local,cam.r))>Math.max(0,depth)*cam.tan*size.w/size.h+extent||
@@ -9841,7 +9844,7 @@ function aroundPlayer(n,r,k=0){const a=aircraft;return Array.from({length:n},(_,
 function initCombat(){
  resetSupply();supply.turn=0;
  battle.on=false;allies.length=0;aiShots.length=0;
- if(BATTLE){initBattle();return;}
+ if(BATTLE&&MAP!=='garage'){initBattle();return;}
  enemies.length=0;enemyBolts.length=0;combatBursts.length=0;
  // A patrol starts empty: the enemy arrives in waves (see stepWaves).
  Object.assign(waves,{n:0,nextAt:0,cameAt:0,left:0,k:0});
@@ -9895,6 +9898,7 @@ const MAPS={
  normandy:{name:'NORMANDY',card:'NORMANDY  /  6 JUNE 1944',land:[0,560],landYaw:Math.PI,sea:[0,1500],seaYaw:Math.PI,air:[0,2600],airYaw:Math.PI,minH:3.5,scrub:.03},
  iwo:{name:'IWO JIMA',card:'IWO JIMA  /  FEBRUARY 1945',land:[-246,-926],landYaw:-.96,sea:[548,-1483],seaYaw:-.96,air:[1613,-2229],airYaw:-.96,minH:6,scrub:.004},
  city:{name:'TEL AVIV',card:'TEL AVIV  /  CITY UNDER ATTACK',land:[-144,-232],landYaw:0,sea:[-1500,-300],seaYaw:Math.PI/2,air:[-2700,-300],airYaw:Math.PI/2,minH:9,scrub:.02},
+ garage:{name:'HANGAR',card:'',land:[0,0],landYaw:0,sea:[0,0],seaYaw:0,air:[0,0],airYaw:0,minH:5,scrub:0},
  madrid:{name:'MADRID · CENTRO',card:'MADRID / CENTRO',land:[0,0],landYaw:.4,air:[0,-510],airYaw:0,minH:8,scrub:.008},
  stjames:{name:'ST JAMES',card:'LITTLE ST JAMES  /  VIRGIN ISLANDS',land:[-450,60],landYaw:1.4,sea:[0,950],seaYaw:0,air:[0,2600],airYaw:Math.PI,minH:5,scrub:.012}
 };
@@ -9910,7 +9914,7 @@ function tintGround(x,z,rgb,soft=.85){
 function layWorld(){
  mapFires.length=0;cityParks.length=0;keep.p=null;keep.mesh=null;fallingBuildings.clear();sjTemple=null;
  if(MAP==='madrid'){buildings.length=0;villages.length=0;bGrid.clear();layMadrid();}
- else if(MAP==='iwo'||MAP==='city'||MAP==='stjames'){buildings.length=0;villages.length=0;bGrid.clear();if(BT){if(MAP==='iwo')layIwo();else if(MAP==='city')layCity();else layStJames();}}
+ else if(MAP==='iwo'||MAP==='city'||MAP==='stjames'||MAP==='garage'){buildings.length=0;villages.length=0;bGrid.clear();if(MAP==='garage')garagePave();else if(BT){if(MAP==='iwo')layIwo();else if(MAP==='city')layCity();else layStJames();}}
  else{layVillages();if(MAP==='normandy'&&BT)layNormandy();}
  layLocal();
 }
@@ -10417,14 +10421,17 @@ function drawMapIcons(){
  document.querySelectorAll('#mapPick button').forEach(b=>{const p=b.querySelector('canvas').getContext('2d');(art[b.dataset.map]||[]).forEach((row,y)=>[...row].forEach((c,x)=>{p.fillStyle=inks[c];p.fillRect(x,y,1,1);}));});
 }
 function updateMapUI(){updateInfo();
- document.querySelectorAll('#mapPick button').forEach(b=>{b.setAttribute('aria-checked',String(b.dataset.map===MAP));b.disabled=mapBusy;});
+ document.querySelectorAll('#mapPick button').forEach(b=>{b.setAttribute('aria-checked',String(b.dataset.map===(wantMap||MAP)));b.disabled=mapBusy;});
  document.querySelectorAll('#sidePick button').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.side===SIDE)));
  document.querySelectorAll('#heroPick button').forEach(b=>{b.hidden=!heroOk(b.dataset.hero);b.setAttribute('aria-checked',String(b.dataset.hero===heroId));});
 }
 // A new map: the same workers chart and bake it, then everything that stood on the old ground is laid out again.
-async function setMap(id){
+// The map picked in the menu. The world for it is built when the battle starts, not when it is picked.
+let wantMap=MAP;const GARAGE=(()=>{try{return !new URLSearchParams(location.search).get('map');}catch{return true;}})();if(GARAGE)MAP='garage';
+function pickMap(id){if(!Object.hasOwn(MAPS,id)||mapBusy||!ready||netClient()||engaged)return;wantMap=id;try{localStorage.setItem('dusk.map',id);}catch{}updateMapUI();if(net.on)netLobbyTick();}
+async function setMap(id,quiet=false){
  if(!Object.hasOwn(MAPS,id)||id===MAP||mapBusy||!ready)return;
- mapBusy=true;MAP=id;try{localStorage.setItem('dusk.map',id);}catch{}
+ mapBusy=true;MAP=id;if(!quiet){wantMap=id;try{localStorage.setItem('dusk.map',id);}catch{}}
  releaseAll();endCarrierOps();
  if(MAP==='madrid'){FRONT='land';if(BOAT){MODE='tank';modeFlags();loadBindings();drawBranding();}}
  resetPatrol();updateMapUI();
@@ -12293,7 +12300,7 @@ function netGot(m){
    case 'pd':netHurt(m);break;
    case 'kd':{const P=net.players.get(m.by);notifyCombat((P&&P.unit?P.unit.name:'PLAYER')+' DOWN');combat.defeats++;say('kill','ground',.35);break;}
    case 'hi':if(!net.host){net.on=true;net.id=nNum(m.id,2,NET_MAX);net.players.clear();net.started=!!m.started;net.go=engaged;net.ready=false;netUI();}break;
-   case 'ls':if(!net.host&&Array.isArray(m.list)){net.roster=m.list.slice(0,NET_MAX).map(r=>({id:nNum(r&&r.id,1,NET_MAX),side:r&&r.side==='empire'?'empire':'rebel',hero:String(r&&r.hero||'').slice(0,28),veh:String(r&&r.veh||'').slice(0,24),ready:!!(r&&r.ready)}));net.started=!!m.started;}break;
+   case 'ls':if(!net.host&&Array.isArray(m.list)){net.roster=m.list.slice(0,NET_MAX).map(r=>({id:nNum(r&&r.id,1,NET_MAX),side:r&&r.side==='empire'?'empire':'rebel',hero:String(r&&r.hero||'').slice(0,28),veh:String(r&&r.veh||'').slice(0,24),ready:!!(r&&r.ready)}));net.started=!!m.started;net.hostMap=Object.hasOwn(MAPS,m.map)?m.map:null;}break;
    case 'go':if(!net.host){net.started=true;if(net.ready&&!engaged){net.go=true;engage();}}break;
    case 'w':if(!net.host){net.world=m;netSetup();}break;
    case 's':if(!net.host)netSnapIn(m);break;
@@ -12309,18 +12316,20 @@ const netAllReady=()=>net.conns.every(c=>net.lobby.get(c.pid)?.ready);
 function netLobbyPress(){
  if(net.host){
    if(!netAllReady()){netStatus('ROOM '+net.code+'  /  WAITING FOR EVERYONE TO BE READY');return false;}
+   if(wantMap&&wantMap!==MAP){if(!mapBusy)setMap(wantMap).then(()=>{if(net.on&&net.host&&!engaged&&wantMap===MAP)$('fly').click();});return false;}
    net.started=net.go=true;netSend({t:'go'});netLobbyOut();return true;
  }
  if(net.started){net.go=true;return true;}
  net.ready=!net.ready;netLobbyTick();return false;
 }
-function netLobbyOut(){netSend({t:'ls',list:netRoster(),started:net.started});}
+function netLobbyOut(){netSend({t:'ls',list:netRoster(),started:net.started,map:wantMap||MAP});}
 function netLobbyUI(){
  const box=$('netLobby'),fly=$('fly');if(!box)return;
  if(!net.on){$('cover').classList.remove('netRoom');if(box.parentNode!==$('netPick'))$('netPick').append(box);if(box.firstChild){box.textContent='';fly.classList.remove('netWait');$('flyText').textContent='To battle';}return;}
- const room=!engaged,cover=$('cover'),home=room&&$('wtGo')?$('wtGo'):$('netPick');cover.classList.toggle('netRoom',room);
- if(box.parentNode!==home){if(home.id==='wtGo')fly.after(box);else home.append(box);}
- box.dataset.title='ONLINE LOBBY  /  ROOM '+net.code;
+ const room=!engaged,cover=$('cover'),home=room&&$('wtInfo')?$('wtInfo'):$('netPick');
+ if(box.parentNode!==home){if(home.id==='wtInfo')home.prepend(box);else home.append(box);}
+ if(!engaged&&!mapBusy&&net.go&&ready)engage();
+ box.dataset.title='ROOM '+net.code+'  /  '+MAPS[net.host?wantMap||MAP:net.hostMap||MAP].name;
  const rows=netRoster();box.textContent='';
  for(const r of rows){const d=document.createElement('div'),b=document.createElement('b'),s=document.createElement('i');
    b.textContent='P'+r.id+(r.id===1?' HOST':'')+(r.id===net.id?' (YOU)':'');s.textContent=r.ready?'READY':'CHOOSING';
@@ -13341,6 +13350,9 @@ function engage(){
  if(engaged||!ready||mapBusy)return;
  // In a room nobody rolls out until the host starts the game.
  if(net.on&&!net.go)return;
+ // The chosen map is built now, and the battle opens as soon as it is ready.
+ if(wantMap&&wantMap!==MAP&&!netClient()){setMap(wantMap).then(()=>{if(wantMap===MAP)engage();});return;}
+ if(netClient()&&net.world&&net.world.map!==MAP||MAP==='garage')return;
  engaged=true;combat.started=clock;if(MAP==='city')giants.walkers=[];if(BATTLE&&MAP==='city'&&battle.on&&!battle.sea&&battle.side!==SIDE)initBattle();if(netClient()&&net.appliedSide!==SIDE)netApplyWorld();notifyCombat(TANK?'NO LOCK  /  LEAD AND RANGE YOUR SHOTS':'AIM AT A CONTACT TO LOCK');
  luisIdleAt=clock+35;
  // The first start also turns the score on; N or the header button mutes it again.
@@ -13367,7 +13379,7 @@ function steer(clientX,clientY){
  if(!ready)return;const rect=world.getBoundingClientRect();steering.x=clamp((clientX-rect.left)/rect.width*2-1,-1,1);steering.y=clamp((clientY-rect.top)/rect.height*2-1,-1,1);piloted=true;
  if(engaged&&heroId==='luis')luisIdleAt=clock+35;
 }
-function simulate(dt){if(engaged&&!raid.hp&&raid.deathAt){simulateWreck(dt);stepCine();return;}const previous=aircraft.p;if(BOAT)simulateBoat(dt);else if(TANK)simulateTank(dt);else if(HELI)simulateHeli(dt);else if(SK()==='gunship'&&!piloting())simulateGunship(dt);else simulateJet(dt);stepRepair();stepFire(dt);stepHero(dt);stepSupply(dt,previous);stepCine();}
+function simulate(dt){if(MAP==='garage'){garagePose();return;}if(engaged&&!raid.hp&&raid.deathAt){simulateWreck(dt);stepCine();return;}const previous=aircraft.p;if(BOAT)simulateBoat(dt);else if(TANK)simulateTank(dt);else if(HELI)simulateHeli(dt);else if(SK()==='gunship'&&!piloting())simulateGunship(dt);else simulateJet(dt);stepRepair();stepFire(dt);stepHero(dt);stepSupply(dt,previous);stepCine();}
 function startCobra(){
  const a=aircraft;
  if(!engaged||!raid.hp||a.cobra||a.spin>=0)return;
@@ -16196,6 +16208,13 @@ function startGun(touch=false){
 }
 world.addEventListener('contextmenu',e=>e.preventDefault());
 world.addEventListener('mousemove',e=>{if(!e.sourceCapabilities?.firesTouchEvents)steer(e.clientX,e.clientY);});
+const garageView={th:.62,el:.2,zoom:1,mesh:null,cradle:null,drag:null};
+{const G=garageView,on=()=>MAP==='garage'&&!engaged;
+ world.addEventListener('pointerdown',e=>{if(!on())return;e.stopImmediatePropagation();e.preventDefault();G.drag=[e.clientX,e.clientY,e.pointerId];try{world.setPointerCapture(e.pointerId);}catch{}});
+ world.addEventListener('pointermove',e=>{if(!on()||!G.drag||e.pointerId!==G.drag[2])return;e.stopImmediatePropagation();G.th-=(e.clientX-G.drag[0])*.008;G.el=clamp(G.el+(e.clientY-G.drag[1])*.005,.04,1.1);G.drag[0]=e.clientX;G.drag[1]=e.clientY;});
+ for(const n of ['pointerup','pointercancel'])world.addEventListener(n,e=>{if(G.drag&&e.pointerId===G.drag[2])G.drag=null;});
+ world.addEventListener('mousedown',e=>{if(on()){e.stopImmediatePropagation();e.preventDefault();}});
+ world.addEventListener('wheel',e=>{if(!on())return;e.stopImmediatePropagation();e.preventDefault();G.zoom=clamp(G.zoom*(e.deltaY>0?1.1:.9),.6,2.2);},{passive:false});}
 world.addEventListener('mousedown',e=>{
  if(!ready||e.sourceCapabilities?.firesTouchEvents)return;e.preventDefault();world.focus({preventScroll:true});engage();
  // Jet: click rolls, hold boosts, RMB launches. Tank, boat, heli: LMB fires the main weapon, RMB holds the gun.
@@ -16539,7 +16558,9 @@ function resetPatrol(){
  reactionQueue.length=0;panicEnd=-100;lowFlight=false;radio.queue.length=0;radio.line=null;radio.cool={};feel.cracks.length=0;feel.specks.length=0;feel.slowUntil=0;feel.hitFrom=null;try{speechSynthesis.cancel();}catch{}radioHiss(false);playerMods=freshMods();repairEnd=0;battle.on=false;battle.over=0;
  Object.assign(aircraft,{orbit:null,seat:'gunner',cloak:false,cloakE:1,ghost:0,salvo:0,nukeReady:0,blinkReady:0,revealUntil:0,blinkFx:null});nukes.length=0;nukeFX=null;armReset();
 }
-function restartMission(){endCarrierOps();resetPatrol();spawnVehicle();initCombat();initRescue();cameraStep(1);updateModeUI();}
+function restartMission(){endCarrierOps();resetPatrol();spawnVehicle();initCombat();initRescue();cameraStep(1);updateModeUI();
+ // Back in the menu the world is put away again: the vehicle waits in the hangar.
+ if(GARAGE&&!engaged&&MAP!=='garage'&&!net.on)setMap('garage',true);}
 // ===== Hangar: every model turns on a small canvas, drawn from the same meshes the game flies =====
 const previews=[],previewPad=document.createElement('canvas'),previewInk=document.createElement('canvas'),previewFits={},IDENT={r:[1,0,0],u:[0,1,0],f:[0,0,1]};
 let previewClock=0;
@@ -16675,7 +16696,7 @@ function buildSkins(box){
    const add=(key,label,note,owned)=>{const b=document.createElement('button');b.setAttribute('role','radio');b.setAttribute('aria-checked',String(cur===key));b.disabled=!owned;
      const t=document.createElement('b'),n=document.createElement('i');t.textContent=label;n.textContent=note;b.append(t,n);b.onclick=()=>setSkin(cls,key);picks.appendChild(b);};
    add('','STANDARD','Factory paint',true);
-   for(const m of Object.keys(MAPS)){const key=m+'.'+cls,S=SKINS[key];if(S)add(key,S.name,(skinOwned[key]?'Won on ':'Locked: ')+MAPS[m].name,!!skinOwned[key]);}
+   for(const m of Object.keys(MAPS)){if(m==='garage')continue;const key=m+'.'+cls,S=SKINS[key];if(S)add(key,S.name,(skinOwned[key]?'Won on ':'Locked: ')+MAPS[m].name,!!skinOwned[key]);}
    add('gold.'+cls,'GOLD',wins===NM?'All maps won':'Locked: '+wins+' of '+NM+' maps',wins===NM);
    row.append(head,picks);box.appendChild(row);
  }
@@ -16717,7 +16738,7 @@ function updateInfo(){
  const list=$('infoList');list.textContent='';
  const add=(k,val)=>{const a=document.createElement('dt'),b=document.createElement('dd');a.textContent=k;b.textContent=val;list.append(a,b);};
  add('CLASS',v.secret?'SECRET':v.mass<.9?'LIGHT':v.mass>1.2?'HEAVY':'MEDIUM');add('RELOAD',v.flak?'NONE':v.reload.toFixed(1)+' S');if(GUN_DRIVES[v.id])add('TRAVERSE',Math.round(GUN_DRIVES[v.id].trav*180/Math.PI)+'°/S');
- add('WEAPON',v.id==='su47'?'MISSILES':v.flak?'TWIN 35 MM':w?(armPick[v.id]?w.name:w.std):(SECRET_TAGS[v.kind]||['STANDARD'])[0]);add('SKIN',v.id==='su47'?'BERKUT BLACK':sk?SKINS[sk].name:'STANDARD');add('COMMANDER',HERO().name);add('MAP',MAPS[MAP].name);
+ add('WEAPON',v.id==='su47'?'MISSILES':v.flak?'TWIN 35 MM':w?(armPick[v.id]?w.name:w.std):(SECRET_TAGS[v.kind]||['STANDARD'])[0]);add('SKIN',v.id==='su47'?'BERKUT BLACK':sk?SKINS[sk].name:'STANDARD');add('COMMANDER',HERO().name);add('MAP',MAPS[wantMap||MAP].name);
  if(MAP==='madrid'){
    add('MAP DATA','© OpenStreetMap contributors');
    const credit=document.createElement('a');credit.href='https://www.openstreetmap.org/copyright';credit.target='_blank';credit.rel='noopener';
@@ -16733,7 +16754,7 @@ function setMode(m){
  if(ready){spawnVehicle();initCombat();initRescue();cameraStep(1);}
 }
 document.querySelectorAll('#modePick button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
-document.querySelectorAll('#mapPick button').forEach(b=>b.onclick=()=>setMap(b.dataset.map));
+document.querySelectorAll('#mapPick button').forEach(b=>b.onclick=()=>pickMap(b.dataset.map));
 document.querySelectorAll('#sidePick button').forEach(b=>b.onclick=()=>setSide(b.dataset.side));
 document.querySelectorAll('#heroPick button').forEach(b=>b.onclick=()=>setHero(b.dataset.hero));
 drawMapIcons();updateMapUI();
@@ -16809,7 +16830,54 @@ function drawBigMap(){
  const bar=Math.round(500/u);rect(g,246-bar,234,bar+6,18,'rgba(34,38,50,.86)');txt(g,'500 M',249-bar/2,237,'#ffe2a8','center');rect(g,249-bar,246,bar,1,'#ffe2a8');rect(g,249-bar,244,1,3,'#ffe2a8');rect(g,248,244,1,3,'#ffe2a8');
  mapDrawn=clock;
 }
+// ===== The hangar: the menu's own scene. Nothing moves here: the vehicle that is picked stands on the apron in front of an open
+// hangar, and dragging on the picture walks the camera round it. The battlefield is only built when the battle starts.
+function garagePave(){
+ for(let x=-280;x<=280;x+=8)for(let z=-280;z<=280;z+=8){const r=Math.hypot(x,z);if(r>280)continue;
+   const seam=x%48===0||z%48===0,line=Math.abs(x)===24&&z>-40&&z<200;tintGround(x,z,line?[196,164,70]:seam?[104,104,102]:(x*7+z*13)%5?[134,133,128]:[126,125,121],r>240?.5:.93);}
+}
+function garagePose(){
+ const a=aircraft,h=TANK?1.55:BOAT?2.75:HELI?2.3:2.5;a.p=[0,ground(0,0)+h,0];a.yaw=a.turret=a.aimYaw=0;a.speed=0;a.pitch=a.bank=a.turn=0;a.aimPitch=0;a.boost=0;a.agl=h;
+ if(TANK)tankFrames();else body=gunB=turretB=basis(0,0,0);
+}
+function garageMesh(){
+ const m=new Mesh(),S='9a988f',F='7d7b73',D='65635d',K='2a2c30',Y='d9b13a',L='ffd58a',O='4e5440',OD='3c4132',Rd='8a2e2a',W='8a6a44',WD='6e5436',G='6f7478';
+ const b=(x0,x1,y0,y1,z0,z1,a=S,s=F,d=D)=>mkBox(m,x0,x1,y0,y1,z0,z1,a,s,d);
+ // The stand: a ring painted on the concrete where the vehicle is shown.
+ for(let i=0;i<40;i+=2){const a0=i/40*TAU,a1=(i+1)/40*TAU,q=(a,r)=>[Math.sin(a)*r,.14,Math.cos(a)*r-83];m.face([q(a0,13.2),q(a1,13.2),q(a1,14),q(a0,14)],Y,[0,1,0]);}
+ // The hangar behind it: side walls, a stepped arched roof, the doors slid open on a dark hall, lamps over the opening.
+ for(const s of [-1,1]){b(s>0?40:-44,s>0?44:-40,0,18,-120,-46);b(s>0?26:-40,s>0?40:-26,0,18,-47,-46,G,'5c6064','4c5054');}
+ b(-44,44,0,18,-121,-120);b(-40,40,0,.1,-120,-46,'55565a','55565a','55565a');b(-40,40,0,17.6,-119.9,-119.6,F,F,F);for(let x=-36;x<=36;x+=12)b(x-.5,x+.5,0,17.6,-119.6,-119.2,D,D,D);
+ for(let k=0;k<5;k++)b(-44+k*5.5,44-k*5.5,18+k*2.2,20.2+k*2.2,-121,-46,k%2?F:S,F,D);
+ b(-44,44,16.6,18,-46.4,-45.6,K,K,K);for(let x=-30;x<=30;x+=15)b(x-1.6,x+1.6,15.4,16.6,-45.4,-44.8,L,L,L);
+ for(let x=-30;x<=30;x+=20)for(const z of [-70,-98])b(x-1.4,x+1.4,16.8,17.4,z-.6,z+.6,L,K,K);
+ // Inside: benches, crates and racks of rounds along the back wall.
+ for(let x=-34;x<=24;x+=14){b(x,x+9,0,7,-119.4,-118,K,K,K);for(let k=0;k<3;k++)for(let i=0;i<7;i++){const X=x+1+i*1.2,y=.3+k*2.3;mkCyl(m,X,-118.7,y,y+1.4,.33,k%2?O:'b08a3c',8);mkCyl(m,X,-118.7,y+1.4,y+1.9,.33,Y,8,.06);}}
+ for(const [x,z] of [[-34,-60],[-34,-66],[32,-62],[30,-90],[-30,-96]])for(let k=0;k<2;k++){b(x-1.8,x+1.8,k*1.5,k*1.5+1.4,z-1.3,z+1.3,O,OD,OD);b(x-1.85,x+1.85,k*1.5+.6,k*1.5+.85,z-1.35,z+1.35,Y,Y,Y);}
+ // The control tower, floodlight masts, a fuel bowser, drums, a windsock and the fence along the back of the field.
+ b(58,68,0,26,-70,-60);b(56,70,26,27,-72,-58,D,D,D);b(57,69,27,31,-71,-59,'9fd0e0','6fa8c0','5f98b0');b(56,70,31,32,-72,-58,D,D,D);b(62.6,63.4,32,42,-65.4,-64.6,K,K,K);
+ for(const [x,z] of [[-34,-30],[34,-30],[-46,34],[46,34]]){b(x-.5,x+.5,0,19,z-.5,z+.5,K,K,K);b(x-3,x+3,19,21.4,z-.5,z+.5,L,K,K);b(x-1.4,x+1.4,0,1.2,z-1.4,z+1.4,D,D,D);}
+ b(-62,-50,1.2,4.6,-34,-29,O,OD,OD);b(-66,-62,1.2,4.2,-34,-29,OD,OD,K);for(const x of [-64,-58,-53])for(const z of [-34.4,-28.6])mkCyl(m,x,z,0,1.9,.95,K,8);
+ for(const [x,z,c] of [[-26,-40,Rd],[-24,-41,O],[-25,-38.4,'3a5a7a'],[27,-41,O],[25,-40,Rd]])mkCyl(m,x,z,0,2.7,.95,c,10);
+ b(-80.3,-79.7,0,14,29.7,30.3,K,K,K);carvedForm(m,[[[-80,13.2,30],1.1,1.1],[[-74,12.6,30],.35,.35]],['e0703a','f0f0e8','e0703a','f0f0e8'],6);
+ for(let x=-200;x<=200;x+=10){b(x-.15,x+.15,0,3.4,-150.15,-149.85,K,K,K);}b(-200,200,3.1,3.3,-150.1,-149.9,G,G,G);b(-200,200,1.4,1.5,-150.1,-149.9,G,G,G);
+ // Chocks, a tool trolley and ammunition by the stand.
+ b(-21,-18,0,1.3,-77,-74.6,Rd,'6e2420','6e2420');b(-21,-18,1.3,1.5,-77,-74.6,K,K,K);for(let i=0;i<3;i++){const z=-87+i*3;b(18,20.6,0,.45,z-.8,z+.8,W,WD,WD);carvedForm(m,[[[17.9,1.05,z],.6,.6],[[20,1.05,z],.6,.6],[[20.8,1.05,z],.08,.08]],[O,O,O,O],8);}
+ const cr=new Mesh();for(const z of [-6,6]){mkBox(cr,-3.6,3.6,0,1.3,z-.6,z+.6,W,WD,WD);for(const s of [-1,1])mkBox(cr,s*2.6-.5,s*2.6+.5,1.3,2.2,z-.6,z+.6,WD,WD,WD);}
+ garageView.cradle=cr.finish();return m.finish();
+}
+function garageDraw(){
+ if(MAP!=='garage'||!gl)return;const G=garageView,o=[0,ground(0,0),0],I={r:[1,0,0],u:[0,1,0],f:[0,0,1]};if(!G.mesh)G.mesh=garageMesh();
+ objectDraw(G.mesh,[0,o[1],83],I);if(BOAT)objectDraw(G.cradle,o,I);
+}
+function showcase(){
+ const a=aircraft,G=garageView,own=MAP==='garage',R=(TANK?13:HELI?17:BOAT?Math.max(30,(playerMeshes().r||17)*2.3):24)*(own?G.zoom:1),th=own?G.th:a.yaw+.6+.4*Math.sin(clock*.11),el=own?G.el:.24;
+ const at=[a.p[0],a.p[1]+(TANK?1:BOAT?3:.6),a.p[2]];let p=[at[0]+Math.sin(th)*Math.cos(el)*R,at[1]+Math.sin(el)*R,at[2]+Math.cos(th)*Math.cos(el)*R];if(!JET||own)p[1]=Math.max(p[1],floorAt(p[0],p[2])+1.2);
+ if(own){p[0]=clamp(p[0],-37,37);p[2]=Math.max(p[2],-33);if(p[2]<36)p[1]=Math.min(p[1],at[1]+13);}
+ const d=unit(sub(at,p)),r=unit([d[2],0,-d[0]]);cam.p=p;cam.f=d;cam.r=r;cam.u=[d[1]*r[2]-d[2]*r[1],d[2]*r[0]-d[0]*r[2],d[0]*r[1]-d[1]*r[0]];
+}
 function render(){
+ if(!engaged&&ready&&!mapBusy&&gl)showcase();
  if(!gl){softwareRender();drawOverlay();if(mapOpen&&clock-mapDrawn>.1)drawBigMap();qaStats.frames++;return;}
  gl.clearColor(.49,.46,.59,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  use('world');gl.bindVertexArray(emptyVAO);gl.drawArrays(gl.TRIANGLES,0,3);drawTrees();drawClouds();drawEnemies();drawPlane();drawFX();drawOverlay();if(mapOpen&&clock-mapDrawn>.1)drawBigMap();qaStats.frames++;
