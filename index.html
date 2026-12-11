@@ -11920,7 +11920,7 @@ const VARIANTS={
   {id:'mantis',name:'GH-9 MANTIS',role:'Coaxial gunship',scale:1,barrel:1,size:1.25,mass:1.5,speed:.78,armor:.65,fire:1.45,reload:5,tint:[.86,.92,.86],stats:[.45,.9,.95]},
   {id:'wraith',name:'SH-0 WRAITH',role:'Stealth  /  blink dash',kind:'stealth',secret:true,scale:1,barrel:1,size:1,mass:.9,speed:1.15,armor:1.1,fire:1.1,reload:3.6,tint:[1,1,1],stats:[.85,.45,.75]},
   // lift: a flying lorry. Slow and very tough; supplies it delivers last twice as long and it picks crates up from further off.
-  {id:'atlas',name:'CH-8 ATLAS',role:'Heavy lift  /  tandem rotor',lift:true,scale:1,barrel:1,size:1.7,mass:2.6,speed:.72,armor:.5,fire:.9,reload:5,tint:[1,1,1],stats:[.3,1,.6]}],
+  {id:'atlas',name:'CH-8 ATLAS',role:'Heavy lift  /  carries allies',lift:true,scale:1,barrel:1,size:1.7,mass:2.6,speed:.72,armor:.5,fire:.9,reload:5,tint:[1,1,1],stats:[.3,1,.6]}],
  boat:[
   {id:'skiff',name:'PT-12 SKIFF',role:'Torpedo boat',scale:1,barrel:1,size:.65,mass:.5,speed:1.45,armor:1.4,fire:.75,reload:4,tint:[1.08,1.04,.9],stats:[1,.3,.5]},
   {id:'heron',name:'PG-4 HERON',role:'Gunboat',scale:1,barrel:1,size:1,mass:1,speed:1,armor:1,fire:1,reload:5.25,tint:[1,1,1],stats:[.6,.6,.7]},
@@ -13542,7 +13542,7 @@ function steer(clientX,clientY){
  if(!ready)return;const rect=world.getBoundingClientRect();steering.x=clamp((clientX-rect.left)/rect.width*2-1,-1,1);steering.y=clamp((clientY-rect.top)/rect.height*2-1,-1,1);piloted=true;
  if(engaged&&heroId==='luis')luisIdleAt=clock+35;
 }
-function simulate(dt){if(MAP==='garage'){garagePose();return;}if(engaged&&!raid.hp&&raid.deathAt){simulateWreck(dt);stepCine();return;}const previous=aircraft.p;if(BOAT)simulateBoat(dt);else if(TANK)simulateTank(dt);else if(HELI)simulateHeli(dt);else if(SK()==='gunship'&&!piloting())simulateGunship(dt);else simulateJet(dt);stepRepair();stepFire(dt);stepHero(dt);stepSupply(dt,previous);stepCine();}
+function simulate(dt){if(MAP==='garage'){garagePose();return;}if(engaged&&!raid.hp&&raid.deathAt){simulateWreck(dt);stepCine();return;}const previous=aircraft.p;if(ride.pid&&simulateRide(dt)){}else if(BOAT)simulateBoat(dt);else if(TANK){simulateTank(dt);rideHint();}else if(HELI)simulateHeli(dt);else if(SK()==='gunship'&&!piloting())simulateGunship(dt);else simulateJet(dt);stepRepair();stepFire(dt);stepHero(dt);stepSupply(dt,previous);stepCine();}
 function startCobra(){
  const a=aircraft;
  if(!engaged||!raid.hp||a.cobra||a.spin>=0)return;
@@ -13551,15 +13551,50 @@ function startCobra(){
  a.cobra={forward:Math.hypot(velocity[0],velocity[2]),vertical:velocity[1],yaw:Math.atan2(velocity[0],velocity[2]),cameraYaw:a.yaw,pitchTarget:2.78,roll:0,recovery:null};a.boost=0;sfx('roll');notifyCombat('COBRA');
 }
 // The Anvil's tail gunner: short bursts at whatever aircraft sits behind, with no help from the pilot.
+// Where a bomb let go this instant would land: the same fall the bombs themselves follow (their own pull and a shell's), run ahead.
+function bombFall(){
+ const a=aircraft;let p=madv(a.p,body.u,-1.8),dir=body.f.slice(),v=Math.max(40,a.speed);
+ for(let i=0;i<600;i++){const dt=.05;v+=12*dt;dir=unit([dir[0]*v,dir[1]*v-35.8*dt,dir[2]*v]);p=madv(p,dir,v*dt);if(p[1]<=floorAt(p[0],p[2]))return [p[0],floorAt(p[0],p[2]),p[2]];}
+ return null;
+}
 function tailGun(){
  const a=aircraft;if(!engaged||!raid.hp||clock<(a.tailNext||0))return;a.tailNext=clock+.13;
  const p=modelPoint([0,.9,-18.8],a.p,body);let target=null,best=650;
  for(const e of enemies){if(!e.hp||!enemyTypes[e.kind]?.air)continue;const d=sub(contactPoint(e),p),r=length(d);if(r<best&&dot(d,body.f)<-.35*r){best=r;target=e;}}
  if(!target){a.tailNext=clock+.4;return;}
  const lead=madv(contactPoint(target),target.v||[0,0,0],best/880),dir=unit(add(unit(sub(lead,p)),[(random()-.5)*.03,(random()-.5)*.03,(random()-.5)*.03]));
- raid.shots.push({p,dir,life:.9,dmg:.2,tail:true});
+ raid.shots.push({p,dir,life:.9,dmg:.1,tail:true});
+}
+// The Harrow with its nozzles down flies like a helicopter: W and S go forward and back, A and D turn it, Q and E take it
+// up and down, and the mouse turns the nose and aims.
+function simulateHover(dt){
+ clock+=dt;const a=aircraft,previous=a.p,wasY=a.p[1],held=c=>chordKeys.has(c);
+ a.boost=approach(a.boost,0,2.6,dt);
+ const fwd=Number(held('KeyW')||held('ArrowUp'))-Number(held('KeyS')||held('ArrowDown')),pedal=Number(held('KeyD')||held('ArrowRight'))-Number(held('KeyA')||held('ArrowLeft')),lift=Number(held('KeyE'))-Number(held('KeyQ'));
+ const response=v=>Math.sign(v)*Math.pow(Math.max(0,Math.abs(v)-.06)/.94,1.4);
+ let yawRate=pedal*.95;
+ if(view===0){const xx=steering.x,yy=-steering.y;if(Math.hypot(xx,yy)>.12){const goal=Math.atan2(xx*size.w/size.h,yy);yawRate+=clamp(angle(goal-a.yaw)*2.2,-1.1,1.1);}}
+ else yawRate+=response(steering.x)*1.25;
+ a.turn=approach(a.turn,yawRate,3.4,dt);a.yaw=angle(a.yaw+a.turn*dt);
+ a.speed=approach(a.speed,(fwd>0?40:fwd<0?-12:0)*VEH().speed*HERO().speed*modF(playerMods,'engine',.6,.3),a.speed>55?1.6:fwd?.85:.6,dt);
+ a.climb=approach(a.climb||0,lift*14,2.6,dt);
+ let x=a.p[0]+Math.sin(a.yaw)*a.speed*dt,z=a.p[2]+Math.cos(a.yaw)*a.speed*dt,y=a.p[1]+a.climb*dt;
+ a.guard=false;
+ for(const span of [.4,.9,1.6]){const d=Math.max(0,a.speed)*span,gy=floorAt(x+Math.sin(a.yaw)*d,z+Math.cos(a.yaw)*d)+7;if(y<gy){y=approach(y,gy,4,dt);a.guard=true;}}
+ const floor=floorAt(x,z);y=clamp(Math.max(y,floor+4.2),0,1200);
+ a.p=[x,y,z];a.poweredVelocity=null;a.cmdTurn=0;a.cmdPitch=0;a.roll=0;
+ a.pitch=approach(a.pitch,-.2*a.speed/50-.05*fwd,2.4,dt);
+ a.bank=approach(a.bank,clamp(a.turn*.32*(.3+sat(a.speed/30)),-.45,.45),2.8,dt);
+ body=basis(a.yaw,a.pitch,a.bank);
+ a.elev=approach(a.elev||0,view===0?-.12:clamp(-steering.y*.55-.06,-.6,.3),4,dt);
+ a.turret=a.yaw;gunB=basis(a.yaw,a.elev,0);a.aimYaw=a.yaw;a.aimPitch=a.elev;
+ a.agl=a.p[1]-floor;a.vs=approach(a.vs,(a.p[1]-wasY)/dt,3.2,dt);
+ a.slip=approach(a.slip,clamp(a.turn-a.bank,-.44,.44),2.9,dt);a.g=approach(a.g,1+Math.abs(a.climb)/30,3,dt);
+ for(let i=0;i<2;i++)a.rpm[i]=approach(a.rpm[i],88+Math.abs(a.climb)*.6+.82*Math.sin(clock*(1.6+i*.2)+i),2.4,dt);
+ cameraStep(dt);stepCombat(dt,previous);raidStep(dt,previous);stepEffects(dt,ground(x,z));updateStores();updateAudio();
 }
 function simulateJet(dt){
+ if(SK()==='vtol'&&aircraft.hover&&!aircraft.cobra){simulateHover(dt);return;}
  clock+=dt;const a=aircraft,wasPitch=a.pitch,wasY=a.p[1],previous=a.p,hov=SK()==='vtol'&&a.hover;
  const boosting=!a.cobra&&!hov&&(keyBoost||touchBoost||leftDown&&clock-downAt>.19);
  if(boosting&&!burnWas)qaStats.boosts++;burnWas=boosting;
@@ -13826,7 +13861,7 @@ function simulateHeli(dt){
  cameraStep(dt);stepCombat(dt,previous);raidStep(dt,previous);stepEffects(dt,ground(x,z));updateStores();updateAudio();
 }
 function fireHeli(){
- if(!ready||!raid.hp)return;engage();let rail=-1;for(let j=0;j<4;j++){const i=(nextRail+j)%4;if(reload[i]<=clock){rail=i;break;}}
+ if(!ready||!raid.hp)return;engage();if(VEH().lift){notifyCombat('TRANSPORT  /  NO MISSILES');return;}let rail=-1;for(let j=0;j<4;j++){const i=(nextRail+j)%4;if(reload[i]<=clock){rail=i;break;}}
  if(modF(playerMods,'weapons',1,0)===0){notifyCombat('PYLONS DESTROYED');return;}
  if(rail<0)return;nextRail=(rail+1)%4;reload[rail]=clock+playerReload();
  const p=flightRail(rail),target=combat.lock&&combat.lock.hp?combat.lock:null;
@@ -13991,8 +14026,29 @@ const SK=()=>VEH().kind||'';
 const piloting=()=>SK()==='gunship'&&aircraft.seat==='pilot';
 const jetStick=()=>JET&&(SK()!=='gunship'||piloting()),sighted=()=>TANK||SK()==='gunship'&&!piloting();
 // The Special key: nuclear missile, cloak, or the carrier's jet.
+// Riding an ally's Atlas. A player in a tank who is close to an allied player's Atlas takes the Special key to be slung under
+// it, and again to be set down once it is low. All of it happens on the rider's side: the tank simply reports itself where the
+// helicopter is, so everyone sees it carried.
+const ride={pid:0,hint:0};
+function rideCarrier(pid){const P=net.on&&net.players.get(pid),U=P&&P.unit;return U&&U.hp>0&&U.team===0&&U.variant&&U.variant.id==='atlas'?U:null;}
+function rideNear(){if(!net.on||!TANK||BOAT)return 0;for(const [pid,P] of net.players){const U=rideCarrier(pid);if(U&&length(sub(U.p,aircraft.p))<45)return pid;}return 0;}
+function tryRide(){
+ if(ride.pid){const U=rideCarrier(ride.pid);
+   if(U&&U.p[1]-6.5-ground(U.p[0],U.p[2])>9){notifyCombat('TOO HIGH TO DROP');return true;}
+   ride.pid=0;notifyCombat('SET DOWN');sfx('roll');return true;}
+ const pid=rideNear();if(!pid)return false;
+ ride.pid=pid;aircraft.speed=0;notifyCombat('SLUNG UNDER P'+pid+' ATLAS  /  SPECIAL TO DROP');sfx('roll');return true;
+}
+// A carried tank does not drive: it hangs under its helicopter and turns with it.
+function simulateRide(dt){
+ const U=rideCarrier(ride.pid);if(!U||!raid.hp||!TANK){ride.pid=0;if(raid.hp)notifyCombat('TRANSPORT LOST');return false;}
+ clock+=dt;const a=aircraft,previous=a.p,to=[U.p[0],Math.max(U.p[1]-6.5,ground(U.p[0],U.p[2])),U.p[2]],d=sub(to,a.p);
+ a.p=to;a.speed=0;gunPivot=add(gunPivot,d);turretPivot=add(turretPivot,d);
+ cameraStep(dt);stepCombat(dt,previous);raidStep(dt,previous);stepEffects(dt,ground(a.p[0],a.p[2]));updateStores();updateAudio();return true;
+}
+function rideHint(){if(!ride.pid&&clock>ride.hint&&rideNear()){ride.hint=clock+15;notifyCombat('ALLIED ATLAS IN REACH  /  SPECIAL TO BOARD');}}
 function special(){
- if(!ready)return;if(!engaged){engage();return;}if(!raid.hp)return;
+ if(!ready)return;if(!engaged){engage();return;}if(!raid.hp)return;if(tryRide())return;
  const k=SK();
  if(k==='mlrs')fireNuke();else if(k==='stealth')toggleCloak();else if(k==='carrier')launchWing();else if(k==='talon')recoverWing();else if(k==='gunship')seatCamera();
 }
@@ -14864,6 +14920,8 @@ function combatOverlay(){
  if(!engaged)return;
  const g=ctx,W=glass.width,H=glass.height,active=enemies.filter(e=>e.hp),pad=Math.max(7,Math.min(16,W*.026));
  const focal=H*.5/cam.tan;
+ // The Anvil's bomb sight: a ring on the ground where a bomb dropped now would fall.
+ if(JET&&VEH().bomber&&raid.hp){const hit=bombFall(),q=hit&&projectDir(sub(hit,cam.p));if(q){const [x,y]=q.map(Math.round),c='#ffcf6a';ring(g,x,y,9,c,20);ring(g,x,y,3,c,10);line(g,x-15,y,x-10,y,c);line(g,x+10,y,x+15,y,c);line(g,x,y-15,x,y-10,c);line(g,x,y+10,x,y+15,c);txt(g,'BOMBS  '+Math.round(length(sub(hit,aircraft.p)))+' M',x+18,y-2,c);}}
  let nearest=null,range=Infinity;
  for(const e of active){
    const target=contactPoint(e),distance=length(sub(target,aircraft.p));
@@ -16584,7 +16642,7 @@ function showKeys(){
    if(piloting())rows.splice(0,rows.length,[wasd+' / MOUSE','Fly'],[k('Boost'),'Boost'],[k('Camera'),'Gunner seat'],[k('Special'),'Camera']);
    else rows.splice(0,rows.length,[wasd,'Move orbit'],['LMB / '+k('Missile'),'105 mm'],['RMB / '+k('Gun'),'25 mm'],[k('Camera'),'Pilot seat'],[k('Special'),'Camera'],[k('Roll')+' / WHEEL','Zoom']);}
  if(VEH().id==='su47')rows.push(['CAPS LOCK','Hold for Cobra'],['C','Toggle rear view']);
- if(kind==='vtol')rows.push(['C','Hover / fly']);if(VEH().bomber)rows.push(['AUTO','Tail gun']);
+ if(kind==='vtol')rows.push(['C','Hover / fly'],['HOVER','WASD fly, Q E height']);if(VEH().bomber)rows.push(['AUTO','Tail gun']);
  if(kind==='stealth')rows.push([k('Boost'),'Dash']);if(extra)rows.push([k('Special'),extra]);
  const touch=kind==='gunship'?'Camera':extra;$('specialTouch').hidden=!touch;$('specialTouch').textContent=touch?touch.split(' ')[0]:'';
  rows.push([k('Repair'),'Repair'],[k('Map'),'Map']);for(const [a,b] of rows)box.appendChild(hint(a,b));
@@ -16824,7 +16882,7 @@ function gameKeyDown(e,replay=false){
      if(!aircraft.cobra)transition={start:clock,duration:.58,from:{...cam,off:sub(cam.p,aircraft.p)}};
      return;
    }
-   if(engaged&&raid.hp&&SK()==='vtol'&&e.code==='KeyC'){e.preventDefault();aircraft.hover=!aircraft.hover;notifyCombat(aircraft.hover?'HOVER  /  STICK UP AND DOWN':'FORWARD FLIGHT');sfx('roll');return;}
+   if(engaged&&raid.hp&&SK()==='vtol'&&e.code==='KeyC'){e.preventDefault();aircraft.hover=!aircraft.hover;aircraft.climb=0;aircraft.elev=0;notifyCombat(aircraft.hover?'HOVER  /  WASD FLY  /  Q E HEIGHT':'FORWARD FLIGHT');sfx('roll');return;}
    if(engaged&&VEH().id==='su47'&&e.code==='CapsLock'){
      e.preventDefault();startCobra();return;
    }
@@ -16862,7 +16920,7 @@ function updateModeUI(){
  nameViews();setView(view);
  currentStores='';updateStores();showKeys();
 }
-function resetPatrol(){aircraft.hover=false;combat.decoyAt=0;combat.decoyUntil=0;combat.lockedBy=null;
+function resetPatrol(){ride.pid=0;aircraft.hover=false;combat.decoyAt=0;combat.decoyUntil=0;combat.lockedBy=null;
  stopRecordedVoice();
  engaged=false;piloted=false;transition=null;sahurMode=false;sightZoom=0;prevSightTan=.125;
  stopRecordedVoice();
@@ -17054,7 +17112,7 @@ function updateInfo(){
  const list=$('infoList');list.textContent='';
  const add=(k,val)=>{const a=document.createElement('dt'),b=document.createElement('dd');a.textContent=k;b.textContent=val;list.append(a,b);};
  add('CLASS',v.secret?'SECRET':v.mass<.9?'LIGHT':v.mass>1.2?'HEAVY':'MEDIUM');add('RELOAD',v.flak?'NONE':v.reload.toFixed(1)+' S');if(GUN_DRIVES[v.id])add('TRAVERSE',Math.round(GUN_DRIVES[v.id].trav*180/Math.PI)+'°/S');
- add('WEAPON',v.bomber?'BOMBS x3':v.id==='su47'?'MISSILES':v.flak?'TWIN 35 MM':w?(armPick[v.id]?w.name:w.std):(SECRET_TAGS[v.kind]||['STANDARD'])[0]);add('SKIN',v.id==='su47'?'BERKUT BLACK':sk?SKINS[sk].name:'STANDARD');add('COMMANDER',HERO().name);add('MAP',MAPS[wantMap||MAP].name);
+ add('WEAPON',v.lift?'DOOR GUN':v.bomber?'BOMBS x3':v.id==='su47'?'MISSILES':v.flak?'TWIN 35 MM':w?(armPick[v.id]?w.name:w.std):(SECRET_TAGS[v.kind]||['STANDARD'])[0]);add('SKIN',v.id==='su47'?'BERKUT BLACK':sk?SKINS[sk].name:'STANDARD');add('COMMANDER',HERO().name);add('MAP',MAPS[wantMap||MAP].name);
  if(MAP==='madrid'){
    add('MAP DATA','© OpenStreetMap contributors');
    const credit=document.createElement('a');credit.href='https://www.openstreetmap.org/copyright';credit.target='_blank';credit.rel='noopener';
