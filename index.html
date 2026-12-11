@@ -14484,32 +14484,127 @@ const hudInk='#c0f3ba',hudDim='#85bd97',amber='#eac180',ivory='#e4ddc8',muted='#
 const plate=document.createElement('canvas');plate.width=568;plate.height=115;const panel=plate.getContext('2d');
 const alloyTrim={shadow:'#19212c',edge:'#697475',panel:'#3e494e',rail:'#29323d',glint:'#92958d',inner:'#808986',coaming:'#303c44'};
 const timberTrim={shadow:'#302028',edge:'#cb945e',panel:'#74462e',rail:'#5d3728',glint:'#d7a166',inner:'#ac7449',coaming:'#523327'};
-const cockpitTrim=()=>sahurMode?timberTrim:alloyTrim;
+// ===== A cockpit of its own for every aircraft =====
+// Each one sets the colours of the cabin, the outline of the glare shield (left half, mirrored; it may only rise above the
+// standard one, the dials sit under it), the pattern pressed into the panel, the canopy framing and the heads-up glass.
+const COCKPITS={
+ // Bubble scout: a thin sand-coloured tube frame round a goldfish bowl, a low rounded dash.
+ kestrel:{trim:{shadow:'#2a2418',edge:'#b9a36c',panel:'#6b5f42',rail:'#4a412c',glint:'#e0cf9a',inner:'#a8966a',coaming:'#544a32'},top:[[0,29],[23,21],[60,16],[110,10],[170,6],[221,3],[231,0]],tex:'canvas',frame:'bubble',stripe:'#e8c45a',tag:'#f1e2b0',kit:{shape:'round',rim1:'#2a2418',rim2:'#d6c088',rim3:'#7a6a44',face:'#efe6c8',inner:'#b9aa80',major:'#2a2418',minor:'#7a6c4c',ftext:'#3a3222',cap:'#5a4e34',needle:'#b02a1a',hub:'#3a3222',mark:'#fff6d8',accent:'#ffe08a',ro:['#2a2418','#16120a','#b9a36c','#f1e2b0'],sky:['#6f9fb4','#9cc6d6'],gnd:['#b08a52','#8a6a3c'],scope:'#ffd98a',thr:'collective',lamps:'round',sw:'toggle',order:['att','spd','alt','hdg','rpm','vsi']}},
+ // Attack helicopter: olive armour, flat glass panes in heavy frames, a squared shelf of a dash.
+ hornet:{trim:{shadow:'#161d14',edge:'#6f7d54',panel:'#3d4a31',rail:'#27311f',glint:'#9aa878',inner:'#7c8a60',coaming:'#2f3a26'},top:[[0,29],[18,20],[60,12],[72,6],[221,6],[231,0]],tex:'rivet',frame:'panes',stripe:'#d98a3a',tag:'#d6e0b0',kit:{shape:'oct',rim1:'#10160c',rim2:'#8a9a68',rim3:'#3a4a2c',face:'#141a10',inner:'#3f4f30',major:'#d6e0b0',minor:'#6f7d54',ftext:'#a8b688',needle:'#ffb347',hub:'#8a9a68',accent:'#ffb347',ro:['#141a10','#0a0e08','#8a9a68','#d6e0b0'],sky:['#4f6f5a','#6f9478'],gnd:['#7a6238','#5a4628'],scope:'#9dff9d',thr:'collective',lamps:'round',sw:'toggle',order:['spd','alt','att','hdg','vsi','rpm']}},
+ // Coaxial gunship: a dark-green armoured tub, stepped like a strongbox, slit windows.
+ mantis:{trim:{shadow:'#0f1612',edge:'#4f6a55',panel:'#2a3b30',rail:'#18241c',glint:'#7c9a80',inner:'#5c7862',coaming:'#213026'},top:[[0,24],[40,24],[40,14],[120,14],[120,6],[221,6],[231,0]],tex:'plate',frame:'slit',stripe:'#c9d34a',tag:'#cfe6cf',kit:{shape:'oct',rim1:'#080e0a',rim2:'#5f8066',rim3:'#22362a',face:'#0c120e',inner:'#2c4636',major:'#bfe6bf',minor:'#4f6a55',ftext:'#8fb894',needle:'#c9d34a',hub:'#5f8066',accent:'#c9d34a',ro:['#0c120e','#060a08','#6f9478','#cfe6cf'],sky:['#3f6a60','#5f9080'],gnd:['#6a5a30','#4a3e20'],scope:'#8dffb0',thr:'collective',lamps:'led',sw:'breaker',order:['rpm','att','spd','alt','hdg','vsi']}},
+ // Stealth helicopter: faceted charcoal with a violet edge light, a saw-toothed canopy.
+ wraith:{trim:{shadow:'#0b0b12',edge:'#4a4760',panel:'#22212e',rail:'#14131c',glint:'#8f7fe0',inner:'#5a5478',coaming:'#1a1924'},top:[[0,29],[50,10],[120,10],[150,2],[221,2],[231,0]],tex:'facet',frame:'saw',stripe:'#9a7cff',tag:'#cfc4ff',kit:{shape:'square',dial:'tape',rim1:'#07070c',rim2:'#5a5478',rim3:'#1a1924',face:'#0d0c16',inner:'#2c2a3c',major:'#cfc4ff',minor:'#5a5478',ftext:'#9a8fd0',needle:'#9a7cff',hub:'#5a5478',mark:'#e6e0ff',accent:'#9a7cff',ro:['#0d0c16','#07070c','#7a70b0','#cfc4ff'],sky:['#2c2a5a','#4a4690'],gnd:['#3a2c3c','#2a2030'],hz:'#cfc4ff',scope:'#c0a8ff',thr:'slider',lamps:'led',sw:'key',order:['spd','att','alt','vsi','hdg','rpm']}},
+ // Delta interceptor: pale blue-grey, a narrow spine of a dash, one clean bow over the head.
+ swift:{trim:{shadow:'#1c2430',edge:'#9fb0c2',panel:'#55667a',rail:'#36445a',glint:'#d8e6f2',inner:'#a9bccf',coaming:'#42526a'},top:[[0,29],[30,22],[120,14],[200,4],[231,0]],tex:'brushed',frame:'bow',hud:'wide',stripe:'#6fd0ff',tag:'#e6f4ff',kit:{shape:'round',rim1:'#16202c',rim2:'#cfe0f0',rim3:'#42526a',face:'#0e1a28',inner:'#2f4860',major:'#e6f4ff',minor:'#6f8aa4',ftext:'#a9c8e0',needle:'#6fd0ff',hub:'#cfe0f0',accent:'#6fd0ff',ro:['#0e1a28','#08121c','#7fa0bc','#e6f4ff'],sky:['#3f7fb0','#6fb0dc'],gnd:['#8a7a62','#6a5c48'],scope:'#9fe8ff',thr:'lever',lamps:'bar',sw:'button',order:['spd','att','alt','hdg','vsi','rpm']}},
+ // Multirole fighter: the standard grey-green alloy cabin, with a bow and a heads-up glass.
+ dusk:{trim:{shadow:'#19212c',edge:'#697475',panel:'#3e494e',rail:'#29323d',glint:'#92958d',inner:'#808986',coaming:'#303c44'},top:null,tex:'alloy',frame:'bow',hud:'std',stripe:'#e0563e',tag:'#e4ddc8',kit:{sw:'toggle'}},
+ // Strike jet: a brown armoured bathtub, thick rails, hazard stripes by the weapons panel.
+ striker:{trim:{shadow:'#231a12',edge:'#9a7a52',panel:'#5a4630',rail:'#3a2c1e',glint:'#c9a878',inner:'#8f7350',coaming:'#473626'},top:[[0,22],[60,18],[75,6],[221,6],[231,0]],tex:'rivet',frame:'tub',hud:'box',stripe:'#f0c030',tag:'#f1dcb4',kit:{shape:'oct',rim1:'#1a120a',rim2:'#b08c5c',rim3:'#4a3824',face:'#1a130c',inner:'#4a3a26',major:'#f1dcb4',minor:'#8f7350',ftext:'#c9a878',needle:'#f0c030',hub:'#b08c5c',accent:'#f0c030',ro:['#1a130c','#0e0a06','#a88a5c','#f1dcb4'],sky:['#5a7a8a','#7fa2b0'],gnd:['#9a6a3a','#744e2a'],scope:'#ffc860',thr:'twin',lamps:'round',sw:'breaker',order:['alt','att','spd','vsi','hdg','rpm']}},
+ // Forward-swept fighter: deep navy and teal, a raked dash, a tall heads-up glass.
+ su47:{trim:{shadow:'#0a1018',edge:'#3f6c78',panel:'#1c2f3c',rail:'#101c28',glint:'#5fd0c8',inner:'#3f7f86',coaming:'#162430'},top:[[0,29],[23,21],[90,8],[180,6],[221,3],[231,0]],tex:'carbon',frame:'bow',hud:'tall',stripe:'#3fe0d0',tag:'#bff4ee',kit:{shape:'square',dial:'tape',rim1:'#050c12',rim2:'#3f7f86',rim3:'#101c28',face:'#06121a',inner:'#1c3a44',major:'#bff4ee',minor:'#3f7f86',ftext:'#7fc8c4',needle:'#3fe0d0',hub:'#3f7f86',mark:'#e0fffb',accent:'#3fe0d0',ro:['#06121a','#030a10','#4f9aa0','#bff4ee'],sky:['#12506a','#1f7f9a'],gnd:['#3a3a44','#26262e'],hz:'#bff4ee',scope:'#8ff4e6',thr:'twin',lamps:'led',sw:'key',order:['att','spd','alt','vsi','hdg','rpm']}},
+ // Naval strike jet: sea grey with a yellow deck stripe.
+ talon:{trim:{shadow:'#161c22',edge:'#7f8c96',panel:'#46525c',rail:'#2c3640',glint:'#b4c2cc',inner:'#8c9aa4',coaming:'#38434c'},top:[[0,29],[23,21],[67,18],[82,10],[180,6],[221,4],[231,0]],tex:'brushed',frame:'bow',hud:'std',stripe:'#f2d23c',tag:'#e8eef2',kit:{shape:'square',rim1:'#10161c',rim2:'#9aa8b2',rim3:'#38434c',face:'#121a20',inner:'#34424c',major:'#e8eef2',minor:'#7f8c96',ftext:'#b4c2cc',needle:'#f2d23c',hub:'#9aa8b2',accent:'#f2d23c',ro:['#121a20','#0a1014','#8c9aa4','#e8eef2'],scope:'#b8ffd0',thr:'lever',lamps:'led',sw:'button',order:['spd','att','alt','hdg','vsi','rpm']}}
+};
+const cockpitOf=()=>sahurMode?null:COCKPITS[VEH().id]||null;
+const cockpitTrim=()=>sahurMode?timberTrim:(cockpitOf()||{}).trim||alloyTrim;
+// The glare shield's outline for one layer: the left half as given, mirrored, dropped by dy.
+function cockpitTop(top,dy,W){const L=top.map(([x,y])=>[x,y+dy]),R=top.slice().reverse().map(([x,y])=>[W-x,y+dy]);return [...L,...R,[W,115],[0,115]];}
+function cockpitTexture(g,C,W){
+ const k=C.tex,T=C.trim,dark=T.shadow,lite=T.inner;
+ if(k==='rivet'){for(let y=36;y<115;y+=13)for(let x=6;x<W;x+=14)rect(g,x+(y%2?0:7),y,1,1,lite);for(const x of [111,247,320,454])line(g,x,24,x,112,dark);}
+ else if(k==='plate'){for(const x of [60,122,186,250,318,382,446,508])line(g,x,16,x,112,dark);for(const y of [44,108])line(g,0,y,W,y,dark);for(let x=8;x<W;x+=31)for(const y of [47,105])rect(g,x,y,2,2,lite);}
+ else if(k==='facet'){for(let x=-60;x<W;x+=46){line(g,x,112,x+52,20,dark);line(g,x+23,112,x+75,20,'#2c2a3c');}}
+ else if(k==='brushed'){for(let y=34;y<115;y+=3)for(let x=(y*7)%13;x<W;x+=13)rect(g,x,y,5,1,dark);}
+ else if(k==='carbon'){for(let y=34;y<115;y+=4)for(let x=(y%8?0:3);x<W;x+=6)rect(g,x,y,3,2,dark);}
+ else if(k==='canvas'){for(let y=34;y<115;y+=5)for(let x=(y*3)%7;x<W;x+=7)rect(g,x,y,1,1,dark);for(const x of [48,184,382,522])line(g,x,26,x-4,111,dark);}
+ else{for(let y=35;y<115;y+=4)for(let x=1;x<W;x+=7){if((x*17+y*31)%11<2)rect(g,x+(y%3),y,1,1,'#485155');}for(const x of [48,111,184,247,320,382,454,522])line(g,x,26,x-4,111,'#343f45');}
+ // The livery stripe along the lip of the shield and the maker's plate with the aircraft's name.
+ const name=VEH().name,w=name.length*4+7;rect(g,284-w/2|0,108,w,7,dark);txt(g,name,284,109,C.tag,'center');
+ for(const s of [0,1]){const X=x=>s?W-1-x:x;for(let i=0;i<5;i++)rect(g,X(6+i*5)-(s?2:0),111,3,2,i%2?dark:C.stripe);}
+ if(C.frame==='tub')for(let x=518;x<566;x+=8)poly(g,[[x,36],[x+4,36],[x,40],[x-4,40]],C.stripe);
+}
+// What stands between the eye and the sky: the canopy's own framing, drawn with the side rails.
+function cockpitFrame(g,C,W,H,lift){
+ const T=C.trim,k=C.frame,bar=(pts,c=T.rail)=>poly(g,pts.map(([x,y])=>[x,y+lift]),c);
+ if(k==='bow'){bar([[W*.2,-3],[W*.5,-3],[W*.5,H*.06],[W*.2,H*.025]]);bar([[W*.5,-3],[W*.8,-3],[W*.8,H*.025],[W*.5,H*.06]]);line(g,W*.21,H*.027+lift,W*.5,H*.06+lift,T.glint);line(g,W*.5,H*.06+lift,W*.79,H*.027+lift,T.glint);}
+ else if(k==='bubble'){for(const s of [0,1]){const X=x=>s?W-x:x;line(g,X(W*.3),lift-3,X(W*.2),H*.3+lift,T.inner);line(g,X(W*.3)+1,lift-3,X(W*.2)+1,H*.3+lift,T.rail);}line(g,W*.22,H*.045+lift,W*.78,H*.045+lift,T.inner);line(g,W*.22,H*.045+lift+1,W*.78,H*.045+lift+1,T.rail);}
+ else if(k==='panes'){bar([[W*.19,-3],[W*.81,-3],[W*.81,H*.05],[W*.19,H*.05]]);for(const s of [0,1]){const X=x=>s?W-x:x;bar([[X(W*.3),H*.05],[X(W*.325),H*.05],[X(W*.2),H*.5],[X(W*.175),H*.5]]);line(g,X(W*.325),H*.05+lift,X(W*.2),H*.5+lift,T.glint);}line(g,W*.19,H*.05+lift,W*.81,H*.05+lift,T.glint);}
+ else if(k==='slit'){bar([[0,-3],[W,-3],[W,H*.1],[W*.86,H*.1],[W*.8,H*.07],[W*.2,H*.07],[W*.14,H*.1],[0,H*.1]]);for(const s of [0,1]){const X=x=>s?W-x:x;bar([[X(W*.27),H*.07],[X(W*.3),H*.07],[X(W*.3),H*.56],[X(W*.27),H*.56]]);for(let y=.14;y<.52;y+=.09)rect(g,Math.round(X(W*.285))-1,Math.round(H*y+lift),2,2,T.glint);}line(g,W*.2,H*.07+lift,W*.8,H*.07+lift,T.glint);}
+ else if(k==='saw'){const n=9;for(let i=0;i<n;i++){const x0=W*(.2+.6*i/n),x1=W*(.2+.6*(i+1)/n);bar([[x0,-3],[x1,-3],[(x0+x1)/2,H*.075]]);line(g,x0,lift,(x0+x1)/2,H*.075+lift,T.glint);}}
+ else if(k==='tub'){bar([[W*.2,-3],[W*.8,-3],[W*.8,H*.04],[W*.2,H*.04]]);for(const s of [0,1]){const X=x=>s?W-x:x;bar([[X(0),H*.5],[X(W*.075),H*.5],[X(W*.11),H*.62],[X(W*.11),H*.86],[X(0),H*.86]]);for(let i=0;i<3;i++)rect(g,Math.round(X(W*.03+i*W*.025)),Math.round(H*.55+lift),2,2,T.glint);}line(g,W*.2,H*.04+lift,W*.8,H*.04+lift,T.glint);}
+}
+// The heads-up glass above the dash on the jets: two posts and a tinted pane, each to its own cut.
+function cockpitHud(g,C,W,py,lift){
+ if(!C.hud)return;const T=C.trim,[hw,hh]={wide:[.115,.17],std:[.085,.19],box:[.07,.15],tall:[.065,.25]}[C.hud],x0=Math.round(W*(.5-hw)),x1=Math.round(W*(.5+hw)),y1=Math.round(py+6),y0=Math.round(y1-glass.height*hh);
+ g.save();g.globalAlpha*=.1;rect(g,x0,y0,x1-x0,y1-y0,C.stripe);g.restore();
+ line(g,x0,y0,x0,y1,T.glint);line(g,x1,y0,x1,y1,T.glint);
+ if(C.hud==='tall'){line(g,x0,y0,(x0+x1)/2,y0-6,T.glint);line(g,(x0+x1)/2,y0-6,x1,y0,T.glint);}else if(C.hud==='wide'){line(g,x0,y0,x0+8,y0-4,T.glint);line(g,x0+8,y0-4,x1-8,y0-4,T.glint);line(g,x1-8,y0-4,x1,y0,T.glint);}else line(g,x0,y0,x1,y0,T.glint);
+ rect(g,x0-2,y1-3,5,4,T.rail);rect(g,x1-2,y1-3,5,4,T.rail);
+}
 function screw(g,x,y){rect(g,x-1,y-1,3,3,sahurMode?'#402920':'#20262e');rect(g,x-1,y-1,2,1,sahurMode?'#d4ad74':'#90928b');rect(g,x,y,1,2,sahurMode?'#8d6444':'#535e60');}
+// The instrument kit of the cockpit being drawn: shapes and inks for every dial, readout and control.
+const GAUGE0={shape:'round',rim1:'#202831',rim2:'#78817b',rim3:'#343e45',face:'#19232a',inner:'#465151',major:'#e4ddc8',minor:'#818e8c',text:'#9ca6a1',ftext:'#9ca6a1',cap:'#a2afa7',needle:'#f1c078',hub:'#a1a79a',mark:'#e4ddc8',accent:'#eac180',
+ ro:['#222c30','#101a22','#96a59a','#e2d7b2'],sky:['#567580','#70929b'],gnd:['#aa8059','#886951'],hz:'#e2ce9c',scope:null,dial:'arc',thr:'lever',lamps:'bar',sw:'none',order:['spd','att','alt','hdg','vsi','rpm']};
+let GK=GAUGE0;
 function bezel(g,x,y,r){
- disc(g,x,y+1,r+3,sahurMode?'#402820':'#202831');disc(g,x,y,r+2,sahurMode?'#be8b55':'#78817b');disc(g,x,y,r+1,sahurMode?'#634936':'#343e45');disc(g,x,y,r,'#19232a');ring(g,x,y,r-2,'#465151');
+ if(sahurMode){disc(g,x,y+1,r+3,'#402820');disc(g,x,y,r+2,'#be8b55');disc(g,x,y,r+1,'#634936');disc(g,x,y,r,'#19232a');ring(g,x,y,r-2,'#465151');return;}
+ const K=GK;
+ if(K.shape==='square'){const s=r+2;rect(g,x-s-1,y-s,2*s+3,2*s+3,K.rim1);rect(g,x-s,y-s,2*s+1,2*s+1,K.rim2);rect(g,x-s+1,y-s+1,2*s-1,2*s-1,K.rim3);rect(g,x-r,y-r,2*r+1,2*r+1,K.face);
+   for(const sx of [-1,1])for(const sy of [-1,1])rect(g,x+sx*r-(sx>0?2:0),y+sy*r-(sy>0?2:0),3,3,K.rim3);return;}
+ if(K.shape==='oct'){const o=(R,c)=>poly(g,Array.from({length:8},(_,i)=>[x+Math.cos((i+.5)*TAU/8)*R*1.08,y+Math.sin((i+.5)*TAU/8)*R*1.08]),c);o(r+4.5,K.rim1);o(r+3.5,K.rim2);o(r+1.5,K.rim3);disc(g,x,y,r,K.face);ring(g,x,y,r-2,K.inner);
+   for(let i=0;i<8;i++)rect(g,Math.round(x+Math.cos(i*TAU/8)*(r+2.6)),Math.round(y+Math.sin(i*TAU/8)*(r+2.6)),1,1,K.rim1);return;}
+ disc(g,x,y+1,r+3,K.rim1);disc(g,x,y,r+2,K.rim2);disc(g,x,y,r+1,K.rim3);disc(g,x,y,r,K.face);ring(g,x,y,r-2,K.inner);
 }
 function tick(g,x,y,r1,r2,a,c){line(g,x+Math.sin(a)*r1,y-Math.cos(a)*r1,x+Math.sin(a)*r2,y-Math.cos(a)*r2,c);}
-function needle(g,x,y,r,a,c='#f1c078'){tick(g,x,y,-3,r,a,c);disc(g,x,y,2,'#a1a79a');rect(g,x,y,1,1,'#d6d2b7');}
+function needle(g,x,y,r,a,c=GK.needle){tick(g,x,y,-3,r,a,c);disc(g,x,y,2,GK.hub);rect(g,x,y,1,1,GK.mark);}
 function scaleDial(g,x,y,r,min,max,value,labels,caption){
- bezel(g,x,y,r);
- for(let i=0;i<=24;i++){let a=mix(-2.33,2.33,i/24);tick(g,x,y,r-(i%4===0?6:4),r-3,a,i%4===0?ivory:'#818e8c');}
- for(let i=0;i<labels.length;i++){const a=mix(-2.26,2.26,i/(labels.length-1));txt(g,labels[i],x+Math.sin(a)*(r-10),y-Math.cos(a)*(r-10)-2,muted,'center');}
- txt(g,caption,x,y+Math.round(r*.47),'#a2afa7','center');
+ const K=GK;bezel(g,x,y,r);
+ if(K.dial==='tape'){
+   // A glass strip instead of a needle: the scale slides past a fixed pointer.
+   const h=r-3,v=clamp(value,min,max),px=4*h/(max-min),n=16;
+   for(let i=0;i<=n;i++){const yy=Math.round(y+(v-(min+(max-min)*i/n))*px);if(yy<y-h||yy>y+h)continue;const big=i%4===0,li=i*(labels.length-1)/n;
+     rect(g,x-r+2,yy,big?7:4,1,big?K.major:K.minor);if(big&&Number.isInteger(li))txt(g,labels[li],x-r+11,yy-2,K.ftext);}
+   rect(g,x-r+1,y,2*r-1,1,K.needle);poly(g,[[x+r-1,y-3],[x+r-6,y],[x+r-1,y+3]],K.needle);txt(g,caption,x+2,y+h-6,K.cap,'center');return;}
+ for(let i=0;i<=24;i++){let a=mix(-2.33,2.33,i/24);tick(g,x,y,r-(i%4===0?6:4),r-3,a,i%4===0?K.major:K.minor);}
+ for(let i=0;i<labels.length;i++){const a=mix(-2.26,2.26,i/(labels.length-1));txt(g,labels[i],x+Math.sin(a)*(r-10),y-Math.cos(a)*(r-10)-2,K.ftext,'center');}
+ txt(g,caption,x,y+Math.round(r*.47),K.cap,'center');
  needle(g,x,y,r-5,mix(-2.33,2.33,sat((value-min)/(max-min))));
 }
-function readout(g,x,y,w,label,value){rect(g,x,y,w,11,'#222c30');rect(g,x+1,y+1,w-2,1,'#101a22');txt(g,label,x+3,y+3,'#96a59a');txt(g,value,x+w-3,y+3,'#e2d7b2','right');}
+function readout(g,x,y,w,label,value){const R=GK.ro;rect(g,x,y,w,11,R[0]);rect(g,x+1,y+1,w-2,1,R[1]);txt(g,label,x+3,y+3,R[2]);txt(g,value,x+w-3,y+3,R[3],'right');}
 function attitude(g,x,y,r,a){
- bezel(g,x,y,r);const rim=r-4,bank=a.bank+a.roll,si=Math.sin(bank),co=Math.cos(bank),shift=Math.sin(a.pitch)*rim*1.5;
- for(let dy=-rim;dy<=rim;dy++){const n=Math.floor(Math.sqrt(rim*rim-dy*dy));for(let dx=-n;dx<=n;dx++){
-   let d=dy*co-dx*si-shift;g.fillStyle=Math.abs(d)<.73?'#e2ce9c':d>0?(d>10?'#886951':'#aa8059'):(d< -11?'#567580':'#70929b');g.fillRect(x+dx,y+dy,1,1);}}
- for(let i=-1;i<=1;i+=2){line(g,x+i*4,y,x+i*13,y,ivory);line(g,x+i*4,y,x+i*2,y+2,ivory);}rect(g,x,y,1,1,ivory);
- for(let i=-2;i<=2;i++)tick(g,x,y,r-2,r-4,i*.35,ivory);
+ const K=GK,sq=K.shape==='square';bezel(g,x,y,r);const rim=r-(sq?1:4),bank=a.bank+a.roll,si=Math.sin(bank),co=Math.cos(bank),shift=Math.sin(a.pitch)*rim*1.5;
+ for(let dy=-rim;dy<=rim;dy++){const n=sq?rim:Math.floor(Math.sqrt(rim*rim-dy*dy));for(let dx=-n;dx<=n;dx++){
+   let d=dy*co-dx*si-shift;g.fillStyle=Math.abs(d)<.73?K.hz:d>0?(d>10?K.gnd[1]:K.gnd[0]):(d< -11?K.sky[0]:K.sky[1]);g.fillRect(x+dx,y+dy,1,1);}}
+ for(let i=-1;i<=1;i+=2){line(g,x+i*4,y,x+i*13,y,K.mark);line(g,x+i*4,y,x+i*2,y+2,K.mark);}rect(g,x,y,1,1,K.mark);
+ if(!sq)for(let i=-2;i<=2;i++)tick(g,x,y,r-2,r-4,i*.35,K.mark);
 }
 function turnGauge(g,x,y,a){
- bezel(g,x,y,15);const theta=clamp(a.turn,-1,1)*.61;const dx=Math.cos(theta)*9,dy=Math.sin(theta)*9;
- line(g,x-dx,y-dy,x+dx,y+dy,'#d9d7bb');line(g,x,y,x+Math.sin(theta)*3,y-Math.cos(theta)*3,ivory);
- line(g,x-8,y+7,x+8,y+7,'#66716e');disc(g,x+a.slip*18,y+7,2,amber);txt(g,'L',x-9,y-7,muted);txt(g,'R',x+6,y-7,muted);
+ const K=GK;bezel(g,x,y,15);const theta=clamp(a.turn,-1,1)*.61;const dx=Math.cos(theta)*9,dy=Math.sin(theta)*9;
+ line(g,x-dx,y-dy,x+dx,y+dy,K.major);line(g,x,y,x+Math.sin(theta)*3,y-Math.cos(theta)*3,K.major);
+ line(g,x-8,y+7,x+8,y+7,K.minor);disc(g,x+a.slip*18,y+7,2,K.needle);txt(g,'L',x-9,y-7,K.ftext);txt(g,'R',x+6,y-7,K.ftext);
+}
+// The hand controls and the small furniture of the panel, each cockpit to its own pattern.
+function cockpitControls(g,a,K){
+ const cap=K.text,dark=K.rim1,metal=K.rim2,grip=K.needle,b=a.boost;
+ if(K.thr==='twin'){for(const x of [18,31]){rect(g,x,49,10,51,dark);rect(g,x+3,52,4,45,K.face);const y=79-b*24-(x>20?2:0);rect(g,x-1,y-3,12,7,K.rim3);rect(g,x,y-3,10,2,grip);rect(g,x,y,10,2,metal);}}
+ else if(K.thr==='collective'){rect(g,15,92,28,8,dark);disc(g,20,96,3,metal);const tx=38,ty=84-b*26;for(let i=-1;i<=1;i++)line(g,20+i,96,tx+i,ty,metal);rect(g,tx-4,ty-5,9,8,dark);rect(g,tx-3,ty-4,7,2,grip);rect(g,tx-3,ty,7,2,K.rim3);rect(g,tx+4,ty-3,2,3,K.accent);}
+ else if(K.thr==='slider'){rect(g,19,49,21,51,dark);for(let i=0;i<10;i++){const on=b*10>9-i-.5;rect(g,22,52+i*4.6,15,3,on?(i<2?'#ff6b5a':grip):K.rim3);}}
+ else{rect(g,17,49,25,51,'#26313a');rect(g,22,52,12,45,'#151f29');for(let i=0;i<8;i++)rect(g,17,54+i*6,4,1,cap);let tY=79-b*24;rect(g,22,tY,12,4,metal);rect(g,16,tY-3,24,7,dark);rect(g,17,tY-3,22,2,grip);rect(g,17,tY,22,2,K.rim3);}
+ txt(g,HELI?'COL':'THR',29,104,cap,'center');
+ const lamps=[['TERR',a.guard,'#ff9c70'],[HELI?'BST':'AB',a.boost>.35,'#ffcd76'],[combat.lock?'LOCK':'ARM',combat.lock||reload.some(x=>x<=clock),combat.lock?lockInk:'#c5d9a4']];
+ lamps.forEach(([label,on,c],i)=>{const x=530,y=42+i*13;
+   if(K.lamps==='round'){disc(g,x+4,y+5,4,dark);disc(g,x+4,y+5,3,on?c:K.rim3);if(on)rect(g,x+3,y+3,1,1,'#ffffff');txt(g,label,x+11,y+3,on?c:cap);}
+   else if(K.lamps==='led'){rect(g,x,y,27,10,on?c:dark);rect(g,x+1,y+1,25,8,on?c:K.face);txt(g,label,x+13,y+3,on?dark:K.minor,'center');}
+   else{rect(g,x,y,25,10,'#242b31');rect(g,x+2,y+2,3,6,on?c:'#56605c');txt(g,label,x+7,y+3,on?c:'#879187');}});
+ // The row of switches under the dials.
+ const spots=[62,76,90,104,118,132,146,160,174,188,202,216,340,354,368,382,396,410,424,438];
+ spots.forEach((x,i)=>{const up=(i*7+3)%5<3;
+   if(K.sw==='toggle'){rect(g,x,104,5,5,dark);rect(g,x+1,105,3,3,metal);rect(g,x+2,up?100:107,1,5,K.mark);rect(g,x+1,up?99:111,3,2,grip);}
+   else if(K.sw==='button'){rect(g,x,102,8,7,dark);rect(g,x+1,103,6,5,up?grip:K.rim3);}
+   else if(K.sw==='breaker'){disc(g,x+3,106,3,dark);disc(g,x+3,106,2,up?metal:K.rim3);rect(g,x+3,106,1,1,up?K.mark:dark);}
+   else if(K.sw==='key'&&i%2===0){rect(g,x,102,20,8,dark);rect(g,x+1,103,18,6,K.face);rect(g,x+3,105,up?12:6,2,up?grip:K.minor);}});
 }
 const navImage=document.createElement('canvas');navImage.width=58;navImage.height=58;const navCtx=navImage.getContext('2d');
 const radarImage=document.createElement('canvas');radarImage.width=61;radarImage.height=61;const radCtx=radarImage.getContext('2d');
@@ -14571,37 +14666,46 @@ function panelArt(){
  poly(g,[[0,29],[23,21],[67,20],[82,13],[167,10],[180,6],[221,6],[231,0],[336,0],[346,7],[391,7],[402,12],[492,14],[506,20],[549,22],[568,29],[568,115],[0,115]],trim.shadow);
  poly(g,[[0,38],[26,27],[68,26],[83,18],[170,15],[183,11],[224,11],[235,5],[333,5],[343,12],[389,12],[402,18],[492,20],[506,26],[545,28],[568,36],[568,115],[0,115]],trim.edge);
  poly(g,[[0,42],[27,30],[69,30],[85,21],[171,18],[184,14],[226,14],[236,8],[332,8],[342,15],[390,15],[401,21],[491,23],[506,30],[545,31],[568,40],[568,115],[0,115]],trim.panel);
+ const C=cockpitOf();
+ if(C&&C.top){g.clearRect(0,0,W,115);poly(g,cockpitTop(C.top,0,W),trim.shadow);poly(g,cockpitTop(C.top,6,W),trim.edge);poly(g,cockpitTop(C.top,9,W),trim.panel);}
  if(sahurMode)woodGrain(g,W);
+ else if(C)cockpitTexture(g,C,W);
  else{
    for(let y=35;y<115;y+=4)for(let x=1;x<W;x+=7){if((x*17+y*31)%11<2)rect(g,x+(y%3),y,1,1,'#485155');}
    for(const x of [48,111,184,247,320,382,454,522])line(g,x,26,x-4,111,'#343f45');
  }
+ const K=GK=C&&C.kit?{...GAUGE0,text:C.tag,cap:C.tag,...C.kit}:GAUGE0;
  const hdg=mod(Math.round(a.yaw/DEG),360),kt=Math.round(Math.abs(a.speed)*1.94384),ft=Math.round(a.p[1]*3.28084),top=HELI?160:320;
- txt(g,'AIR SPEED',85,24,muted,'center');scaleDial(g,85,54,22,0,top,kt,HELI?['0','40','80','120','160']:['0','80','160','240','320'],'KTS');readout(g,61,84,48,'IAS',kt);
- txt(g,'ATTITUDE',149,21,muted,'center');attitude(g,149,55,27,a);readout(g,122,87,54,'PITCH',Math.round(a.pitch/DEG));
- txt(g,'ALTIMETER',213,21,muted,'center');bezel(g,213,52,23);
- for(let i=0;i<30;i++)tick(g,213,52,i%3?17:15,19,i*TAU/30,i%3?muted:ivory);
- for(const [v,label] of [[0,'0'],[.25,'2'],[.50,'5'],[.75,'7']])txt(g,label,213+Math.sin(v*TAU)*12,50-Math.cos(v*TAU)*12,'#abb3a7','center');
- needle(g,213,52,16,mod(ft,1000)/1000*TAU);readout(g,190,83,48,'FT',String(ft).padStart(5,'0'));
- // The amber scope samples the very same height field as the outside view.
- txt(g,'GROUND RADAR',284,10,'#c4aa79','center');bezel(g,284,57,33);g.drawImage(radarImage,254,27);
- ring(g,284,57,20,'#997943');ring(g,284,57,10,'#997943');const sw=clock*1.46;tick(g,284,57,2,29,sw,'#ffcb74');line(g,280,57,288,57,'#fed28b');line(g,284,53,284,61,'#fed28b');panelContacts(g,284,57);txt(g,'1.5 KM',284,97,amber,'center');
- txt(g,'HEADING',351,23,muted,'center');bezel(g,351,51,21);
- for(let i=0;i<24;i++)tick(g,351,51,i%3?16:14,18,i*TAU/24-a.yaw,i%3?muted:ivory);
- for(let i=0;i<4;i++){const n=i*Math.PI/2-a.yaw;txt(g,'NESW'[i],351+Math.sin(n)*11,49-Math.cos(n)*11,i===0?amber:ivory,'center');}tick(g,351,51,1,10,0,amber);readout(g,328,84,46,'HDG',String(hdg).padStart(3,'0'));
- txt(g,'VERT SPEED',412,25,muted,'center');scaleDial(g,412,54,20,-7500,7500,a.vs*196.85,['-7','0','7'],'VSI');readout(g,388,84,49,'FPM',Math.round(a.vs*19.685)*10);
- txt(g,'ENGINE RPM',485,28,muted,'center');
- for(let i=0;i<2;i++){const x=469+i*31,y=52;bezel(g,x,y,12);for(let j=0;j<7;j++)tick(g,x,y,8,10,-2+j*.67,muted);needle(g,x,y,8,-2+a.rpm[i]/100*4,'#ecc581');txt(g,Math.round(a.rpm[i]),x,y+16,ivory,'center');}
- turnGauge(g,484,93,a);txt(g,'TURN',460,91,muted,'right');txt(g,'SLIP',508,91,muted);
- // Throttle quadrant, annunciators and a working local-time clock.
- rect(g,17,49,25,51,'#26313a');rect(g,22,52,12,45,'#151f29');for(let i=0;i<8;i++)rect(g,17,54+i*6,4,1,muted);
- let tY=79-a.boost*24;rect(g,22,tY,12,4,'#86877b');rect(g,16,tY-3,24,7,'#262d32');rect(g,17,tY-3,22,2,'#cc9e6c');rect(g,17,tY,22,2,'#7c644f');
- txt(g,HELI?'COL':'THR',29,104,muted,'center');
- const flag=(x,y,label,on,c)=>{rect(g,x,y,25,10,'#242b31');rect(g,x+2,y+2,3,6,on?c:'#56605c');txt(g,label,x+7,y+3,on?c:'#879187');};
- flag(530,42,'TERR',a.guard,'#ff9c70');flag(530,55,HELI?'BST':'AB',a.boost>.35,'#ffcd76');flag(530,68,combat.lock?'LOCK':'ARM',combat.lock||reload.some(x=>x<=clock),combat.lock?lockInk:'#c5d9a4');
+ // Six places round the scope; the last, over the turn gauge, has no readout under it.
+ const SX=[85,149,213,351,412,485],SY=[54,55,52,51,54,52],SR=[22,27,23,21,20,21],LY=[24,21,21,23,25,28];
+ const ry=(y,r)=>Math.max(84,y+r+5);
+ const DRAW={
+  spd:(x,y,r,ly,ro)=>{txt(g,'AIR SPEED',x,ly,K.text,'center');scaleDial(g,x,y,r,0,top,kt,HELI?['0','40','80','120','160']:['0','80','160','240','320'],'KTS');if(ro)readout(g,x-24,ry(y,r),48,'IAS',kt);},
+  att:(x,y,r,ly,ro)=>{txt(g,'ATTITUDE',x,ly,K.text,'center');attitude(g,x,y,r,a);if(ro)readout(g,x-27,ry(y,r),54,'PITCH',Math.round(a.pitch/DEG));},
+  alt:(x,y,r,ly,ro)=>{txt(g,'ALTIMETER',x,ly,K.text,'center');bezel(g,x,y,r);
+    for(let i=0;i<30;i++)tick(g,x,y,i%3?r-6:r-8,r-4,i*TAU/30,i%3?K.minor:K.major);
+    for(const [v,label] of [[0,'0'],[.25,'2'],[.50,'5'],[.75,'7']])txt(g,label,x+Math.sin(v*TAU)*(r-11),y-2-Math.cos(v*TAU)*(r-11),K.ftext,'center');
+    needle(g,x,y,r-7,mod(ft,1000)/1000*TAU);if(ro)readout(g,x-23,ry(y,r),48,'FT',String(ft).padStart(5,'0'));},
+  hdg:(x,y,r,ly,ro)=>{txt(g,'HEADING',x,ly,K.text,'center');bezel(g,x,y,r);
+    for(let i=0;i<24;i++)tick(g,x,y,i%3?r-5:r-7,r-3,i*TAU/24-a.yaw,i%3?K.minor:K.major);
+    for(let i=0;i<4;i++){const n=i*Math.PI/2-a.yaw;txt(g,'NESW'[i],x+Math.sin(n)*(r-10),y-2-Math.cos(n)*(r-10),i===0?K.accent:K.major,'center');}tick(g,x,y,1,r-11,0,K.accent);if(ro)readout(g,x-23,ry(y,r),46,'HDG',String(hdg).padStart(3,'0'));},
+  vsi:(x,y,r,ly,ro)=>{txt(g,'VERT SPEED',x,ly,K.text,'center');scaleDial(g,x,y,r,-7500,7500,a.vs*196.85,['-7','0','7'],'VSI');if(ro)readout(g,x-24,ry(y,r),49,'FPM',Math.round(a.vs*19.685)*10);},
+  rpm:(x,y,r,ly,ro)=>{txt(g,'ENGINE RPM',x,ly,K.text,'center');
+    for(let i=0;i<2;i++){const X=x-16+i*31;bezel(g,X,y,12);for(let j=0;j<7;j++)tick(g,X,y,8,10,-2+j*.67,K.minor);needle(g,X,y,8,-2+a.rpm[i]/100*4);txt(g,Math.round(a.rpm[i]),X,y+16,K.major,'center');}}
+ };
+ K.order.forEach((id,i)=>DRAW[id](SX[i],SY[i],id==='rpm'?12:Math.min(SR[i],id==='att'?27:23),LY[i],i<5&&id!=='rpm'));
+ // The scope samples the very same height field as the outside view; each cockpit lights it in its own phosphor.
+ txt(g,'GROUND RADAR',284,10,K.accent,'center');bezel(g,284,57,33);g.drawImage(radarImage,254,27);
+ if(K.scope){g.save();g.beginPath();g.arc(284.5,57.5,30,0,TAU);g.clip();g.globalCompositeOperation='multiply';g.fillStyle=K.scope;g.fillRect(250,23,70,70);g.restore();}
+ const sc=K.scope||'#997943',sl=K.scope||'#fed28b';
+ ring(g,284,57,20,sc);ring(g,284,57,10,sc);const sw=clock*1.46;tick(g,284,57,2,29,sw,sl);line(g,280,57,288,57,sl);line(g,284,53,284,61,sl);panelContacts(g,284,57);txt(g,'1.5 KM',284,97,K.accent,'center');
+ turnGauge(g,484,93,a);txt(g,'TURN',460,91,K.text,'right');txt(g,'SLIP',508,91,K.text);
+ // Throttle or collective, annunciators, switches and a working local-time clock.
+ cockpitControls(g,a,K);
  const now=new Date(),time=[now.getHours(),now.getMinutes(),now.getSeconds()].map(n=>String(n).padStart(2,'0')).join(':');
- rect(g,520,88,44,11,'#222c30');txt(g,time,542,91,'#ded2aa','center');txt(g,'LOCAL',542,102,muted,'center');
- for(const [x,y] of [[9,41],[54,32],[117,29],[181,20],[245,18],[322,19],[380,24],[449,30],[517,34],[559,42],[8,108],[112,106],[241,108],[326,109],[450,106],[560,109]])screw(g,x,y);
+ rect(g,520,88,44,11,K.ro[0]);txt(g,time,542,91,K.ro[3],'center');txt(g,'LOCAL',542,102,K.text,'center');
+ for(const [x,y] of [[9,41],[54,32],[117,29],[181,20],[245,18],[322,19],[380,24],[449,30],[517,34],[559,42],[8,108],[560,109]])screw(g,x,y);
+ GK=GAUGE0;
 }
 function projectDir(v){
  const z=dot(v,cam.f);if(z<.035)return null;const focal=glass.height*.5/cam.tan;
@@ -15555,8 +15659,9 @@ function drawOverlay(){
  for(const s of [0,1]){const X=x=>s?W-x:x,pts=[[X(0),H*.83+lift],[X(0),H*.51+lift],[X(W*.094),H*.25+lift],[X(W*.19),-3+lift],[X(W*.207),-3+lift],[X(W*.106),H*.26+lift],[X(W*.021),H*.58+lift],[X(W*.039),H*.83+lift]];
   poly(ctx,pts,trim.rail);line(ctx,X(W*.205),lift,X(W*.105),H*.26+lift,trim.glint);line(ctx,X(W*.105),H*.26+lift,X(W*.02),H*.58+lift,trim.inner);
   if(sahurMode){line(ctx,X(W*.194),lift,X(W*.098),H*.256+lift,'#8e5837');line(ctx,X(W*.098),H*.256+lift,X(W*.011),H*.57+lift,'#8e5837');}}
+ {const C=cockpitOf();if(C)cockpitFrame(ctx,C,W,H,lift);}
  hudLayer();panelArt();const pw=W<400?W:Math.min(W,Math.round(H*1.91)),ph=Math.round(115*pw/568);
- const py=Math.round(H-ph+lift);poly(ctx,[[0,py+ph*.33],[W*.11,py+ph*.24],[W*.5,py+ph*.21],[W*.89,py+ph*.24],[W,py+ph*.33],[W,H],[0,H]],trim.coaming);
+ const py=Math.round(H-ph+lift);{const C=cockpitOf();if(C)cockpitHud(ctx,C,W,py,lift);}poly(ctx,[[0,py+ph*.33],[W*.11,py+ph*.24],[W*.5,py+ph*.21],[W*.89,py+ph*.24],[W,py+ph*.33],[W,H],[0,H]],trim.coaming);
  ctx.drawImage(plate,Math.round((W-pw)/2),py,pw,ph);ctx.globalAlpha=1;combatOverlay();raidHud();
 }
 
