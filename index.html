@@ -109,7 +109,7 @@ footer{height:52px;justify-content:space-between;gap:12px;border-top:1px solid #
 <header><div class="identity"><canvas id="logo" class="sigil" width="33" height="21" aria-hidden="true"></canvas><span class="brand" id="brandName" hidden>Dusk Armor</span><canvas id="brandFallback" class="brandFallback" width="76" height="9" aria-label="Dusk Armor"></canvas></div><div class="switches"><button id="modeBtn" class="cam" title="Switch vehicle (restarts the patrol)" aria-label="Switch vehicle">Tank</button><button id="controlsBtn" class="cam" title="Customize controls" aria-label="Customize controls">Keys</button><button id="pauseBtn" class="cam" title="Pause (Esc)" aria-label="Pause">Pause</button><button id="armsBtn" class="cam" title="Weapons hangar" aria-label="Weapons hangar">Hangar</button><button class="cam" id="camBtn" title="Cycle camera (Space)" aria-label="Cycle camera, current view Chase"><canvas id="camIcon" width="16" height="16" aria-hidden="true"></canvas><span id="camText">Chase</span><span class="marks" aria-hidden="true"><i class="on"></i><i></i><i hidden></i></span></button><button class="sound" id="soundBtn" aria-label="Toggle sound" aria-pressed="false" title="Toggle sound (N)"><canvas id="soundIcon" width="16" height="16" aria-hidden="true"></canvas><span id="soundText">Sound off</span></button></div></header>
 <section id="scene" aria-label="Dusk Patrol play area"><canvas id="world" tabindex="0" aria-label="Jet: fly with the mouse, click to roll, hold to boost, F to launch. Tank: drive with W A S D, aim the turret with the mouse, click to fire. Space changes camera."></canvas><canvas id="glass" aria-hidden="true"></canvas>
 <canvas id="loadingArt" aria-hidden="true"></canvas>
-<div id="cover"><div class="eyebrow"><span id="eyebrowMode">ARMORED PATROL</span> &nbsp;/&nbsp; AMBER LAKES</div><h1><span class="sr" id="titleText">Dusk Armor</span><canvas id="titleArt" width="147" height="56" aria-hidden="true"></canvas></h1><div class="menuLabel">VEHICLE CLASS</div><div id="modePick" role="radiogroup" aria-label="Vehicle"><button data-mode="jet" role="radio" aria-checked="false"><canvas width="40" height="22" aria-hidden="true"></canvas>JET</button><button data-mode="tank" role="radio" aria-checked="true"><canvas width="40" height="22" aria-hidden="true"></canvas>TANK</button><button data-mode="heli" role="radio" aria-checked="false"><canvas width="40" height="22" aria-hidden="true"></canvas>HELI</button><button data-mode="boat" role="radio" aria-checked="false"><canvas width="40" height="22" aria-hidden="true"></canvas>BOAT</button></div><div class="menuLabel">MISSION</div><div id="battlePick" role="radiogroup" aria-label="Mission"><button data-battle="0" role="radio" aria-checked="true"><canvas id="patrolIcon" width="16" height="12" aria-hidden="true"></canvas><span><b>PATROL</b><i>Free roam, hunt contacts</i></span></button><button data-battle="1" role="radio" aria-checked="false"><canvas id="battleIcon" width="16" height="12" aria-hidden="true"></canvas><span><b>LAND BATTLE</b><i>Tanks, helicopters, jets</i></span></button><button data-battle="1" data-front="sea" role="radio" aria-checked="false"><canvas id="seaIcon" width="16" height="12" aria-hidden="true"></canvas><span><b>SEA BATTLE</b><i>Ships and jets</i></span></button></div><div class="menuLabel">MAP</div><div id="mapPick" role="radiogroup" aria-label="Map"><button data-map="dusk" role="radio" aria-checked="true"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>DUSK VALLEY</b><i>The original</i></span></button><button data-map="normandy" role="radio" aria-checked="false"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>NORMANDY</b><i>Landing beaches</i></span></button><button data-map="iwo" role="radio" aria-checked="false"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>IWO JIMA</b><i>Volcanic island</i></span></button><button data-map="city" role="radio" aria-checked="false"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>TEL AVIV</b><i>City under attack</i></span></button><button data-map="stjames" role="radio" aria-checked="false"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>ST JAMES</b><i>Caribbean island</i></span></button><button data-map="madrid" role="radio" aria-checked="false"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>MADRID CENTRO</b><i>Atocha · Sol · Moncloa</i></span></button><button data-map="agartha" role="radio" aria-checked="false"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>AGARTHA</b><i>Floating isles · the fortress</i></span></button></div><div class="menuLabel">SIDE</div><div id="sidePick" role="radiogroup" aria-label="Side"><button data-side="rebel" role="radio" aria-checked="true"><span><b>REBELS OF LUIS</b><i>The Republic and the revolution</i></span></button><button data-side="empire" role="radio" aria-checked="false"><span><b>EMPIRE OF JAVOMANIAKO</b><i>Long live the Emperor</i></span></button></div><div class="menuLabel">MULTIPLAYER</div><div id="netPick"><button id="netHost" type="button">HOST GAME</button><input id="netCode" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code"><button id="netJoin" type="button">JOIN</button><button id="netLeave" type="button" hidden>LEAVE ROOM</button><span id="netStatus" role="status"></span><div id="netLobby" aria-label="Players in the room"></div></div><div class="menuLabel">HERO</div><div id="heroPick" role="radiogroup" aria-label="Hero"><button data-hero="javo" role="radio" aria-checked="false"><span><b>EMPEROR JAVOMANIAKO</b><i>+35% firepower</i></span></button><button data-hero="gabro" role="radio" aria-checked="false"><span><b>MARSHAL GABRO</b><i>-35% damage, faster reload</i></span></button><button data-hero="luis" role="radio" aria-checked="false"><span><b>LUIS THE BRAVE</b><i>Hull repairs itself, +10% speed</i></span></button><button data-hero="marcos" role="radio" aria-checked="false"><span><b>MARCOS &amp; PAULA</b><i>Two vehicles, fury when one falls</i></span></button><button data-hero="santi" role="radio" aria-checked="false"><span><b>SANTI THE ANARCHIST</b><i>Mercenary: fires 35% faster</i></span></button></div><div class="menuLabel">HANGAR</div><div id="hangar" role="radiogroup" aria-label="Vehicle model"></div><div id="loading"><span id="loadText">Charting terrain</span><progress id="progress" max="100" value="1" aria-label="World generation"></progress></div><button id="fly" hidden><span class="tri" aria-hidden="true"></span><span id="flyText">Roll out</span><span class="enter">ENTER</span></button><div id="flightSecret"><kbd aria-hidden="true" id="tipKey">WASD</kbd><span id="tipText">Drive the hull. The mouse swings the turret.</span></div></div>
+<div id="cover"><div class="eyebrow"><span id="eyebrowMode">ARMORED PATROL</span> &nbsp;/&nbsp; AMBER LAKES</div><h1><span class="sr" id="titleText">Dusk Armor</span><canvas id="titleArt" width="147" height="56" aria-hidden="true"></canvas></h1><div class="menuLabel">VEHICLE CLASS</div><div id="modePick" role="radiogroup" aria-label="Vehicle"><button data-mode="jet" role="radio" aria-checked="false"><canvas width="40" height="22" aria-hidden="true"></canvas>JET</button><button data-mode="tank" role="radio" aria-checked="true"><canvas width="40" height="22" aria-hidden="true"></canvas>TANK</button><button data-mode="heli" role="radio" aria-checked="false"><canvas width="40" height="22" aria-hidden="true"></canvas>HELI</button><button data-mode="boat" role="radio" aria-checked="false"><canvas width="40" height="22" aria-hidden="true"></canvas>BOAT</button></div><div class="menuLabel">MISSION</div><div id="battlePick" role="radiogroup" aria-label="Mission"><button data-battle="0" role="radio" aria-checked="true"><canvas id="patrolIcon" width="16" height="12" aria-hidden="true"></canvas><span><b>PATROL</b><i>Free roam, hunt contacts</i></span></button><button data-battle="1" role="radio" aria-checked="false"><canvas id="battleIcon" width="16" height="12" aria-hidden="true"></canvas><span><b>LAND BATTLE</b><i>Tanks, helicopters, jets</i></span></button><button data-battle="1" data-front="sea" role="radio" aria-checked="false"><canvas id="seaIcon" width="16" height="12" aria-hidden="true"></canvas><span><b>SEA BATTLE</b><i>Ships and jets</i></span></button><button data-battle="1" data-front="assault" role="radio" aria-checked="false" style="display:none"><canvas id="assaultIcon" width="16" height="12" aria-hidden="true"></canvas><span><b>ASSAULT</b><i>Storm the citadel in three stages</i></span></button></div><div class="menuLabel">MAP</div><div id="mapPick" role="radiogroup" aria-label="Map"><button data-map="dusk" role="radio" aria-checked="true"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>DUSK VALLEY</b><i>The original</i></span></button><button data-map="normandy" role="radio" aria-checked="false"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>NORMANDY</b><i>Landing beaches</i></span></button><button data-map="iwo" role="radio" aria-checked="false"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>IWO JIMA</b><i>Volcanic island</i></span></button><button data-map="city" role="radio" aria-checked="false"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>TEL AVIV</b><i>City under attack</i></span></button><button data-map="stjames" role="radio" aria-checked="false"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>ST JAMES</b><i>Caribbean island</i></span></button><button data-map="madrid" role="radio" aria-checked="false"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>MADRID CENTRO</b><i>Atocha · Sol · Moncloa</i></span></button><button data-map="agartha" role="radio" aria-checked="false"><canvas width="16" height="12" aria-hidden="true"></canvas><span><b>AGARTHA</b><i>Floating isles · the fortress</i></span></button></div><div class="menuLabel">SIDE</div><div id="sidePick" role="radiogroup" aria-label="Side"><button data-side="rebel" role="radio" aria-checked="true"><span><b>REBELS OF LUIS</b><i>The Republic and the revolution</i></span></button><button data-side="empire" role="radio" aria-checked="false"><span><b>EMPIRE OF JAVOMANIAKO</b><i>Long live the Emperor</i></span></button></div><div class="menuLabel">MULTIPLAYER</div><div id="netPick"><button id="netHost" type="button">HOST GAME</button><input id="netCode" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code"><button id="netJoin" type="button">JOIN</button><button id="netLeave" type="button" hidden>LEAVE ROOM</button><span id="netStatus" role="status"></span><div id="netLobby" aria-label="Players in the room"></div></div><div class="menuLabel">HERO</div><div id="heroPick" role="radiogroup" aria-label="Hero"><button data-hero="javo" role="radio" aria-checked="false"><span><b>EMPEROR JAVOMANIAKO</b><i>+35% firepower</i></span></button><button data-hero="gabro" role="radio" aria-checked="false"><span><b>MARSHAL GABRO</b><i>-35% damage, faster reload</i></span></button><button data-hero="luis" role="radio" aria-checked="false"><span><b>LUIS THE BRAVE</b><i>Hull repairs itself, +10% speed</i></span></button><button data-hero="marcos" role="radio" aria-checked="false"><span><b>MARCOS &amp; PAULA</b><i>Two vehicles, fury when one falls</i></span></button><button data-hero="santi" role="radio" aria-checked="false"><span><b>SANTI THE ANARCHIST</b><i>Mercenary: fires 35% faster</i></span></button></div><div class="menuLabel">HANGAR</div><div id="hangar" role="radiogroup" aria-label="Vehicle model"></div><div id="loading"><span id="loadText">Charting terrain</span><progress id="progress" max="100" value="1" aria-label="World generation"></progress></div><button id="fly" hidden><span class="tri" aria-hidden="true"></span><span id="flyText">Roll out</span><span class="enter">ENTER</span></button><div id="flightSecret"><kbd aria-hidden="true" id="tipKey">WASD</kbd><span id="tipText">Drive the hull. The mouse swings the turret.</span></div></div>
 <div id="pauseMenu" hidden role="dialog" aria-label="Paused"><h2>Paused</h2><p>The fight waits for you.</p><button id="resumeBtn">Resume</button><button id="quitBtn">Back to menu</button></div><div id="armory" hidden role="dialog" aria-label="Weapons hangar"><h2>Weapons hangar</h2><p>Pick the main weapon each model carries.</p><div id="armList"></div><div class="menufoot"><span></span><button id="closeArms">Done</button></div></div><div id="bindingsMenu" hidden role="dialog" aria-label="Controls"><h2 id="bindTitle">Tank controls</h2><p>Select an action, then press a key.</p><div id="bindList"></div><div class="menufoot"><button id="resetKeys">Defaults</button><button id="closeKeys">Resume</button></div></div><div id="touchControls" aria-label="Controls"><button class="driveOnly" data-drive="Left" aria-label="Turn left">◀</button><button class="driveOnly" data-drive="Forward" aria-label="Forward">▲</button><button class="driveOnly" data-drive="Reverse" aria-label="Reverse">▼</button><button class="driveOnly" data-drive="Right" aria-label="Turn right">▶</button><button class="heliOnly" data-drive="Up" aria-label="Climb">UP</button><button class="heliOnly" data-drive="Down" aria-label="Descend">DN</button><button id="gunTouch">Gun</button><button id="rollTouch" class="jetOnly">Roll</button><button id="boostTouch" aria-pressed="false">Boost</button><button id="fireTouch">Fire</button><button id="specialTouch" hidden></button><button id="secretTouch" class="jetOnly" aria-label="T, the flight surprise button">T</button></div><span id="formStatus" class="sr" role="status"></span><div id="error" class="error" role="alert" hidden></div></section>
 <footer><div class="hints" aria-label="Controls"><span class="hint"><canvas id="moveIcon" width="16" height="16"></canvas><span id="mouseHint">Turret</span></span><span id="keyHints" style="display:contents"></span></div><span id="touchHint">Drag to aim</span><div class="stores" aria-label="Ready rounds"><span class="label" id="storesLabel">SHELLS</span><canvas id="storesArt" width="62" height="18" aria-hidden="true"></canvas><span><strong id="count">04</strong><small>/04</small></span></div></footer>
 </main>
@@ -7178,6 +7178,7 @@ function makeTitles(){
  // Mission pictograms: a search radar for the patrol, two lines closing for the battle.
  icon('patrolIcon',['.....AAAAAA','...AA......AA','..A.....B....A','.A......B.....A','.A......B.....A','A.......BBBBB..A','A..C...........A','.A............A','.A....C.......A','..A..........A','...AA......AA','.....AAAAAA'],{A:'#e7ac68',B:'#fff1cd',C:'#e0705c'});
  icon('seaIcon',['','.....B....','....BB.......R','...BBB......RR','....B......RRR','.BBBBBBB....R','..BBBBB..RRRRRRR','..........RRRRR','W..WW..WW..WW..W','.WW..WW..WW..WW'],{B:'#9fc6e8',R:'#e0705c',W:'#6f9fc0'});
+ icon('assaultIcon',['','.......C','......CCC','.....CCCCC','..R.CCCCCCC','.RRR..GGG','RRRRR.GGG','..R...GGG','..R..GGGGG','.....GGGGG'],{C:'#7fe6ff',R:'#e0705c',G:'#c9d2e6'});
  icon('battleIcon',['','','B...B......R...R','.B...B....R...R','..B...B..R...R','...B...BR...R','..B...B..R...R','.B...B....R...R','B...B......R...R'],{B:'#9fc6e8',R:'#e0705c'});
  updateSoundIcon();
 }
@@ -8848,6 +8849,7 @@ function zepBones(){
 }
 // A shot that crosses a zeppelin's hull sets it burning; enough of them bring it down. Returns where the shot struck, or null.
 function zepShot(a,b,dmg){
+ {const h=agAssaultShot(a,b,dmg);if(h)return h;}
  if(!zep.list.length)return null;let best=null,bt=2;
  for(const z of zep.list){if(z.state!=='fly'||!z.p)continue;
    const L=q=>{const d=sub(q,z.p);return [dot(d,z.B.r)/26,dot(d,z.B.u)/26,dot(d,z.B.f)/101];},A=L(a),D=sub(L(b),A);
@@ -9965,7 +9967,7 @@ function agCastleMesh(){
 // Ground a tank can stand on: well inside an island's edge, or on a causeway clear of its sides.
 function agSolid(x,z){const r=agIsle(x,z);return r&&r[1]>14||agSpan(x,z,AG_HW-5)>=0;}
 // Solid to a tank: the keep and the towers on the crown. The ring walls are the ground's own cliffs.
-function agBlock(x,z){if(x<-330)return agCoverBlock(x,z);if(Math.abs(x)>110||Math.abs(z)>110)return false;if(Math.abs(x-34)<48&&Math.abs(z)<48)return true;
+function agBlock(x,z){const As=agAs();if(As&&As.stage<3&&Math.abs(z)<AG_RAMP+6&&x>-(AG_TIERS[0]+18)&&x<-(AG_TIERS[0]-8))return true;if(As&&As.stage===1&&Math.abs(x-AG_AS.pyr[0])<AG_AS.pyrR+2&&Math.abs(z-AG_AS.pyr[1])<AG_AS.pyrR+2)return true;if(x<-330)return agCoverBlock(x,z);if(Math.abs(x)>110||Math.abs(z)>110)return false;if(Math.abs(x-34)<48&&Math.abs(z)<48)return true;
  for(const [bx,bz] of [[-20,-78],[-20,78],[70,-74],[70,74]])if(Math.abs(x-bx)<12.5&&Math.abs(z-bz)<12.5)return true;return false;}
 // The rock under one island: from its edge at the void line down to a point, in the island's own frame.
 function agRockMesh(I,n){
@@ -10258,9 +10260,128 @@ function agEventDraw(){
  // The rocks thrown off: each flies, falls and tumbles until it is lost in the cloud.
  for(let i=G.deb.length-1;i>=0;i--){const d=G.deb[i];d.v[1]-=32*dt;d.p=madv(d.p,d.v,dt);d.a+=dt*3;if(d.p[1]<-40){G.deb.splice(i,1);continue;}const B=basis(d.a,d.a*.7,d.a*1.3);objectDraw(G.rock,d.p,{r:mul(B.r,d.s),u:mul(B.u,d.s*.7),f:mul(B.f,d.s)});}
 }
+// ===== Agartha assault: a battle in three stages against the clock. The attackers (the Rebels) must break the pyramid on the
+// esplanade that throws a shield over the citadel, then take the point at the gate, which brings the gates down, then destroy
+// the keep, which can only be hurt from inside the walls. They have two minutes, and a minute more for every stage they win;
+// when the time runs out the Empire has held. =====
+const AG_AS={pyr:[-590,-46],pyrR:22,pyrH:40,gate:[-352,0],inside:[-268,90],dome:[345,270],hp:[8,0,14],time:120,bonus:60};
+const agAs=()=>battle.on&&battle.assault||null;
+function agAssaultInit(){
+ const G=agartha,def=SIDE==='empire'?0:1;agSetup();
+ for(const f of G.asFires||[]){const i=mapFires.indexOf(f);if(i>=0)mapFires.splice(i,1);}G.asFires=[];
+ battle.assault={stage:1,atk:1-def,def,time:AG_AS.time,hp:AG_AS.hp[0],max:AG_AS.hp[0],downAt:0,gateAt:0,landed:false,endAt:0,endN:0,fireAt:0,hitAt:0,why:''};
+}
+// The one zone both armies make for: the stage's objective. Only the gate is taken by standing on it.
+function agAssaultZone(){
+ const A=battle.assault,[x,z]=A.stage===1?AG_AS.pyr:A.stage===2?AG_AS.gate:AG_AS.inside;
+ battle.zones=[{name:'PGK'[A.stage-1],p:[x,ground(x,z),z],r:A.stage===1?75:A.stage===2?50:60,owner:A.def,prog:A.def?-1:1,contested:false,noCap:A.stage!==2}];
+ for(const u of [...allies,...enemies]){u.zoneIx=undefined;u.retarget=0;}
+}
+// Where the defenders' armour comes back while the gates stand: outside the walls, in front of the gate at first and out on its flanks once the gate itself is fought over.
+function agAssaultSite(n){
+ const A=battle.assault;if(A.stage>2)return null;
+ const a=A.stage===1?(n%7-3)*.13:(n%2?1:-1)*(.5+(n%4)*.09),r=375+(n%3)*28;return armorSite(-Math.cos(a)*r,Math.sin(a)*r);
+}
+const agAsKeepY=()=>agartha.p[1]+4*AG_STEP-2;
+function agAsTarget(){const A=battle.assault;if(A.stage===1){const [x,z]=AG_AS.pyr;return [x,ground(x,z)+18,z];}return [34,agAsKeepY()+44,0];}
+function agAsInPyr(q){const [x,z]=AG_AS.pyr,y=q[1]-ground(x,z);return y>-2&&y<AG_AS.pyrH&&Math.max(Math.abs(q[0]-x),Math.abs(q[2]-z))<AG_AS.pyrR*(1-y/(AG_AS.pyrH+8))+1;}
+function agAsInKeep(q){const y=q[1]-agAsKeepY();if(y<0||y>166)return false;return Math.max(Math.abs(q[0]-34),Math.abs(q[2]))<(y<78?47-y*.5:y<92?11:7);}
+function agAsDamage(d){const A=battle.assault;A.hp=Math.max(0,A.hp-Math.min(d,4));}
+// A shot of the player's along a to b: where it strikes the pyramid or the keep, if it does. The keep shrugs it off while the shield or the gates stand, or when it is fired from outside the walls.
+function agAssaultShot(a,b,dmg){
+ const A=agAs();if(!A||A.endAt||MAP!=='agartha')return null;
+ const n=Math.min(500,Math.max(2,Math.ceil(length(sub(b,a))/6)));let hit=null,keep=false;
+ for(let i=1;i<=n&&!hit;i++){const q=lerpV(a,b,i/n);if(A.stage===1&&agAsInPyr(q))hit=q;else if(agAsInKeep(q)){hit=q;keep=true;}}
+ if(!hit)return null;
+ if(A.atk===0){
+   const say=s=>{if(clock>A.hitAt){A.hitAt=clock+2.5;notifyCombat(s);}};
+   if(!keep)agAsDamage(dmg);
+   else if(A.stage===1)say('THE SHIELD HOLDS  /  DESTROY THE PYRAMID');
+   else if(A.stage===2)say('NO EFFECT  /  TAKE THE GATE FIRST');
+   else if(Math.hypot(aircraft.p[0],aircraft.p[2])<AG_TIERS[0]+6)agAsDamage(dmg);
+   else say('NO EFFECT  /  GET INSIDE THE CITY WALLS');
+ }
+ return hit;
+}
+function agAsNext(){
+ const A=battle.assault,G=agartha,near=p=>length(sub(p,cam.p))<900;
+ if(A.stage===1){
+   const [x,z]=AG_AS.pyr,y=ground(x,z);burstCombat([x,y+18,z],34);burstCombat([x,y+6,z],24);burstCombat([x,y+32,z],18);agRoar('boom');agRoar('groan',.9);if(near([x,y,z]))kick(1.6,.9,.4);
+   for(const o of [[-7,4,4],[8,3,-5],[0,9,0]]){const f=[x+o[0],y+o[1],z+o[2]];mapFires.push(f);G.asFires.push(f);}
+   A.downAt=clock;A.stage=2;A.time+=AG_AS.bonus;notifyCombat('SHIELD DOWN  /  +1:00  /  TAKE THE GATE');
+ }else if(A.stage===2){
+   A.gateAt=clock;A.landed=false;A.stage=3;A.hp=A.max=AG_AS.hp[2];A.time+=AG_AS.bonus;agRoar('crack');agRoar('groan');notifyCombat('THE GATES ARE FALLING  /  +1:00  /  DESTROY THE KEEP');
+ }else{A.endAt=clock;A.endN=0;A.why='THE CITADEL HAS FALLEN';return;}
+ sfx('roll');agAssaultZone();
+}
+function agAssaultStep(dt){
+ const A=battle.assault,G=agartha;battle.tickets[0]=battle.tickets[1]=LIVES;
+ // The keep goes up in a chain of blasts before the battle is called.
+ if(A.endAt){
+   const t=clock-A.endAt,y=agAsKeepY();
+   while(A.endN<10&&t>=A.endN*.32){const k=A.endN++,p=[34+(hash(k,3,7)-.5)*60,y+12+k*14,(hash(k,5,9)-.5)*60];burstCombat(p,k%3?26:40);agRoar(k%3?'boom':'crack',.9);if(k%2){mapFires.push(p);G.asFires.push(p);}if(length(sub(p,cam.p))<1200)kick(1.4,.6,.3);}
+   if(t>3.6){battle.feed.push({text:A.why,team:A.atk,t:clock});endBattle(A.atk===0?'VICTORY':'DEFEAT');}
+   return;
+ }
+ A.time-=dt;
+ if(A.time<=0){A.time=0;A.why='TIME IS UP';battle.feed.push({text:A.why,team:A.def,t:clock});endBattle(A.def===0?'VICTORY':'DEFEAT');return;}
+ if(A.stage===2){if(battle.zones[0].owner===A.atk)agAsNext();return;}
+ // The attackers' own units wear the objective down: at the pyramid from within gun range, at the keep only from inside the walls.
+ const T=agAsTarget(),units=(A.atk===0?allies:enemies).filter(u=>u.hp&&u.ai&&!u.disembark&&(A.stage===1?Math.hypot(u.p[0]-T[0],u.p[2]-T[2])<360:Math.hypot(u.p[0],u.p[2])<AG_TIERS[0]+6));
+ if(units.length){
+   agAsDamage(units.length*(A.stage===1?.06:.05)*dt);
+   if(clock>=A.fireAt){A.fireAt=clock+.5+random()*.6;const u=units[Math.floor(random()*units.length)],from=contactPoint(u),to=add(T,[(random()-.5)*14,(random()-.5)*22,(random()-.5)*14]),d=sub(to,from),dist=length(d);
+     if(dist>1)aiShots.push({p:from,to,dir:mul(d,1/dist),dist,travel:0,target:null,sure:false,team:u.team,dmg:0});}
+ }
+ if(A.hp<=0)agAsNext();
+}
+function agAsPyrMesh(ruin){
+ const m=new Mesh(),S='3b3a5c',S2='4a4870',F='2e2d4a',D='24233c',C='7fe6ff',GD='e8b23a',K='1c1b2a';
+ for(let i=0;i<(ruin?2:5);i++){const h=22-i*4,y=i*6;mkBox(m,-h,h,y,y+(ruin&&i?3.5:6),-h,h,ruin?K:i%2?S:S2,ruin?D:F,ruin?K:D);if(!ruin)mkBox(m,-h-.25,h+.25,y+2.4,y+3.5,-h-.25,h+.25,C,C,C);}
+ if(ruin){for(let k=0;k<9;k++){const x=(hash(k,1,31)-.5)*52,z=(hash(k,2,33)-.5)*52,s=2+hash(k,3,35)*4;mkBox(m,x-s,x+s,0,s*1.2,z-s,z+s,k%2?S:K,F,K);}}
+ else{mkBox(m,-3.2,3.2,30,32,-3.2,3.2,GD,GD,GD);mkCyl(m,0,0,32,AG_AS.pyrH,3.4,C,5,.15);for(const s of [-1,1])for(const q of [-1,1])mkCyl(m,s*19,q*19,0,16,1.6,C,5,.15);}
+ return m.finish();
+}
+// The shield: a cage of light over the whole citadel, built on a unit sphere and stretched to size when drawn.
+function agAsDomeMesh(){
+ const m=new Mesh(),P=(a,e)=>[Math.cos(e)*Math.sin(a),Math.sin(e),Math.cos(e)*Math.cos(a)],A='c8f6ff',B='5fc8f0';
+ for(let i=0;i<14;i++)for(let j=0;j<7;j++)agBeam(m,P(i*TAU/14,j*Math.PI/14),P(i*TAU/14,(j+1)*Math.PI/14),.011,A,B);
+ for(const e of [.02,.3,.58,.88,1.2])for(let i=0;i<28;i++)agBeam(m,P(i*TAU/28,e),P((i+1)*TAU/28,e),.011,A,B);
+ return m.finish();
+}
+function agAsGateMesh(){
+ const m=new Mesh(),H=AG_STEP+10,W=AG_RAMP+3,GD='e8b23a';mkBox(m,-.8,.8,0,H,-W,W,'5a5f86','7a1f3a','3a3d5c');
+ for(const y of [H*.25,H*.7])mkBox(m,-1,1,y,y+1.3,-W,W,GD,GD,GD);mkBox(m,-1,1,0,H,-.4,.4,'2a2840','2a2840','2a2840');
+ return m.finish();
+}
+function agAssaultDraw(){
+ const A=agAs();if(!A)return;const G=agartha,I={r:[1,0,0],u:[0,1,0],f:[0,0,1]};
+ if(!G.asPyr){G.asPyr=agAsPyrMesh(0);G.asRuin=agAsPyrMesh(1);G.asDome=agAsDomeMesh();G.asGate=agAsGateMesh();const q=new Mesh();mkBox(q,-1,1,-1,1,-1,1,'e8fdff','7fe6ff','4fc4f0');G.asRay=q.finish();}
+ const [x,z]=AG_AS.pyr,y=ground(x,z);objectDraw(A.stage===1?G.asPyr:G.asRuin,[x,y,z],I);
+ // The shield and the ray that feeds it; when the pyramid dies they flicker out.
+ if(A.stage===1||clock-A.downAt<1.6&&Math.floor(clock*16)%2){
+   const [R,Hh]=AG_AS.dome,s=1+.004*Math.sin(clock*3);objectDraw(G.asDome,[0,G.p[1]-4,0],{r:[R*s,0,0],u:[0,Hh*s,0],f:[0,0,R*s]});
+   if(A.stage===1){const d=Math.hypot(x,z),a=[x,y+AG_AS.pyrH,z],b=[x/d*R*.82,G.p[1]+Hh*.57,z/d*R*.82],v=sub(b,a),L=length(v),w=2+.8*Math.sin(clock*22),f=mul(v,1/L),r=unit([f[2],0,-f[0]]),u=[f[1]*r[2]-f[2]*r[1],f[2]*r[0]-f[0]*r[2],f[0]*r[1]-f[1]*r[0]];
+     objectDraw(G.asRay,lerpV(a,b,.5),{r:mul(r,w),u:mul(u,w),f:mul(f,L/2)});}
+ }
+ // The gates: shut until the point before them is taken, then they fall outward onto the ramp.
+ const gx=-(AG_TIERS[0]+6),gy=ground(gx-2,0),t=A.stage<3?0:Math.min(1,(clock-A.gateAt)/1.9),ph=t*t*Math.PI/2;
+ objectDraw(G.asGate,[gx,gy+(A.stage<3?0:.6*t),0],{r:[Math.cos(ph),Math.sin(ph),0],u:[-Math.sin(ph),Math.cos(ph),0],f:[0,0,1]});
+ if(A.stage===3&&t>=1&&!A.landed){A.landed=true;for(const o of [-18,0,18]){burstCombat([gx-14,gy+2,o],12);burstCombat([gx-24,gy+2,o*.6],9);}agRoar('boom');if(length(sub([gx,gy,0],cam.p))<700)kick(1.8,.8,.4);}
+}
+// The assault's own strip in place of the two sides' lives: the stage, the clock and what is left of the objective.
+function assaultHud(g,cx,w,W,H){
+ const A=battle.assault,s=Math.ceil(A.time),tm=Math.floor(s/60)+':'+String(s%60).padStart(2,'0'),low=A.time<30&&Math.floor(clock*3)%2,ink=A.def===0?'#7fb6e8':'#ee846f';
+ const k=sat(A.stage===2?(1-battle.zones[0].prog*(A.atk?-1:1))/2:A.hp/A.max);
+ rect(g,cx-w-4,2,w*2+8,17,'#252734');txt(g,'STAGE '+A.stage+'/3',cx-w,5,'#a9d2f5');txt(g,tm,cx,5,low?'#ff8a6f':ivory,'center');
+ txt(g,['SHIELD PYRAMID','GATE POINT','CITADEL KEEP'][A.stage-1],cx+w,5,'#f7a18e','right');
+ rect(g,cx-w,13,w*2,3,'#3a3d4c');rect(g,cx-w,13,Math.round(w*2*k),3,ink);
+ if(A.stage!==2&&!A.endAt){const p=projectDir(sub(add(agAsTarget(),[0,A.stage===1?30:140,0]),cam.p));
+   if(p&&p[1]>20&&p[1]<H-20&&(cam.sight<.5||Math.hypot(p[0]-W/2,p[1]-H/2)<sightRadius(W,H)-8)){const [zx,zy]=p.map(Math.round);rect(g,zx-15,zy-5,31,11,'#252734');rect(g,zx-15,zy+5,Math.round(31*k),1,ink);txt(g,A.stage===1?'SHIELD':'KEEP',zx+1,zy-2,A.def===0?'#a9d2f5':'#f7a18e','center');}}
+}
 function agarthaDraw(){
  if(MAP!=='agartha'||!groundData)return;const G=agartha,B={r:[1,0,0],u:[0,1,0],f:[0,0,1]};agSetup();
- if(!G.chain)G.chain=agChainMesh();objectDraw(G.chain,[0,0,0],B);agWalkersDraw();agEventDraw();
+ if(!G.chain)G.chain=agChainMesh();objectDraw(G.chain,[0,0,0],B);agWalkersDraw();agEventDraw();agAssaultDraw();
  if(!G.castle){G.castle=agCastleMesh();G.rocks=AG_ISLES.map((I,n)=>agRockMesh(I,n));G.camp=agCampMesh();}
  AG_ISLES.forEach((I,n)=>objectDraw(G.rocks[n],[I[0],0,I[1]],B));
  objectDraw(G.castle,G.p,B);const C=AG_ISLES[1];objectDraw(G.camp,[C[0],ground(C[0],C[1]),C[1]],B);agLifeDraw();
@@ -11133,7 +11254,7 @@ async function setMap(id,quiet=false){
  if(!Object.hasOwn(MAPS,id)||id===MAP||mapBusy||!ready)return;
  mapBusy=true;MAP=id;if(!quiet){wantMap=id;try{localStorage.setItem('dusk.map',id);}catch{}}
  releaseAll();endCarrierOps();
- if(landOnly()){FRONT='land';if(BOAT){MODE='tank';modeFlags();loadBindings();drawBranding();}}
+ if(FRONT==='assault'&&id!=='agartha')FRONT='land';if(landOnly()){if(FRONT==='sea')FRONT='land';if(BOAT){MODE='tank';modeFlags();loadBindings();drawBranding();}}
  resetPatrol();updateMapUI();
  $('fly').hidden=true;$('loading').hidden=false;$('progress').value=1;
  try{
@@ -12696,7 +12817,7 @@ function simulateWreck(dt){
 // A new vehicle, a short way behind where the last one died (or at base in a battle).
 function redeploy(){
  const a=aircraft,bx=a.p[0]-Math.sin(a.turret)*260,bz=a.p[2]-Math.cos(a.turret)*260,high=a.p[1];
- if(battle.on){spawnVehicle();const [x,z]=battle.base[0];if(JET){const [jx,jz]=jetStart(0);a.p=[jx,Math.max(415,floorAt(jx,jz)+280),jz];a.yaw=a.turret=a.aimYaw=battle.dir;body=gunB=turretB=basis(a.yaw,a.pitch,a.bank);chaseYaw=a.yaw;}else if(HELI){const [hx,hz]=heliHome(0);a.p=[hx,floorAt(hx,hz)+(MAP==='city'?70:38),hz];if(agRebel(0)){const S=AG_SHIPS[0];a.p=[S[0]+110,S[1]-70,S[2]+60];}a.yaw=a.turret=battle.dir;}else if(BOAT)a.p=[x,.1,z];else if(!(TANK&&(landingPlayer()||hangarPlayer()||agDropPlayer()))){const s=armorSite(x,z);if(s)a.p=s;}if(TANK)tankFrames();return;}
+ if(battle.on){spawnVehicle();const [x,z]=battle.base[0];if(JET){const [jx,jz]=jetStart(0);a.p=[jx,Math.max(415,floorAt(jx,jz)+280),jz];a.yaw=a.turret=a.aimYaw=battle.dir;body=gunB=turretB=basis(a.yaw,a.pitch,a.bank);chaseYaw=a.yaw;}else if(HELI){const [hx,hz]=heliHome(0);a.p=[hx,floorAt(hx,hz)+(MAP==='city'?70:38),hz];if(agRebel(0)){const S=AG_SHIPS[0];a.p=[S[0]+110,S[1]-70,S[2]+60];}a.yaw=a.turret=battle.dir;}else if(BOAT)a.p=[x,.1,z];else if(!(TANK&&(landingPlayer()||hangarPlayer()||agDropPlayer()))){const s=battle.assault&&battle.assault.def===0&&agAssaultSite(4)||armorSite(x,z);if(s)a.p=s;}if(TANK)tankFrames();return;}
  Object.assign(a,{cobra:null,poweredVelocity:null,rearView:false,cameraRear:0,pitch:0,bank:0,speed:JET?83:0,boost:0,roll:0,spin:-1,turn:0,vs:0,climb:0,recoil:0,orbit:null,cloak:false,salvo:0});
  if(JET){a.p=[bx,Math.max(floorAt(bx,bz)+280,Math.min(high+160,700)),bz];body=gunB=turretB=basis(a.yaw,0,0);}
  else if(HELI){a.p=[bx,floorAt(bx,bz)+45,bz];body=basis(a.yaw,0,0);}
@@ -12715,11 +12836,11 @@ const battle={on:false,tickets:[50,50],zones:[],over:0,result:'',base:[[0,0],[0,
 let BATTLE=false;try{BATTLE=localStorage.getItem('dusk.battle')==='1';}catch{}
 // Two kinds of battle: on land (tanks and helicopters) or at sea (ships and jets). The vehicle class and the front always agree.
 let FRONT='land';try{if(localStorage.getItem('dusk.front')==='sea')FRONT='sea';}catch{}
-const FRONTS={land:['tank','heli','jet'],sea:['boat','jet']},LIVES=50;
+const FRONTS={land:['tank','heli','jet'],sea:['boat','jet'],assault:['tank','heli','jet']},LIVES=50;
 // Jets fight on both fronts, so they keep whichever is chosen.
 const frontOf=m=>FRONTS[FRONT].includes(m)?FRONT:FRONT==='sea'?'land':'sea';
 if(BATTLE)FRONT=frontOf(MODE);
-if(landOnly()){FRONT='land';if(BOAT){MODE='tank';modeFlags();}}
+if(landOnly()){if(FRONT==='sea')FRONT='land';if(BOAT){MODE='tank';modeFlags();}}
 function aiTarget(e){
  if(!battle.on)return engaged&&!hidden()?aircraft.p:null;
  if(!e.target||!e.target.hp||clock>e.retarget||e.target.player&&hidden()){
@@ -12871,7 +12992,7 @@ function jetStart(team){const s=(team?1:-1)*JET_BACK,[x,z]=battle.base[team];ret
 function battlePlace(team,kind,n){
  const th=battle.dir,f=[Math.sin(th),Math.cos(th)],r=[Math.cos(th),-Math.sin(th)],[bx,bz]=battle.base[team];
  const lat=(n%10-4.5)*60,back=(team?1:-1)*Math.floor(n/10)*80,x=bx+r[0]*lat+f[0]*back,z=bz+r[1]*lat+f[1]*back;
- if(kind==='armor')return landingSite(team)||hangarSite(team)||agDropSite(team,n)||armorSite(x,z)||armorSite(bx,bz);
+ if(kind==='armor')return battle.assault&&team===battle.assault.def&&agAssaultSite(n)||landingSite(team)||hangarSite(team)||agDropSite(team,n)||armorSite(x,z)||armorSite(bx,bz);
  if(kind==='gunboat'){const w=waterSite(x,z)||waterSite(bx,bz);return w?[w[0],0,w[1]]:null;}
  if(kind==='heli'&&agRebel(team)){const S=AG_SHIPS[n%AG_SHIPS.length];return [S[0]+90+(n%3)*30,S[1]-70-(n%2)*12,S[2]+(n%2?60:-60)];}
  if(kind==='heli'){const [hx,hz]=heliHome(team,lat),H=MAP==='city'?70:40;return [hx,floorAt(hx,hz)+H+(n%3)*10,hz];}
@@ -12883,6 +13004,7 @@ function battleUnit(team,kind,n){
  return makeUnit(team,kind,p,{yaw:team?battle.dir+Math.PI:battle.dir,standoff:200+(n%4)*40,alt:40+(n%3)*10,radiusOrbit:200+(n%5)*40,speed:84+(n%5)*3});
 }
 function initBattle(){
+ if(FRONT==='assault'&&(MAP!=='agartha'||net.on))FRONT='land';
  enemies.length=0;allies.length=0;aiShots.length=0;enemyBolts.length=0;combatBursts.length=0;
  const sea=FRONT==='sea',cls=sea?'boat':'tank';
  // The field starts on ground the armies can use: a jet may be flying over the wrong kind.
@@ -12906,7 +13028,7 @@ function initBattle(){
  const base=fixed||[home,[home[0]+f[0]*R,home[1]+f[1]*R]];
  // Each base settles on ground its own units can use, so the marker is where they reappear.
  const baseP=base.map(([x,z],i)=>{base[i]=far(x,z);return sea?[base[i][0],0,base[i][1]]:[base[i][0],ground(base[i][0],base[i][1]),base[i][1]];});
- Object.assign(battle,{on:true,tickets:[LIVES,LIVES],zones:[],over:0,result:'',base,baseP,sea,queue:[],dir:th,drainAt:clock+12,feed:[],side:SIDE});
+ Object.assign(battle,{on:true,tickets:[LIVES,LIVES],zones:[],over:0,result:'',base,baseP,sea,queue:[],dir:th,drainAt:clock+12,feed:[],side:SIDE,assault:null});if(FRONT==='assault')agAssaultInit();
  landing.craft=[];landing.ships=[];hangar.free=[0,0];hangar.n=0;if(MAP==='city'&&!sea)landingSetup();
  const roster=sea?[['gunboat',12],['jet',8]]:[['armor',14],['heli',4],['jet',2]];
  for(const team of [0,1])roster.flatMap(([k,c])=>Array(c).fill(k)).slice(0,team?20:19).forEach((kind,n)=>battleUnit(team,kind,n));
@@ -12914,7 +13036,7 @@ function initBattle(){
  if(JET){const A=aircraft,[x,z]=jetStart(0);A.p=[x,Math.max(415,floorAt(x,z)+280),z];A.yaw=A.turret=A.aimYaw=th;body=gunB=turretB=basis(th,A.pitch,A.bank);chaseYaw=th;}
  // Capture zones across the middle of the field; St James has its own three.
  if(fixed&&MAP==='stjames')battle.zones=stJamesZones();
- else if(fixed&&MAP==='agartha'){for(const [name,x,z] of [['A',-950,-53],['B',-500,0],['C',-268,90]]){const y=ground(x,z);battle.zones.push({name,p:[x,y,z],r:name==='A'?40:50,owner:-1,prog:0,contested:false});}}
+ else if(fixed&&MAP==='agartha'){if(battle.assault)agAssaultZone();else for(const [name,x,z] of [['A',-950,-53],['B',-500,0],['C',-268,90]]){const y=ground(x,z);battle.zones.push({name,p:[x,y,z],r:name==='A'?40:50,owner:-1,prog:0,contested:false});}}
  else if(fixed&&MAP==='city'){for(const [name,x,z] of [['A',116,-627],['B',PLAZA[0],PLAZA[1]],['C',116,109]]){const s=armorSite(x,z);if(s)battle.zones.push({name,p:[s[0],s[1]-1.55,s[2]],r:name==='B'?50:45,owner:-1,prog:0,contested:false});}}
  else{
    const mx=(base[0][0]+base[1][0])/2,mz=(base[0][1]+base[1][1])/2;
@@ -13220,10 +13342,12 @@ function stepBattle(dt){
    let b=allies.filter(inside).length,rr=enemies.filter(inside).length;
    if(TANK&&inside(PLAYER))b++;
    z.contested=b>0&&rr>0;
+   if(z.noCap)continue;
    if(b!==rr)z.prog=clamp(z.prog+Math.sign(b-rr)*Math.min(3,Math.abs(b-rr))*dt/10,-1,1);
    const was=z.owner;if(z.prog>=1)z.owner=0;else if(z.prog<=-1)z.owner=1;else if(Math.abs(z.prog)<.03)z.owner=-1;
    if(z.owner!==was&&z.owner>=0){notifyCombat(z.owner===0?'ZONE '+z.name+' CAPTURED':'ZONE '+z.name+' LOST');sfx('roll');say(z.owner===0?'zoneWon':'zoneLost');}
  }
+ if(battle.assault){agAssaultStep(dt);if(battle.over)return;}
  // Holding more zones than the other side costs it a life every so often.
  if(clock>=battle.drainAt){battle.drainAt=clock+12;const own=t=>battle.zones.filter(z=>z.owner===t).length,lead=own(0)-own(1);if(lead)battle.tickets[lead>0?1:0]-=1;}
  // The fallen come back at their base while the team has lives left.
@@ -15673,6 +15797,7 @@ function battleHud(g,W,H){
  txt(g,String(Math.max(0,Math.ceil(bt))),cx-w,11,'#a9d2f5');txt(g,String(Math.max(0,Math.ceil(rt))),cx+w,11,'#f7a18e','right');
  const blue=allies.filter(u=>u.hp).length+(raid.hp?1:0),red=enemies.filter(u=>u.hp&&u.ai).length;
  txt(g,blue+' VS '+red,cx,11,ivory,'center');
+ if(battle.assault)assaultHud(g,cx,w,W,H);
  battle.zones.forEach((z,i)=>{const x=cx-9+i*9,c=z.owner===0?'#7fb6e8':z.owner===1?'#ee846f':'#e4ddc8';
    const blink=z.contested&&Math.floor(clock*4)%2;rect(g,x-3,-0+20,8,9,blink?'#5a4a2a':'#252734');txt(g,z.name,x+1,22,c,'center');
    // In the world: a lettered marker over the zone.
@@ -15681,7 +15806,7 @@ function battleHud(g,W,H){
  });
  battle.feed.forEach((f,i)=>{const age=clock-f.t;if(age>7)return;g.globalAlpha=1-smooth(5.5,7,age);txt(g,f.text,W-8,30+i*8,f.team===0?'#a9d2f5':'#f7a18e','right');g.globalAlpha=1;});
  if(battle.over){const win=battle.result==='VICTORY';rect(g,cx-80,H*.36,160,34,'#252734e8');rect(g,cx-80,H*.36,160,2,win?'#9fe08a':'#ee846f');
-   txt(g,battle.result,cx,H*.36+7,win?'#d5f5b0':'#ffb7a6','center',2);txt(g,'ENTER  REDEPLOY',cx,H*.36+24,ivory,'center');}
+   txt(g,battle.result,cx,H*.36+7,win?'#d5f5b0':'#ffb7a6','center',2);txt(g,'ENTER  REDEPLOY',cx,H*.36+24,ivory,'center');if(battle.assault&&battle.assault.why){rect(g,cx-80,H*.36+34,160,12,'#252734e8');txt(g,battle.assault.why,cx,H*.36+37,'#f3ddb2','center');}}
 }
 // Friendly markers: a small blue chevron over allies in view.
 function allyMarkers(g,W,H){
@@ -17504,7 +17629,7 @@ function updateModeUI(){
  $('mouseHint').textContent=info.mouse;$('touchHint').textContent=info.touch;$('storesLabel').textContent=info.stores;$('boostTouch').textContent=info.boost;
  $('bindTitle').textContent=info.bind;$('modeBtn').textContent=MODE[0].toUpperCase()+MODE.slice(1);
  document.querySelectorAll('#modePick button').forEach(b=>{b.disabled=landOnly()&&b.dataset.mode==='boat';b.setAttribute('aria-checked',String(b.dataset.mode===MODE));});
- $('eyebrowMode').textContent=info.eyebrow+(BATTLE?'  /  20 VS 20':'');if(BATTLE)$('tipText').textContent=(FRONT==='sea'?'Sea battle: ships and jets.':'Land battle: tanks, helicopters and jets.')+' Fifty lives a side; the fallen come back at their base. X repairs broken modules.';updateHangar();
+ $('eyebrowMode').textContent=info.eyebrow+(BATTLE?'  /  20 VS 20':'');if(BATTLE)$('tipText').textContent=(FRONT==='assault'?'Assault: break the shield pyramid, take the gate, then destroy the keep from inside the walls. Two minutes on the clock, one more for every stage won.':(FRONT==='sea'?'Sea battle: ships and jets.':'Land battle: tanks, helicopters and jets.')+' Fifty lives a side; the fallen come back at their base.')+' X repairs broken modules.';updateHangar();
  nameViews();setView(view);
  currentStores='';updateStores();showKeys();
 }
@@ -17655,7 +17780,7 @@ function updateHangar(){
    });
  }
  updateInfo();pick=VARIANTS[cls].indexOf(VEH()); [...box.children].forEach((b,i)=>b.setAttribute('aria-checked',String(i===pick)));
- document.querySelectorAll('#battlePick button').forEach(b=>{b.disabled=landOnly()&&b.dataset.front==='sea';b.setAttribute('aria-checked',String(b.dataset.battle==='1'?BATTLE&&(b.dataset.front||'land')===FRONT:!BATTLE));});
+ if(FRONT==='assault'&&(MAP!=='agartha'||net.on))FRONT='land';document.querySelectorAll('#battlePick button').forEach(b=>{b.disabled=landOnly()&&b.dataset.front==='sea';if(b.dataset.front==='assault')b.style.display=MAP==='agartha'&&!net.on?'':'none';b.setAttribute('aria-checked',String(b.dataset.battle==='1'?BATTLE&&(b.dataset.front||'land')===FRONT:!BATTLE));});
 }document.querySelectorAll('#battlePick button').forEach(b=>b.onclick=()=>{const on=b.dataset.battle==='1',front=b.dataset.front||'land';if(on===BATTLE&&(!on||front===FRONT))return;BATTLE=on;if(on)FRONT=front;try{localStorage.setItem('dusk.battle',on?'1':'0');localStorage.setItem('dusk.front',FRONT);}catch{}
  // A battle on the other front needs a vehicle that fights there.
  if(on&&!FRONTS[FRONT].includes(MODE)){setMode(FRONTS[FRONT][0]);return;}
