@@ -9967,7 +9967,7 @@ function agCastleMesh(){
 // Ground a tank can stand on: well inside an island's edge, or on a causeway clear of its sides.
 function agSolid(x,z){const r=agIsle(x,z);return r&&r[1]>14||agSpan(x,z,AG_HW-5)>=0;}
 // Solid to a tank: the keep and the towers on the crown. The ring walls are the ground's own cliffs.
-function agBlock(x,z){const As=agAs();if(As&&As.stage<3&&Math.abs(z)<AG_RAMP+6&&x>-(AG_TIERS[0]+18)&&x<-(AG_TIERS[0]-8))return true;if(As&&As.stage===1&&Math.abs(x-AG_AS.pyr[0])<AG_AS.pyrR+2&&Math.abs(z-AG_AS.pyr[1])<AG_AS.pyrR+2)return true;if(x<-330)return agCoverBlock(x,z);if(Math.abs(x)>110||Math.abs(z)>110)return false;if(Math.abs(x-34)<48&&Math.abs(z)<48)return true;
+function agBlock(x,z){const As=agAs();if(As){const r=Math.hypot(x,z);if(r>AG_TIERS[0]-8&&r<AG_TIERS[0]+18&&!(As.stage>2&&x<0&&Math.abs(z)<AG_RAMP+1))return true;}if(As&&As.stage===1&&Math.abs(x-AG_AS.pyr[0])<AG_AS.pyrR+2&&Math.abs(z-AG_AS.pyr[1])<AG_AS.pyrR+2)return true;if(x<-330)return agCoverBlock(x,z);if(Math.abs(x)>110||Math.abs(z)>110)return false;if(Math.abs(x-34)<48&&Math.abs(z)<48)return true;
  for(const [bx,bz] of [[-20,-78],[-20,78],[70,-74],[70,74]])if(Math.abs(x-bx)<12.5&&Math.abs(z-bz)<12.5)return true;return false;}
 // The rock under one island: from its edge at the void line down to a point, in the island's own frame.
 function agRockMesh(I,n){
@@ -10051,7 +10051,7 @@ function agFallsMesh(phase){
 }
 // Where a Rebel tank starts: parked in an airship's hangar. It rolls down its lane to the door, drives off the deck, and comes down under its parachute on the island below, to cross to the citadel by the causeway.
 function agDropSite(team,n){
- if(!agRebel(team))return null;const k=agartha.drops=(agartha.drops||0)+1,si=k%AG_SHIPS.length,S=AG_SHIPS[si],I=AG_ISLES[AG_BRIDGES[si][0]],j=Math.floor(k/AG_SHIPS.length)%5,lane=si?(j%2?5:-5):-5;
+ if(!agRebel(team)||battle.assault&&battle.assault.stage>1)return null;const k=agartha.drops=(agartha.drops||0)+1,si=k%AG_SHIPS.length,S=AG_SHIPS[si],I=AG_ISLES[AG_BRIDGES[si][0]],j=Math.floor(k/AG_SHIPS.length)%5,lane=si?(j%2?5:-5):-5;
  for(let i=0;i<8;i++){const x=I[0]+(hash(k,i,3)-.5)*I[2]*.9,z=I[1]+(hash(k,i,7)-.5)*I[2]*.9,s=armorSite(x,z),on=s&&agIsle(s[0],s[2]);
   if(on&&on[0]===AG_BRIDGES[si][0]&&on[1]>45){const p=[S[0]+30-j*14,S[1]-AG_DECK+1.55,S[2]+lane];p.disembark={drop:true,from:p.slice(),door:S[0]+AG_BAY[0]+6,to:s.slice(),wait:1+j*2.6,t:0};return p;}}
  return null;
@@ -10064,7 +10064,7 @@ function agDropStep(e,D){
 }
 // The player's own tank starts on the hangar deck of the first airship, nose to the door. While it is aboard the deck is its ground;
 // once it drives out of the door the parachute opens and the floor it rides sinks until the tracks touch the snow.
-function agDropPlayer(){
+function agDropPlayer(){if(battle.on&&battle.assault&&battle.assault.stage>1)return false;
  agartha.drop=null;if(MAP!=='agartha'||!TANK||battle.on&&!agRebel(0))return false;const a=aircraft,S=AG_SHIPS[0];
  agartha.drop={deck:true,at:0};a.p=[S[0]+14,S[1]-AG_DECK+1.55,S[2]+5];a.yaw=a.turret=Math.PI/2;a.speed=0;a.pitch=a.bank=0;notifyCombat('HANGAR DECK  /  DRIVE OUT OF THE DOOR');return true;
 }
@@ -10278,6 +10278,8 @@ function agAssaultZone(){
  for(const u of [...allies,...enemies]){u.zoneIx=undefined;u.retarget=0;}
 }
 // Where the defenders' armour comes back while the gates stand: outside the walls, in front of the gate at first and out on its flanks once the gate itself is fought over.
+// Once the shield is down the attackers hold the western rim of the great island, and come back there instead of dropping from the airships.
+const agAsForward=n=>armorSite(-790+(n%3)*18,(n%9-4)*32);
 function agAssaultSite(n){
  const A=battle.assault;if(A.stage>2)return null;
  const a=A.stage===1?(n%7-3)*.13:(n%2?1:-1)*(.5+(n%4)*.09),r=375+(n%3)*28;return armorSite(-Math.cos(a)*r,Math.sin(a)*r);
@@ -12817,7 +12819,7 @@ function simulateWreck(dt){
 // A new vehicle, a short way behind where the last one died (or at base in a battle).
 function redeploy(){
  const a=aircraft,bx=a.p[0]-Math.sin(a.turret)*260,bz=a.p[2]-Math.cos(a.turret)*260,high=a.p[1];
- if(battle.on){spawnVehicle();const [x,z]=battle.base[0];if(JET){const [jx,jz]=jetStart(0);a.p=[jx,Math.max(415,floorAt(jx,jz)+280),jz];a.yaw=a.turret=a.aimYaw=battle.dir;body=gunB=turretB=basis(a.yaw,a.pitch,a.bank);chaseYaw=a.yaw;}else if(HELI){const [hx,hz]=heliHome(0);a.p=[hx,floorAt(hx,hz)+(MAP==='city'?70:38),hz];if(agRebel(0)){const S=AG_SHIPS[0];a.p=[S[0]+110,S[1]-70,S[2]+60];}a.yaw=a.turret=battle.dir;}else if(BOAT)a.p=[x,.1,z];else if(!(TANK&&(landingPlayer()||hangarPlayer()||agDropPlayer()))){const s=battle.assault&&battle.assault.def===0&&agAssaultSite(4)||armorSite(x,z);if(s)a.p=s;}if(TANK)tankFrames();return;}
+ if(battle.on){spawnVehicle();const [x,z]=battle.base[0];if(JET){const [jx,jz]=jetStart(0);a.p=[jx,Math.max(415,floorAt(jx,jz)+280),jz];a.yaw=a.turret=a.aimYaw=battle.dir;body=gunB=turretB=basis(a.yaw,a.pitch,a.bank);chaseYaw=a.yaw;}else if(HELI){const [hx,hz]=heliHome(0);a.p=[hx,floorAt(hx,hz)+(MAP==='city'?70:38),hz];if(agRebel(0)){const S=AG_SHIPS[0];a.p=[S[0]+110,S[1]-70,S[2]+60];}a.yaw=a.turret=battle.dir;}else if(BOAT)a.p=[x,.1,z];else if(!(TANK&&(landingPlayer()||hangarPlayer()||agDropPlayer()))){const s=battle.assault&&(battle.assault.def===0?agAssaultSite(4):battle.assault.stage>1&&agAsForward(4))||armorSite(x,z);if(s)a.p=s;}if(TANK)tankFrames();return;}
  Object.assign(a,{cobra:null,poweredVelocity:null,rearView:false,cameraRear:0,pitch:0,bank:0,speed:JET?83:0,boost:0,roll:0,spin:-1,turn:0,vs:0,climb:0,recoil:0,orbit:null,cloak:false,salvo:0});
  if(JET){a.p=[bx,Math.max(floorAt(bx,bz)+280,Math.min(high+160,700)),bz];body=gunB=turretB=basis(a.yaw,0,0);}
  else if(HELI){a.p=[bx,floorAt(bx,bz)+45,bz];body=basis(a.yaw,0,0);}
@@ -12850,7 +12852,8 @@ function aiTarget(e){
    for(const f of foes){let d=length(sub(f.p,e.p));if(e.kind==='armor'&&f.air)d*=1.7;if(e.kind==='jet'&&!f.air)d*=2.2;if(d<bd){bd=d;best=f;}}
    e.target=best;
    e.zone=null;
-   if(battle.zones.length&&e.kind!=='jet'){
+   // In an assault a quarter of the defenders hold the objective and the rest go out to meet the attack, so the point can be fought for.
+   if(battle.zones.length&&e.kind!=='jet'&&!(battle.assault&&e.team===battle.assault.def&&e.id%4)){
      // Each unit joins the squad that is shortest of its kind, so the three zones get the same strength.
      const mates=(e.team===0?allies:enemies).filter(u=>u!==e&&u.hp&&u.kind===e.kind&&u.zoneIx!==undefined);
      if(e.zoneIx===undefined||e.zoneIx>=battle.zones.length){let low=Infinity;battle.zones.forEach((z,i)=>{const n=mates.filter(u=>u.zoneIx===i).length+hash(e.id,i)*.5;if(n<low){low=n;e.zoneIx=i;}});}
@@ -12864,7 +12867,7 @@ function aiTarget(e){
  if(e.zone){
    const z=e.zone,zd=Math.hypot(z.p[0]-e.p[0],z.p[2]-e.p[2]),td=e.target?length(sub(e.target.p,e.p)):Infinity;
    // Fight what is close; otherwise move on the zone, and hold a place of its own inside it.
-   if(td>(e.kind==='heli'?520:zd<z.r*1.5?170:280)){
+   if(td>(e.kind==='heli'?520:battle.assault&&e.team===battle.assault.atk?(zd<z.r?60:0):zd<z.r*1.5?170:280)){
      e.goalKind='zone';
      if(e.kind==='armor'||e.kind==='gunboat'){const s=squadSlot(e,zd);if(s){e.goalKind='slot';return s;}
        const a=e.id*2.4,r=Math.min(z.r*.62,(e.kind==='armor'?9:22)+(e.id%4)*(e.kind==='armor'?8:14));return [z.p[0]+Math.sin(a)*r,z.p[1],z.p[2]+Math.cos(a)*r];}
@@ -12992,7 +12995,7 @@ function jetStart(team){const s=(team?1:-1)*JET_BACK,[x,z]=battle.base[team];ret
 function battlePlace(team,kind,n){
  const th=battle.dir,f=[Math.sin(th),Math.cos(th)],r=[Math.cos(th),-Math.sin(th)],[bx,bz]=battle.base[team];
  const lat=(n%10-4.5)*60,back=(team?1:-1)*Math.floor(n/10)*80,x=bx+r[0]*lat+f[0]*back,z=bz+r[1]*lat+f[1]*back;
- if(kind==='armor')return battle.assault&&team===battle.assault.def&&agAssaultSite(n)||landingSite(team)||hangarSite(team)||agDropSite(team,n)||armorSite(x,z)||armorSite(bx,bz);
+ if(kind==='armor')return battle.assault&&(team===battle.assault.def?agAssaultSite(n):battle.assault.stage>1&&agAsForward(n))||landingSite(team)||hangarSite(team)||agDropSite(team,n)||armorSite(x,z)||armorSite(bx,bz);
  if(kind==='gunboat'){const w=waterSite(x,z)||waterSite(bx,bz);return w?[w[0],0,w[1]]:null;}
  if(kind==='heli'&&agRebel(team)){const S=AG_SHIPS[n%AG_SHIPS.length];return [S[0]+90+(n%3)*30,S[1]-70-(n%2)*12,S[2]+(n%2?60:-60)];}
  if(kind==='heli'){const [hx,hz]=heliHome(team,lat),H=MAP==='city'?70:40;return [hx,floorAt(hx,hz)+H+(n%3)*10,hz];}
@@ -13343,7 +13346,7 @@ function stepBattle(dt){
    if(TANK&&inside(PLAYER))b++;
    z.contested=b>0&&rr>0;
    if(z.noCap)continue;
-   if(b!==rr)z.prog=clamp(z.prog+Math.sign(b-rr)*Math.min(3,Math.abs(b-rr))*dt/10,-1,1);
+   if(b!==rr)z.prog=clamp(z.prog+Math.sign(b-rr)*Math.min(3,Math.abs(b-rr))*dt/(battle.assault?5:10),-1,1);
    const was=z.owner;if(z.prog>=1)z.owner=0;else if(z.prog<=-1)z.owner=1;else if(Math.abs(z.prog)<.03)z.owner=-1;
    if(z.owner!==was&&z.owner>=0){notifyCombat(z.owner===0?'ZONE '+z.name+' CAPTURED':'ZONE '+z.name+' LOST');sfx('roll');say(z.owner===0?'zoneWon':'zoneLost');}
  }
@@ -13485,7 +13488,7 @@ function damageContact(e,point,amount=1,source=0){
  else if(e.mods&&e.kind!=='boss'){const d=sub(point,e.p),s=e.size||1,r=moduleHit(e.mods,[dot(d,e.B.r)/s,dot(d,e.B.u)/s,dot(d,e.B.f)/s],amount);text=r.text;kill=r.kill;if(e.mods.fire&&e.fireBy===undefined)e.fireBy=source;if(e.mods.fire&&r.id==='engine'&&!kill)text='ENGINE ON FIRE';}
  e.hp=kill?0:Math.max(0,Math.round((e.hp-amount)*100)/100);e.flashUntil=clock+.47;if(source===0)combat.hits++;
  if(e.hp){burstCombat(point,6);if(source===0){notifyCombat(text?e.name+'  '+text:e.name+' HIT');sfx('impact');if(e.kind==='boss')say('bossHit');}return;}
- if(battle.on&&e.kind!=='boss'){const t=e.team===0?0:1;battle.tickets[t]-=1;if(e.ai)battle.queue.push({team:t,kind:e.kind,at:clock+14});battle.feed.push({text:(e.team===0?'LOST ':'KILL ')+e.name+(kill&&text?'  '+text:''),team:e.team,t:clock});if(battle.feed.length>5)battle.feed.shift();}
+ if(battle.on&&e.kind!=='boss'){const t=e.team===0?0:1;battle.tickets[t]-=1;if(e.ai)battle.queue.push({team:t,kind:e.kind,at:clock+(battle.assault?(t===battle.assault.def?24:8):14)});battle.feed.push({text:(e.team===0?'LOST ':'KILL ')+e.name+(kill&&text?'  '+text:''),team:e.team,t:clock});if(battle.feed.length>5)battle.feed.shift();}
  if(source===0){reactionQueue.push({start:null});combat.defeats++;}
  if(e.kind!=='boss'){if(source===0)say('kill',e.air?'air':e.kind==='boat'||e.kind==='gunboat'?'sea':'ground',.35);else if(near)say(e.team===0?'allyDown':'allyKill');}
  if(e.kind==='boss'){raid.gold=true;raid.win=clock;raid.coins.length=0;for(let i=0;i<9;i++)burstCombat(madv(e.p,[Math.sin(i*2.4),Math.cos(i*2.4),0],i*7),24);raid.newSecrets=unlockSecrets();notifyCombat(raid.newSecrets?'SECRET VEHICLES UNLOCKED':'GOLDEN PATROL');{const cls=playerClass(),key=MAP+'.'+cls;if(!battle.on&&SKINS[key]&&!skinOwned[key]){skinOwned[key]=1;skinPick[cls]=key;notifyCombat('SKIN UNLOCKED  /  '+SKINS[key].name);if(skinHas('gold.'+cls)){skinPick[cls]='gold.'+cls;notifyCombat('GOLD SKIN UNLOCKED');}saveSkins();}}sfx('blast');say('bossDown',null,.8,true);slowMo(.25,2.2);return;}
