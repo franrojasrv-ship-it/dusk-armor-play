@@ -9143,10 +9143,11 @@ function giantDraw(){
    for(const [hp,yaw,s] of w.heaps||[]){const B=basis(yaw,0,0);objectDraw(BT.rubbleHill.mesh,hp,{r:mul(B.r,s),u:mul(B.u,s),f:mul(B.f,s)});}}
 }
 // The Republic's dragon sorties against the giant that breaches the sea wall.
-const dragon={mesh:null,p:null,robot:null,phase:'waiting',hp:100,signal:false};
+const dragon={mesh:null};
+resetDragon();
 const dragonBattle=()=>MAP==='city'&&SIDE==='rebel'&&engaged;
 function resetDragon(){
- Object.assign(dragon,{p:null,robot:null,phase:'waiting',hp:100,signal:false});
+ Object.assign(dragon,{p:null,robot:null,phase:'waiting',hp:100,signal:false,side:0,fireAt:0,beat:0,tuck:0,flame:0,pitch:0,bank:0});
 }
 function dragonFly(phase,goal,seconds){
  Object.assign(dragon,{phase,at:clock,from:dragon.p.slice(),goal,seconds});
@@ -9187,19 +9188,24 @@ function dragonStep(dt){
    d.hp=100;d.p=dragonHome();notifyCombat('REBEL DRAGON BACK IN THE AIR');
    dragonFly('launch',add(target,[140,130,180]),6);return;
  }
- const t=sat((clock-d.at)/d.seconds),old=d.p;
+ const t=sat((clock-d.at)/d.seconds);
+ // Continuous phase prevents a snap when changing cadence mid-stroke.
+ d.beat+=dt*(d.phase==='climb'?6.6:d.phase==='breath'?4.3:5.4);
+ d.tuck=approach(d.tuck,d.phase==='dive'?1:0,7,dt);
+ const inhale=(d.phase==='launch'||d.phase==='climb')?smooth(.89,1,t):0;
+ d.flame=approach(d.flame,d.phase==='breath'?1:inhale,12,dt);
  const arc=d.phase==='dive'?0:d.phase==='breath'?7:34;
  d.p=add(lerpV(d.from,d.goal,t),[0,arc*Math.sin(Math.PI*t),0]);
  const look=sub(d.phase==='breath'&&target?target:d.goal,d.p);
  if(length(look)>1){
    const want=Math.atan2(look[0],look[2]);
+   d.bank=approach(d.bank,clamp(angle(want-d.yaw)*.65,-.55,.55),4,dt);
    d.yaw=angle(d.yaw+angle(want-d.yaw)*(1-Math.exp(-4*dt)));
    d.pitch=approach(d.pitch||0,clamp(Math.atan2(look[1],Math.hypot(look[0],look[2]))*.72,-.8,.52),5,dt);
  }
- d.bank=approach(d.bank||0,clamp((d.p[2]-old[2])*.2,-.48,.48),4,dt);
  if(d.phase==='breath'){
    g.duel.heat=clock+5;
-   if(clock>=(d.fireAt||0)){d.fireAt=clock+.12;puff(add(target,[warRand(-8,8),8,warRand(-8,8)]),4);}
+   if(clock>=(d.fireAt||0)){d.fireAt=clock+.12;puff(add(dragonWeakPoint(g),[warRand(-8,8),8,warRand(-8,8)]),4);}
  }
  if(t<1)return;
  switch(d.phase){
@@ -9263,66 +9269,153 @@ function dragonRobotHit(hit,p,damage){
  burstCombat(p,hit.exposed?8:4);
 }
 function dragonMesh(){
- const dark='16181d',bronze='5f8fd0',red='1c2026',scarlet='2a6fc8',cream='8fc0f0',horn='0b0c10';
- const m=new Mesh();
- const form=(points,inks)=>carvedForm(m,points,inks,7);
- form([[[0,-11,0],5,4],[[0,0,0],7,5],[[0,11,0],9,5],[[0,15,0],5,4]],[dark,'20232a','0d0e12']);
- form([[[0,12,1],4,4],[[0,21,3],3,3],[[0,25,7],3.7,3.8]],[red,cream,red]);
- form([[[0,24,5],3.5,4],[[0,25,11],4.6,3.6],[[0,23,17],2.7,1.9]],[red,scarlet,cream]);
- form([[[0,14,0],6,5],[[0,17,1],5,4.4]],[scarlet,red]);
- form([[[0,-7,-3],3.3,3.5],[[0,-13,-10],2.7,2.7],[[2,-15,-19],1.7,2],[[6,-12,-29],.25,.4]],[red,scarlet,red]);
- mkBox(m,-6,6,-5,-2,3.6,5.3,horn,horn,dark);
- mkBox(m,-2.5,2.5,-5.1,-1.7,5.3,6,bronze,bronze,horn);
- mkBox(m,-1.35,1.35,6.2,9,5,5.8,bronze,bronze,horn);
- // The coat's rising sun and the tail spines read from behind in flight.
- for(let i=-2;i<=2;i++){
-   const x=i*2.7,y=10-Math.abs(i)*1.1;
-   m.face([[-.7,3,-5.45],[.7,3,-5.45],[x+.48,y,-5.55],[x-.48,y,-5.55]],bronze,[0,0,-1]);
- }
- for(const [x,y,z] of [[0,-9,-8],[1,-10,-14],[2,-12,-20],[4,-11,-24]])
-   m.face([[x-.6,y-1,z+2],[x,y+2,z-1],[x+.7,y-1,z-2]],scarlet,[0,1,0]);
- for(const side of [-1,1]){
-   const x=(a)=>side*a;
-   form([[[x(3),27,6],1.6,1.7],[[x(7),30,2],1.1,1.2],[[x(8.7),34,1],.22,.25]],[horn,bronze,horn]);
-   form([[[x(7),11,1],2.7,2.8],[[x(10),1,3],2,2.1],[[x(9),-6,7],1.7,1.8]],[dark,dark,red]);
-   form([[[x(3),-8,0],2.8,2.8],[[x(5),-19,2],2.15,2.2],[[x(5),-24,5],1.6,2.35]],[dark,red,horn]);
-   form([[[x(6),0,-.8],3.4,2.7],[[x(6),-10,-1.7],2.2,2.2],[[x(8),-17,-3.3],.3,.4]],[dark,'14161b',dark]);
-   m.face([[x(4),26.6,10],[x(4.4),25.1,14],[x(4.6),24.8,11]],'ffe1a0',[side,0,0]);
-   m.face([[x(4),27,7],[x(3.2),31.5,-.5],[x(5.8),26,1]],scarlet,[side,0,0]);
-   m.face([[x(5.8),13,4.3],[x(5.3),7,5.3],[x(2.4),11,5.3]],bronze,[0,0,1]);
-   for(const toe of [-1,0,1])
-     form([[[x(5)+toe*.88,-24.3,5.2],.54,.56],[[x(5)+toe*.96,-25.1,8.35],.09,.12]],[horn,cream]);
- }
- m.face([[-4,15,-3],[4,15,-4],[5,11,-22],[0,9,-18],[-3,11,-20]],scarlet,[0,1,0]);
- const wings=[-1,1].map(s=>{
-   const w=new Mesh(),j=[s*13,8,-2],tip=[s*37,4,-18],edge=[s*28,-3,-11],second=[s*22,-4,-19],inner=[s*11,-5,-15],root=[0,0,0];
-   for(const [a,b,c,ink] of [[root,j,inner,'1f4f9a'],[j,inner,second,'2f6fc4'],[j,second,edge,'2459a8'],[j,edge,tip,'3a7fd4']])
-     for(const face of [-1,1])w.face([a,b,c],face===1?ink:'142c58',[0,0,face]);
-   for(const v of [tip,edge,second,inner])carvedForm(w,[[j,1.2,1.2],[v,.12,.17]],[red,horn],5);
-   carvedForm(w,[[root,2.4,2.4],[j,1.6,1.6]],[red,scarlet],6);
-   return w.finish();
+ const coat='39303b',ink='241f2b',gold='efaf58',brass='af6340',red='a42d36',fire='ec5040',wine='681f32',bone='ffe1aa';
+ const scale=[red,'cb4037',red,wine],cloth=[coat,'51404a',coat,ink];
+ const body=new Mesh(),head=new Mesh(),jaw=new Mesh();
+ const form=(m,path,c,n=7)=>carvedForm(m,path,Array.isArray(c)?c:[c],n);
+ const spike=(m,a,b,r,c)=>form(m,[[a,r,r],[b,.04,.04]],c,5);
+ // Double lapels, sunburst pendant, sash and split riding coat.
+ form(body,[[[0,-9,0],5,7],[[0,0,0],4.6,6],[[0,11,0],6,10],[[0,15,0],4,6]],cloth,10);
+ form(body,[[[0,10,1],4,5],[[0,19,3],3.7,4.4],[[0,24,5],4,4]],scale);
+ form(body,[[[0,10,4],2.7,2],[[0,19,6],2.8,1.3],[[0,24,8],2.5,1.2]],bone);
+ form(body,[[[0,13,0],6,8],[[0,16,1],6.4,8.5],[[0,18,2],5,6]],['d93232',red,fire],10);
+ form(body,[[[0,-5,0],5.6,7.6],[[0,-2,0],5.5,7.3]],[wine,red,fire],10);
+ mkBox(body,-5,5,-2,1,3.8,5.4,ink,coat,ink);
+ mkBox(body,-2,2,-1.9,.9,5.3,5.9,gold,brass,brass);
+ form(body,[[[0,7,5],2.2,2.2],[[0,7,6.6],1.9,1.9]],gold,10);
+ // A separate lower jaw pivots below the cheekbones.
+ head.loft([[-5,0,1,3,3],[0,0,1.3,5.8,5],[5,0,1,5,3.4],[10,0,.4,3.5,2],[13,0,.9,3.3,1.9]],[wine,red,'cd4235',fire],8);
+ jaw.loft([[-1,0,0,3,1.7],[5,0,-.4,4,1.7],[12.5,0,.35,3,1.1]],[bone,'efb076'],7);
+ mkBox(jaw,-2.4,2.4,.6,1.45,3,11,'c22e43',wine,wine);
+ const limbs=[-1,1].map(s=>{
+   const v=(x,y,z)=>[x*s,y,z],arm=new Mesh(),leg=new Mesh(),wing=new Mesh(),fan=new Mesh();
+   for(const [x,z] of [[4,4],[3.3,7],[2.6,11]])spike(head,v(x,-.45,z),v(x,-(z===11?3.5:2.4),z+.45),.82,bone);
+   form(head,[[v(3,4,0),2.3,2.4],[v(7,6,-3),2,2],[v(11,6,-7),1.5,1.5],[v(12,8,-9),1,1],[v(10,12,-10),.06,.06]],[ink,'714134',coat]);
+   form(head,[[v(6,5.6,-2.4),2.18,2.18],[v(7,6,-3.3),2.1,2.1]],gold);
+   for(let j=0;j<3;j++)spike(head,v(4,3-j*2,0),v(8-j,7-j*4,-10+j),2.3,[red,fire,wine]);
+   head.face([v(6.2,4,1),v(4.6,1.5,8),v(6.2,.3,2)],ink,v(1,0,1));
+   head.face([v(6.35,3.3,1.7),v(5.05,1.55,7.3),v(6.15,.88,3)],'ffdf66',v(1,0,1));
+   spike(head,v(4.6,3,5.5),v(7,6.5,-4),1.4,[fire,red]);
+   spike(head,v(2.2,2.2,11),v(2.5,2.5,13),.64,ink);
+   body.face([v(8,13,4),v(2,12,6),v(1,3,5.6)],ink,v(0,0,1));
+   spike(body,v(7,13,4.7),v(1,3,6),.56,gold);
+   form(body,[[v(4,-5,0),3,3],[v(7,-12,-2),3.7,3.4],[v(10,-22,-9),.12,.15]],cloth);
+   spike(body,v(5,-5,3),v(10,-21,-8),.75,brass);
+   form(arm,[[v(0,0,0),3.5,3.5],[v(3,-9,-1),2.4,2.4],[v(4,-14,5),2,2],[v(4,-16,6),2.4,2.3]],cloth);
+   form(arm,[[v(0,1,0),3.9,4.2],[v(1,-2,0),3.8,4.3]],[gold,brass]);
+   form(arm,[[v(3,-9,-1),2.6,2.6],[v(4,-12,3),2.4,2.4]],scale);
+   form(leg,[[v(0,0,0),3.4,3.5],[v(2,-7,4),2.8,3],[v(2,-14,0),1.7,2],[v(2,-18,4),1.7,2.6]],scale);
+   for(let k=-1;k<=1;k++){
+     spike(arm,v(4+1.4*k,-16,6),v(4+2*k,-19,9),.85,bone);
+     spike(leg,v(2+1.5*k,-18,4),v(2+2*k,-19,9-Math.abs(k)),1,bone);
+   }
+   // The wrist hinge runs along the inner rib so both membranes stay joined.
+   const wrist=v(17,15,0),root=v(0,0,0),elbow=v(10,4,-6),heel=v(17,-9,-15);
+   const panel=(m,a,b,c,col)=>m.face([a,b,c],col,v(0,1,1));
+   panel(wing,root,elbow,heel,'a4404e');panel(wing,elbow,wrist,heel,'bc5259');
+   form(wing,[[root,3,3],[elbow,2,2],[wrist,1.7,1.7]],scale);
+   const tips=[v(0,-24,-15),v(10,-29,-19),v(21,-26,-17),v(32,-19,-10),v(39,-7,0)];
+   for(let j=1;j<tips.length;j++){
+     const a=tips[j-1],b=tips[j],notch=add(lerpV(a,b,.5),v(-1,7,2));
+     panel(fan,root,a,notch,'c45b5b');panel(fan,root,notch,b,'993947');
+   }
+   for(const tip of tips)spike(fan,root,tip,1.35,[red,wine]);
+   form(fan,[[root,2,2],[v(17,2,1),1.4,1.4],[v(31,-1,1),1,1],[tips[4],.1,.1]],scale);
+   panel(fan,root,v(17,2,1),tips[4],red);panel(fan,v(17,2,1),v(31,-1,1),tips[4],red);
+   spike(fan,root,v(4,5,1),1.6,bone);
+   return {arm:arm.finish(),leg:leg.finish(),wing:wing.finish(),fan:fan.finish(),wrist,s};
  });
- return {body:m.finish(),wings};
+ const tail=[4,3.3,2.6,1.85,1.15,.62].map((r,i,A)=>{
+   const m=new Mesh(),end=A[i+1]||.05;
+   form(m,[[[0,0,1],r,r],[[0,0,-8],end,end]],scale);
+   spike(m,[0,r-.7,-2],[0,r+2,-6],r*.53,fire);
+   if(i===5)m.face([[0,0,0],[-3,0,-5],[0,0,-13],[3,0,-5]],red);
+   return m.finish();
+ });
+ const scarf=[0,1,2,3].map(i=>{
+   const m=new Mesh(),z=i===3?-11:-7;
+   m.face([[-2,2,0],[2,-2,0],[2,-2,z+2]],fire);
+   m.face([[-2,2,0],[2,-2,z+2],[-2,2,z]],'d72c31');
+   if(i<3)m.face([[2,-2,z+2],[-2,2,z],[2,-2,z]],red);
+   return m.finish();
+ });
+ return {body:body.finish(),head:head.finish(),jaw:jaw.finish(),limbs,tail,scarf};
+}
+function dragonPose(){
+ const d=dragon,t=d.beat,fire=d.flame,dive=d.tuck;
+ const B=basis(d.yaw,(d.pitch||0)-.26-.44*dive+.055*Math.sin(t),d.bank||0);
+ const p=add(d.p,[0,-1.7*Math.sin(t-.8),0]),neck=modelPoint([0,24,5],p,B);
+ const aim=d.robot&&fire>0?dragonWeakPoint(d.robot):null;
+ let H=rotR(B,.22+.38*dive+.075*Math.sin(t-.9));
+ if(aim){
+   const f=unit(sub(aim,neck));
+   H=blendBasis(H,basis(Math.atan2(f[0],f[2]),Math.asin(f[1])+.19,0),fire);
+ }
+ return {B,p,H,neck,mouth:modelPoint([0,-3.3,13],neck,H),aim};
 }
 function dragonDraw(){
  const d=dragon;
  if(!dragonBattle()||!d.p||dot(sub(d.p,cam.p),cam.f)<-90||length(sub(d.p,cam.p))>4000)return;
- const M=d.mesh??=dragonMesh(),B=basis(d.yaw,d.pitch||0,d.bank||0);
- objectDraw(M.body,d.p,B);
- for(const [i,s] of [[0,-1],[1,1]]){
-   const flap=Math.sin(clock*(d.phase==='dive'?4:6))*.68;
-   objectDraw(M.wings[i],modelPoint([s*6,10,-4],d.p,B),rotF(B,s*flap));
+ const M=d.mesh??=dragonMesh(),{B,p,H,neck}=dragonPose(),t=d.beat,k=d.tuck;
+ objectDraw(M.body,p,B);objectDraw(M.head,neck,H);
+ objectDraw(M.jaw,modelPoint([0,-2.5,0],neck,H),rotR(H,-.04-d.flame*(.44+.035*Math.sin(clock*20))));
+ const yaw=(b,a)=>({r:add(mul(b.r,Math.cos(a)),mul(b.f,-Math.sin(a))),u:b.u,f:add(mul(b.f,Math.cos(a)),mul(b.r,Math.sin(a)))});
+ for(const {arm,leg,wing,fan,wrist,s} of M.limbs){
+   const wave=Math.sin(t+s*.1);
+   objectDraw(arm,modelPoint([s*9,11,0],p,B),rotR(B,.18+1.04*k+.12*wave+s*.18));
+   objectDraw(leg,modelPoint([s*3,-7,0],p,B),rotR(B,-.56+.64*k+.16*Math.sin(t-.6+s)));
+   const W=yaw(rotF(B,s*((.54*wave-.12)*(1-k)-.42*k)),s*.52*k);
+   const shoulder=modelPoint([s*5,10,-4],p,B);
+   objectDraw(wing,shoulder,W);
+   const hinge=-Math.atan2(15,24),fold=.37*Math.sin(t-.95)*(1-k)+.19+.83*k;
+   objectDraw(fan,modelPoint(wrist,shoulder,W),rotR(yaw(rotR(W,hinge),s*fold),-hinge));
+ }
+ let base=modelPoint([0,-7,-2],p,B),T=rotR(B,.68);
+ for(const [i,m] of M.tail.entries()){
+   T=yaw(rotR(T,-.17+.12*Math.sin(t*.6-i*.75)),.17*Math.sin(t*.51-i*.72)-.22*d.bank);
+   objectDraw(m,base,T);base=madv(base,T.f,-8);
+ }
+ base=modelPoint([-4,15,-2],p,B);
+ for(const [i,m] of M.scarf.entries()){
+   const S=yaw(rotR(B,.15+.29*Math.sin(1.7*t-i*1.35)),.35+.17*Math.sin(t-i));
+   objectDraw(m,base,S);base=madv(base,S.f,-7);
  }
 }
 function dragonFireFX(){
  const d=dragon;
- if(!dragonBattle()||d.phase!=='breath'||!d.p||!d.robot)return;
- const B=basis(d.yaw,d.pitch||0,d.bank||0),start=modelPoint([0,22,17],d.p,B),end=dragonWeakPoint(d.robot);
- for(let i=0;i<6;i++){
-   const k=i/6,a=lerpV(start,end,k),b=lerpV(start,end,(i+1)/6);
-   a[1]+=Math.sin(clock*20+i)*k*4;
-   band(a,b,1.5+k*6,2+k*6,color(i%2?'ffae66':'f16445'),.8,.45);
+ if(!dragonBattle()||!d.p||!d.robot||d.flame<.02||length(sub(cam.p,d.p))>4000)return;
+ const {mouth,H,aim}=dragonPose(),heat=d.flame,time=clock*6;
+ sprite(mouth,2.4*heat,2*heat,color('ffcb54'),.95*heat);
+ if(d.phase!=='breath')return;
+ // Advect the same ripples through all three layers, keeping both ends anchored.
+ const path=[],steps=18;
+ for(let i=0;i<=steps;i++){
+   const k=i/steps,u=k*22-time*3,wave=k*(1-k)*14;
+   const p=madv(madv(lerpV(mouth,aim,k),H.r,wave*Math.cos(u)),H.u,wave*Math.sin(u*.75));
+   path.push({p,r:heat*(1.55+k*(6+1.5*Math.sin(u)))});
  }
+ for(const [width,col,a] of [[1.8,'ee3f21',.44],[1,'ff8c24',.96],[.46,'fff5af',1]]){
+   for(let i=1;i<=steps;i++){
+     const x=path[i-1],y=path[i];
+     band(x.p,y.p,x.r*width,y.r*width,color(col),a);
+   }
+ }
+ for(let i=0;i<36;i++){
+   const k=mod(i*.618+time*.37,1),rad=heat*(1+9*k),theta=i*7.4+k*5;
+   const p=madv(madv(lerpV(mouth,aim,k),H.u,rad*Math.sin(theta)),H.r,rad*Math.cos(theta));
+   const tip=madv(p,unit(sub(aim,mouth)),rad*(1.4+hash(i,8)));
+   tip[1]+=rad*.65;
+   band(p,tip,rad*.48,.08,color(i%2?'ff6023':'ffc347'),.94,.26);
+   sprite(p,rad*.44,rad*.42,color(i%2?'ff7723':'ffb437'),.75,1,i);
+ }
+ for(let i=0;i<24;i++){
+   const k=mod(clock*1.8+hash(i,6),1),a=i*2.4;
+   const v=[Math.cos(a)*21,12+hash(i,3)*28,Math.sin(a)*21];
+   const p=madv(aim,v,k);p[1]-=22*k*k;
+   band(p,madv(p,v,.12),.65,.12,color('ffda64'),1-k,.7*(1-k));
+ }
+ sprite(aim,12,10,color('ff6b22'),.86,1,time);
+ sprite(madv(aim,cam.f,-6),7,6,color('fff4a8'),.94);
 }
 function dragonHud(g,W){
  if(!dragonBattle()||dragon.phase==='waiting')return;
