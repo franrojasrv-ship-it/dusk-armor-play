@@ -12286,8 +12286,8 @@ function netMsg(m,c){
  if(!m||typeof m!=='object')return;
  if(net.host){
    m.id=c.pid;
-   if(m.t==='st'||m.t==='fx'){netSend(m,c);netGot(m);}
-   else if(m.t==='pd'||m.t==='kd'){m.by=c.pid;m.to=nNum(m.to,1,NET_MAX);netTo(m);}
+   if(m.t==='st'||m.t==='fx'||m.t==='cm'){netSend(m,c);netGot(m);}
+   else if(m.t==='pd'||m.t==='kd'||m.t==='lk'){m.by=c.pid;m.to=nNum(m.to,1,NET_MAX);netTo(m);}
    else if(m.t==='hit')netHit(m);
    else if(m.t==='lb')net.lobby.set(c.pid,{side:m.side==='empire'?'empire':'rebel',hero:String(m.hero||'').slice(0,28),veh:String(m.veh||'').slice(0,24),ready:!!m.ready});
    return;
@@ -12299,6 +12299,12 @@ function netGot(m){
    case 'st':netPlayer(m);break;
    case 'fx':{const p=nVec(m.p),d=nVec(m.d);if(p&&d&&battle.on){const dir=unit(d),P=net.players.get(m.id),team=P&&P.unit?P.unit.team:1;burstCombat(p,3.3);aiShots.push({p,to:madv(p,dir,700),dir,dist:700,travel:0,target:null,sure:false,team});}break;}
    case 'pd':netHurt(m);break;
+   // Another player's seeker is on this one: 1 while it is still closing, 2 once it has the lock.
+   // A player threw flares or smoke: this one's seeker and any missile of its own in the air lose them.
+   case 'cm':{const P=net.players.get(m.id),U=P&&P.unit;if(U){U.decoyUntil=clock+4;if(combat.track===U){combat.track=combat.lock=null;combat.lockT=0;notifyCombat(U.name+' BROKE THE LOCK');}
+     for(const s of shots)if(s.target===U)s.target=null;decoyFx(U.p,!!U.air);}break;}
+   case 'lk':if(engaged&&raid.hp&&clock>(combat.decoyUntil||0)){const s=m.s===2?2:1;combat.lockedBy={s,by:nNum(m.by,1,NET_MAX),until:clock+1};
+     if(clock>(combat.lkBeep||0)){combat.lkBeep=clock+(s===2?.3:.65);try{tone(s===2?1180:740,.08,.05,'square');}catch{}}}break;
    case 'kd':{const P=net.players.get(m.by);notifyCombat((P&&P.unit?P.unit.name:'PLAYER')+' DOWN');combat.defeats++;say('kill','ground',.35);break;}
    case 'hi':if(!net.host){net.on=true;net.id=nNum(m.id,2,NET_MAX);net.players.clear();net.started=!!m.started;net.go=engaged;net.ready=false;netUI();}break;
    case 'ls':if(!net.host&&Array.isArray(m.list)){net.roster=m.list.slice(0,NET_MAX).map(r=>({id:nNum(r&&r.id,1,NET_MAX),side:r&&r.side==='empire'?'empire':'rebel',hero:String(r&&r.hero||'').slice(0,28),veh:String(r&&r.veh||'').slice(0,24),ready:!!(r&&r.ready)}));net.started=!!m.started;net.hostMap=Object.hasOwn(MAPS,m.map)?m.map:null;}break;
@@ -12580,7 +12586,7 @@ function findCombatLock(){
  const rear=cobraRearAssist();
  let selected=null,best=2;
  for(const e of enemies){
-   if(!e.hp)continue;
+   if(!e.hp||e.decoyUntil>clock)continue;
    const point=contactPoint(e),d=sub(point,aircraft.p),range=length(d);
    if(range<23||range>lockRange)continue;
    const heading=Math.abs(angle(Math.atan2(d[0],d[2])-aircraft.aimYaw));
@@ -12696,7 +12702,9 @@ function stepCombat(dt,previousPlayer){
  // Locking on takes time: the seeker has to hold the same target for LOCK_TIME before the missiles will follow it.
  {const c=TANK||SK()==='gunship'?null:findCombatLock();
   if(c!==combat.track){combat.track=c;combat.lockT=0;}else if(c){const was=combat.lockT<LOCK_TIME;combat.lockT=Math.min(LOCK_TIME,combat.lockT+dt);if(was&&combat.lockT>=LOCK_TIME){try{tone(1480,.11,.05,'square');}catch{}}}
-  combat.lock=c&&combat.lockT>=LOCK_TIME?c:null;}
+  combat.lock=c&&combat.lockT>=LOCK_TIME?c:null;
+  // The player on the other end is told that somebody is locking on to them.
+  if(net.on&&c&&c.pid&&clock>(combat.lkSent||0)){combat.lkSent=clock+.3;netTo({t:'lk',to:c.pid,by:net.id,s:combat.lock?2:1});}}
  launchEnemyBolt();aiFire(dt);stepBattle(dt);stepCollisions(dt,previousPlayer);
  if(JET&&raid.hp&&!battle.over&&armTurbo()>1)stepTurboPass(previousPlayer);
  for(let i=enemyBolts.length-1;i>=0;i--){
@@ -14038,6 +14046,23 @@ function fireHowitzer(){
  for(let i=0;i<8;i++){const s=madv(p,gunB.f,1+i*.7);motes.push({p:s,v:add(mul(gunB.f,5+random()*8),[(random()-.5)*5,1+random()*3,(random()-.5)*5]),age:0,life:1.2+random(),r:1.6+random()*1.4,kind:'smoke',seed:random()*6});}
  raid.gunFlash=clock;burstCombat(madv(p,gunB.f,1.5),4);qaStats.fired++;updateStores();playShot();say('fire','tank');
 }
+// Countermeasures (R): flares from aircraft, a smoke screen from tanks and boats. They throw off a player's lock and any guided
+// missile on its way, and take DECOY_TIME to reload. They only fire when there is something to throw off.
+const DECOY_TIME=20;
+function decoyThreat(){return combat.lockedBy&&combat.lockedBy.until>clock||enemyBolts.some(b=>!b.lost);}
+function decoyFx(p,air){
+ if(air)for(let i=0;i<10;i++){const s=i%2?1:-1;motes.push({p:[p[0],p[1]-1,p[2]],v:[s*(5+random()*12),-(3+random()*7),(random()-.5)*22],age:0,life:1.2+random()*.8,r:1.5+random(),kind:'flame',seed:random()*6});}
+ else for(let i=0;i<16;i++){const a=i/16*TAU,r=3+random()*7;puff([p[0]+Math.sin(a)*r,p[1]+random()*2,p[2]+Math.cos(a)*r],5+random()*4);}
+}
+function decoy(){
+ if(!engaged||!raid.hp||battle.over)return;const air=JET||HELI,left=(combat.decoyAt||0)-clock;
+ if(left>0){notifyCombat((air?'FLARES':'SMOKE')+' RELOADING  /  '+Math.ceil(left)+' S');return;}
+ if(!decoyThreat()){notifyCombat('NO LOCK OR MISSILE TO BREAK');return;}
+ combat.decoyAt=clock+DECOY_TIME;combat.decoyUntil=clock+3;combat.lockedBy=null;for(const b of enemyBolts)b.lost=true;
+ if(JET)flares();else decoyFx(aircraft.p,air);
+ if(net.on)netSend({t:'cm',id:net.id});
+ notifyCombat(air?'FLARES AWAY  /  LOCK BROKEN':'SMOKE SCREEN  /  LOCK BROKEN');try{tone(520,.12,.05,'sawtooth');}catch{}
+}
 // Decoy flares: most of what homes on the gunship chases these instead.
 function flares(){
  const a=aircraft;for(let i=0;i<7;i++){const s=i%2?1:-1;motes.push({p:modelPoint([s*2.4,-1.5,-6],a.p,body),v:add(mul(body.f,-12),[s*(6+random()*10)*body.r[0],-(4+random()*6),s*(6+random()*10)*body.r[2]]),age:0,life:1.1+random()*.7,r:1.5+random(),kind:'flame',seed:random()*6});}
@@ -14634,6 +14659,12 @@ function combatOverlay(){
  const shieldColor=raid.hp<32?'#ee846f':raid.hp<69?'#e0aa78':'#b7c9a0';
  rect(g,pad+34,24,Math.round(39*raid.hp/100),2,shieldColor);
  specialHud(g,pad,69);if(SK()==='gunship'){if(piloting())pilotCue(g,W,H);else gunshipSight(g,W,H);}
+ if(raid.hp&&engaged&&decoyThreat()){
+   const L=combat.lockedBy&&combat.lockedBy.until>clock?combat.lockedBy:null,hard=!L||L.s===2,message=!L?'WARNING  /  MISSILE INBOUND':hard?'WARNING  /  LOCKED BY P'+L.by:'WARNING  /  P'+L.by+' IS LOCKING ON',w=message.length*4+11,x=Math.round((W-w)*.5),y=Math.round(H*.3);
+   if(Math.floor(clock*(hard?7:3.5))%2===0){rect(g,x-1,y-1,w+2,13,hard?'#ff5a4a':'#ffb36a');rect(g,x,y,w,11,'#2c2932');txt(g,message,x+w*.5,y+3,hard?'#ff8a7a':'#ffcf9a','center');}
+   const left=(combat.decoyAt||0)-clock,tip=left>0?(JET||HELI?'FLARES':'SMOKE')+' IN '+Math.ceil(left)+' S':keyName(bindings.Decoy).toUpperCase()+'  '+(JET||HELI?'FLARES':'SMOKE'),tw=tip.length*4+9,tx=Math.round((W-tw)*.5);
+   rect(g,tx,y+14,tw,11,'#2c2932');txt(g,tip,tx+tw*.5,y+17,left>0?'#9a9aa4':lockInk,'center');
+ }
  if(combat.noticeUntil>clock){
    const message=combat.notice,w=message.length*4+9;
    const y=cam.panel>.5?H*.19:battle.on?32:10,x=W>=318?(W-w)*.5:W-w-7;
@@ -16266,9 +16297,9 @@ function releaseBoost(){touchBoost=false;$('boostTouch').classList.remove('press
 for(const n of ['pointerup','pointercancel','lostpointercapture'])$('boostTouch').addEventListener(n,releaseBoost);
 // Each vehicle keeps its own key map, saved separately.
 const DEFAULTS={
- jet:{Gun:'KeyG',Missile:'KeyF',Boost:'ShiftLeft',Roll:'KeyR',Camera:'Space',Sound:'KeyN',Map:'KeyM',Transform:'KeyT',Start:'Enter',Left:'KeyA',Right:'KeyD',Climb:'KeyW',Dive:'KeyS',Repair:'KeyX',Special:'KeyC'},
- tank:{Forward:'KeyW',Reverse:'KeyS',Left:'KeyA',Right:'KeyD',TurretLeft:'KeyQ',TurretRight:'KeyE',Cannon:'KeyF',Gun:'KeyG',Boost:'ShiftLeft',Zoom:'KeyZ',Repair:'KeyX',Special:'KeyC',Camera:'Space',Sound:'KeyN',Map:'KeyM',Start:'Enter'},
- heli:{Forward:'KeyW',Reverse:'KeyS',Left:'KeyA',Right:'KeyD',Down:'KeyQ',Up:'KeyE',Rockets:'KeyF',Gun:'KeyG',Boost:'ShiftLeft',Repair:'KeyX',Special:'KeyC',Camera:'Space',Sound:'KeyN',Map:'KeyM',Start:'Enter'}
+ jet:{Gun:'KeyG',Missile:'KeyF',Boost:'ShiftLeft',Roll:'KeyQ',Decoy:'KeyR',Camera:'Space',Sound:'KeyN',Map:'KeyM',Transform:'KeyT',Start:'Enter',Left:'KeyA',Right:'KeyD',Climb:'KeyW',Dive:'KeyS',Repair:'KeyX',Special:'KeyC'},
+ tank:{Forward:'KeyW',Reverse:'KeyS',Left:'KeyA',Right:'KeyD',TurretLeft:'KeyQ',TurretRight:'KeyE',Cannon:'KeyF',Gun:'KeyG',Boost:'ShiftLeft',Zoom:'KeyZ',Decoy:'KeyR',Repair:'KeyX',Special:'KeyC',Camera:'Space',Sound:'KeyN',Map:'KeyM',Start:'Enter'},
+ heli:{Forward:'KeyW',Reverse:'KeyS',Left:'KeyA',Right:'KeyD',Down:'KeyQ',Up:'KeyE',Rockets:'KeyF',Gun:'KeyG',Boost:'ShiftLeft',Decoy:'KeyR',Repair:'KeyX',Special:'KeyC',Camera:'Space',Sound:'KeyN',Map:'KeyM',Start:'Enter'}
 };
 DEFAULTS.boat={...DEFAULTS.tank};
 let defaults=DEFAULTS[MODE];
@@ -16280,6 +16311,8 @@ function loadBindings(){
  try{const saved=JSON.parse(localStorage.getItem('dusk.bindings.'+MODE)||'null');
    // Older saves had no map key and kept the sound on M: the map takes M and the sound moves to N.
    if(saved&&typeof saved==='object'&&saved.Map===undefined){saved.Map='KeyM';if(saved.Sound==='KeyM')saved.Sound='KeyN';}
+   // Older saves had no countermeasures key: it takes R, and whatever was on R goes to its new default.
+   if(saved&&typeof saved==='object'&&saved.Decoy===undefined){for(const k of Object.keys(saved))if(saved[k]==='KeyR')saved[k]=defaults[k];saved.Decoy='KeyR';}
    if(saved&&Object.keys(defaults).every(k=>typeof saved[k]==='string')&&new Set(Object.values(saved)).size===Object.keys(defaults).length)bindings=saved;}catch{}
 }
 loadBindings();
@@ -16549,7 +16582,7 @@ function gameKeyDown(e,replay=false){
  e.preventDefault();heldKeys.add(action);
  if(['Forward','Reverse','Left','Right','TurretLeft','TurretRight','Up','Down','Climb','Dive'].includes(action))engage();
  if(action==='Start'){if(battle.over)restartMission();else engage();}if(action==='Repair')startRepair();if(['Cannon','Missile','Rockets'].includes(action))fire();if(action==='Camera')changeView();if(action==='Sound')toggleSound();if(action==='Map')toggleMap();
- if(action==='Transform')tapSahur();if(action==='Roll')doRoll();if(action==='Zoom')toggleZoom();if(action==='Special')special();
+ if(action==='Decoy')decoy();if(action==='Transform')tapSahur();if(action==='Roll')doRoll();if(action==='Zoom')toggleZoom();if(action==='Special')special();
  if(action==='Boost'){engage();keyBoost=true;}if(action==='Gun')startGun();
 }
 window.addEventListener('keydown',gameKeyDown);
@@ -16573,7 +16606,7 @@ function updateModeUI(){
  nameViews();setView(view);
  currentStores='';updateStores();showKeys();
 }
-function resetPatrol(){
+function resetPatrol(){combat.decoyAt=0;combat.decoyUntil=0;combat.lockedBy=null;
  stopRecordedVoice();
  engaged=false;piloted=false;transition=null;sahurMode=false;sightZoom=0;prevSightTan=.125;
  stopRecordedVoice();
