@@ -12301,7 +12301,7 @@ function netGot(m){
    case 'pd':netHurt(m);break;
    // Another player's seeker is on this one: 1 while it is still closing, 2 once it has the lock.
    // A player threw flares or smoke: this one's seeker and any missile of its own in the air lose them.
-   case 'cm':{const P=net.players.get(m.id),U=P&&P.unit;if(U){U.decoyUntil=clock+4;if(combat.track===U){combat.track=combat.lock=null;combat.lockT=0;notifyCombat(U.name+' BROKE THE LOCK');}
+   case 'cm':{const P=net.players.get(m.id),U=P&&P.unit;if(U){U.decoyUntil=clock+DECOY_COVER;if(combat.track===U){combat.track=combat.lock=null;combat.lockT=0;notifyCombat(U.name+' BROKE THE LOCK');}
      for(const s of shots)if(s.target===U)s.target=null;decoyFx(U.p,!!U.air);}break;}
    case 'lk':if(engaged&&raid.hp&&clock>(combat.decoyUntil||0)){const s=m.s===2?2:1;combat.lockedBy={s,by:nNum(m.by,1,NET_MAX),until:clock+1};
      if(clock>(combat.lkBeep||0)){combat.lkBeep=clock+(s===2?.3:.65);try{tone(s===2?1180:740,.08,.05,'square');}catch{}}}break;
@@ -12581,6 +12581,17 @@ function openSight(from,to){
 }
 
 function cobraRearAssist(){return aircraft.cobra&&aircraft.rearView&&aircraft.cameraRear>.85&&!aircraft.cobra.recovery&&chordKeys.has('CapsLock');}
+// What the seeker is looking at right now, whatever the vehicle: it still has to hold it for LOCK_TIME to have a lock.
+function seekCandidate(){
+ if(SK()==='gunship')return null;
+ if(TANK){
+   if(ARM()==='sam'){const p=cannonMuzzle();let target=null,best=.5;
+     for(const e of enemies){if(!e.hp||!e.air||e.decoyUntil>clock)continue;const d=sub(contactPoint(e),p),range=length(d);if(range>2200)continue;const off=Math.acos(clamp(dot(unit(d),gunB.f),-1,1))*(e===combat.track?.5:1);if(off<best&&openSight(p,contactPoint(e))){best=off;target=e;}}
+     return target;}
+   if(VEH().flak){const e=findCombatLock();return e&&enemyTypes[e.kind]?.air?e:null;}
+   return null;}
+ return findCombatLock();
+}
 function findCombatLock(){
  if(!engaged)return null;
  const rear=cobraRearAssist();
@@ -12672,7 +12683,7 @@ function boltTune(){
  if(BOAT)return {speed:170,radius:11,damage:13,gap:2.4,air:6.5,ground:8,focus:1-.7*sat(Math.abs(a.speed)/30)};
  return {speed:175,radius:6.5,damage:14,gap:2.6,air:6.8,ground:8.7,focus:1-.75*sat(Math.abs(a.speed)/26)};
 }
-function launchEnemyBolt(){
+function launchEnemyBolt(){if(clock<(combat.decoyUntil||0))return;
  if(clock<combat.nextBolt||clock-combat.started<2.8||clock<combat.recoverAt||hidden())return;
  let attacker=null,dist=Infinity;
  for(const e of enemies){
@@ -12700,7 +12711,7 @@ function stepCombat(dt,previousPlayer){
  for(let i=combatBursts.length-1;i>=0;i--){const b=combatBursts[i];b.age+=dt;if(b.age>1.18)combatBursts.splice(i,1);}
  if(!engaged)return;
  // Locking on takes time: the seeker has to hold the same target for LOCK_TIME before the missiles will follow it.
- {const c=TANK||SK()==='gunship'?null:findCombatLock();
+ {const c=seekCandidate();
   if(c!==combat.track){combat.track=c;combat.lockT=0;}else if(c){const was=combat.lockT<LOCK_TIME;combat.lockT=Math.min(LOCK_TIME,combat.lockT+dt);if(was&&combat.lockT>=LOCK_TIME){try{tone(1480,.11,.05,'square');}catch{}}}
   combat.lock=c&&combat.lockT>=LOCK_TIME?c:null;
   // The player on the other end is told that somebody is locking on to them.
@@ -13132,7 +13143,7 @@ function gunShot(){
  if(!raid.hp||clock<raid.cool||clock<raid.next||piloting())return;
  const flak=TANK&&VEH().flak;if(flak)raid.side=-(raid.side||1);
  // The flak guns lay themselves ahead of an aircraft near the sight, where it will be when the rounds get there; on the ground they shoot where they point.
- const k=SK(),hg=ARM()==='heavygun',p=muzzle(),target=flak?flakTarget():TANK||k==='gunship'?null:findCombatLock(),aim=target?unit(sub(flak?flakLead(target,p):contactPoint(target),p)):gunB.f;
+ const k=SK(),hg=ARM()==='heavygun',p=muzzle(),target=flak?flakTarget():TANK||k==='gunship'?null:combat.lock&&combat.lock.hp?combat.lock:null,aim=target?unit(sub(flak?flakLead(target,p):contactPoint(target),p)):gunB.f;
  if(k==='stealth')aircraft.revealUntil=clock+1.6;
  raid.shots.push({p,dir:unit(lerpV(gunB.f,aim,.95)),life:1.65,dmg:k==='gunship'?.34:hg?.95:flak?.28:0,flak});raid.heat=Math.min(1,raid.heat+(hg?.13:flak?.008:.066)*HERO().heat);
  raid.gunFlash=clock;raid.next=clock+(hg?.42:flak?.03:.095);if(raid.heat>.99){raid.cool=clock+3;notifyCombat('GUN OVERHEATED');}
@@ -13185,7 +13196,7 @@ function stepWaves(){
 }
 // Where a flying contact will be when a 35 mm round fired from p reaches it (rounds fly straight at 880 m/s).
 function flakLead(e,p){const q=contactPoint(e),v=e.lead||[0,0,0];let at=q;for(let i=0;i<3;i++)at=madv(q,v,length(sub(at,p))/880);return at;}
-function flakTarget(){const e=findCombatLock();return e&&e.hp&&enemyTypes[e.kind]?.air?e:null;}
+function flakTarget(){const e=combat.lock;return e&&e.hp&&enemyTypes[e.kind]?.air?e:null;}
 function raidStep(dt,prev){
  if(!engaged)return;
  if(TANK&&VEH().flak&&dt>0)for(const e of enemies){if(!e.hp||!enemyTypes[e.kind]?.air){e.leadP=null;continue;}const q=contactPoint(e);
@@ -13236,7 +13247,7 @@ function drawRaidModels(){
 function raidFX(){
  const t=clock-raid.gunFlash;
  if(t<.065){if(TANK||HELI||SK()==='gunship')sprite(madv(muzzle(),gunB.f,.9),.9,.7,color('ffe7a0'),1,1);else sprite(madv(muzzle(),body.f,2.9),2.2,1.6,color('ffe7a0'),1,1);}
- for(const s of raid.shots)band(madv(s.p,s.dir,-27),s.p,.42,.85,color('ffcd73'),.2,1);
+ {const gold=color('ffcd73'),green=color('63ff7a');for(const s of raid.shots)band(madv(s.p,s.dir,-27),s.p,.42,.85,s.flak?green:gold,.2,1);}
  for(const s of net.bullets)band(madv(s.p,s.dir,-27),s.p,.42,.85,color('ffcd73'),.2,1);
  const win=clock-raid.win;
  if(win<4)for(let i=0;i<38;i++){const a=i*2.4+win*2,r=7+win*11;sprite(modelPoint([Math.cos(a)*r,Math.sin(a)*r,7-i*.8-win*9],aircraft.p,body),1.5,2.4,color(i%2?'ffcf68':'fff3b8'),1-win/4);}
@@ -13744,8 +13755,7 @@ function armFire(){
  if(k==='sam'){
    const r=free();if(r<0)return true;reload[r]=clock+rl*.8;
    // The seeker takes the aircraft nearest the bore, out to two kilometres.
-   const p=cannonMuzzle();let target=null,best=.5;
-   for(const e of enemies){if(!e.hp||!e.air)continue;const d=sub(contactPoint(e),p),range=length(d);if(range>2200)continue;const off=Math.acos(clamp(dot(unit(d),gunB.f),-1,1));if(off<best&&openSight(p,contactPoint(e))){best=off;target=e;}}
+   const p=cannonMuzzle(),target=combat.lock&&combat.lock.hp&&combat.lock.air?combat.lock:null;
    shots.push(round({p,dir:gunB.f.slice(),target,v:150,dmg:(target?2.6:.8)*dmg}));
    if(!target)notifyCombat('NO AIR LOCK');a.recoil=.4;raid.gunFlash=clock;burstCombat(p,2.4);qaStats.fired++;playShot();say('fire');
  }else if(k==='flame'){a.flameUntil=clock+1.2;}
@@ -14048,7 +14058,7 @@ function fireHowitzer(){
 }
 // Countermeasures (R): flares from aircraft, a smoke screen from tanks and boats. They throw off a player's lock and any guided
 // missile on its way, and take DECOY_TIME to reload. They only fire when there is something to throw off.
-const DECOY_TIME=20;
+const DECOY_TIME=20,DECOY_COVER=5;
 function decoyThreat(){return combat.lockedBy&&combat.lockedBy.until>clock||enemyBolts.some(b=>!b.lost);}
 function decoyFx(p,air){
  if(air)for(let i=0;i<10;i++){const s=i%2?1:-1;motes.push({p:[p[0],p[1]-1,p[2]],v:[s*(5+random()*12),-(3+random()*7),(random()-.5)*22],age:0,life:1.2+random()*.8,r:1.5+random(),kind:'flame',seed:random()*6});}
@@ -14058,7 +14068,7 @@ function decoy(){
  if(!engaged||!raid.hp||battle.over)return;const air=JET||HELI,left=(combat.decoyAt||0)-clock;
  if(left>0){notifyCombat((air?'FLARES':'SMOKE')+' RELOADING  /  '+Math.ceil(left)+' S');return;}
  if(!decoyThreat()){notifyCombat('NO LOCK OR MISSILE TO BREAK');return;}
- combat.decoyAt=clock+DECOY_TIME;combat.decoyUntil=clock+3;combat.lockedBy=null;for(const b of enemyBolts)b.lost=true;
+ combat.decoyAt=clock+DECOY_TIME;combat.decoyUntil=clock+DECOY_COVER;combat.lockedBy=null;for(const b of enemyBolts)b.lost=true;
  if(JET)flares();else decoyFx(aircraft.p,air);
  if(net.on)netSend({t:'cm',id:net.id});
  notifyCombat(air?'FLARES AWAY  /  LOCK BROKEN':'SMOKE SCREEN  /  LOCK BROKEN');try{tone(520,.12,.05,'sawtooth');}catch{}
