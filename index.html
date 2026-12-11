@@ -17091,8 +17091,8 @@ let previewClock=0;
 function previewParts(cls,v,t,look=0){
  if(!KITS[cls]||!KITS[cls][v.id])return null;
  const kit=kitOf(cls,v,look),O=[0,0,0],parts=[[kit.hull,O,IDENT]];
- if(kit.turret){const fr=armorFrames(O,IDENT,0,.5*Math.sin(t*.8),.05,kit.mount,kit.trun);parts.push([kit.turret,fr.tP,fr.tB],[kit.barrel,fr.gP,fr.gB]);}
- if(kit.rotors)for(const r of kit.rotors)parts.push([r.mesh,r.at,r.side?spinSide(IDENT,t*7*r.rate):spinUp(IDENT,t*7*r.rate)]);
+ if(kit.turret){const fr=armorFrames(O,IDENT,0,.5*Math.sin(t*1.1),.05,kit.mount,kit.trun);parts.push([kit.turret,fr.tP,fr.tB],[kit.barrel,fr.gP,fr.gB]);}
+ if(kit.rotors)for(const r of kit.rotors)parts.push([r.mesh,r.at,r.side?spinSide(IDENT,t*7.15*r.rate):spinUp(IDENT,t*7.15*r.rate)]);
  if(kit.park&&KITS.jet.talon)parts.push([KITS.jet.talon.hull,kit.park,IDENT]);
  return parts;
 }
@@ -17103,7 +17103,54 @@ function previewFit(cls,v,parts){
  for(const [mesh,o,B] of parts){const d=mesh.source;if(!d)continue;for(let i=0;i<d.length;i+=9){const p=modelPoint([d[i],d[i+1],d[i+2]],o,B);r=Math.max(r,Math.hypot(p[0],p[2]));lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1]);}}
  return previewFits[key]={r,y:(lo+hi)/2,h:(hi-lo)/2,lo};
 }
-function drawPreview(c,cls,v,t,look=0){
+// The model turns once every PREVIEW_N ticks and its turret and rotors keep step with the turn, so the frames repeat.
+// Each one is drawn once, kept on a sheet for that model, paint and card size, and copied from there afterwards.
+// These canvases are copied between all the time, so they stay in memory instead of on the graphics card: moving them back and forth stalls.
+const PREVIEW_CPU={willReadFrequently:true},PREVIEW_N=134,PREVIEW_TICK=.085,previewSheets=new Map(),previewSpare=document.createElement('canvas');let previewKept=0;
+const previewFrame=t=>((Math.round(t/PREVIEW_TICK)%PREVIEW_N)+PREVIEW_N)%PREVIEW_N;
+function previewSheet(cls,v,look,W,H){
+ if(W*H>30000)return null;
+ const key=cls+v.id+look+'/'+W+'x'+H;let S=previewSheets.get(key);
+ if(S){previewSheets.delete(key);previewSheets.set(key,S);return S;}
+ const cols=Math.max(1,Math.min(PREVIEW_N,Math.floor(2048/W))),sheet=document.createElement('canvas');sheet.width=cols*W;sheet.height=Math.ceil(PREVIEW_N/cols)*H;
+ S={sheet,g:sheet.getContext('2d',PREVIEW_CPU),cols,W,H,got:new Uint8Array(PREVIEW_N),left:PREVIEW_N,px:sheet.width*sheet.height};previewSheets.set(key,S);previewKept+=S.px;
+ // Keep about 40 MB of frames at most: the sheets used longest ago go first.
+ for(const [k,old] of previewSheets){if(previewKept<=1e7||old===S)break;previewSheets.delete(k);previewKept-=old.px;}
+ return S;
+}
+// Draws the card. With draw false it only copies a frame that is already kept, and says whether it could.
+function drawPreview(c,cls,v,t,look=0,draw=true){
+ if(!KITS[cls]||!KITS[cls][v.id])return true;
+ const S=previewSheet(cls,v,look,c.width,c.height),i=previewFrame(t);
+ if(S&&S.got[i]){const g=c.getContext('2d'),x=(i%S.cols)*S.W,y=Math.floor(i/S.cols)*S.H;g.clearRect(0,0,S.W,S.H);g.drawImage(S.sheet,x,y,S.W,S.H,0,0,S.W,S.H);return true;}
+ if(!draw)return false;
+ renderPreview(c,cls,v,i*6.283185307/PREVIEW_N/.55,look);
+ if(S)keepPreview(S,i,c);
+ return true;
+}
+function keepPreview(S,i,c){const x=(i%S.cols)*S.W,y=Math.floor(i/S.cols)*S.H;S.g.clearRect(x,y,S.W,S.H);S.g.drawImage(c,x,y);if(!S.got[i]){S.got[i]=1;S.left--;}}
+// Spend up to ms drawing frames these cards will need next, so they are ready when their turn comes.
+function warmPreviews(list,clock,until){
+ for(let ahead=1;ahead<PREVIEW_N;ahead++){let todo=false;
+  for(const p of list){const v=typeof p.v==='function'?p.v():p.v,look=p.look!==undefined?p.look||0:skinOf(p.cls),c=p.canvas;
+   if(!KITS[p.cls]||!KITS[p.cls][v.id])continue;
+   const S=previewSheet(p.cls,v,look,c.width,c.height);if(!S||!S.left)continue;
+   const i=(previewFrame(clock+p.phase)+ahead)%PREVIEW_N;if(S.got[i])continue;
+   if(performance.now()>until)return;
+   if(previewSpare.width!==S.W||previewSpare.height!==S.H){previewSpare.width=S.W;previewSpare.height=S.H;}
+   previewSpare.getContext('2d',PREVIEW_CPU);renderPreview(previewSpare,p.cls,v,i*6.283185307/PREVIEW_N/.55,look);keepPreview(S,i,previewSpare);todo=true;}
+  if(!todo&&ahead>8){let any=false;for(const p of list){const v=typeof p.v==='function'?p.v():p.v,S=KITS[p.cls]&&KITS[p.cls][v.id]?previewSheet(p.cls,v,p.look!==undefined?p.look||0:skinOf(p.cls),p.canvas.width,p.canvas.height):null;if(S&&S.left)any=true;}if(!any)return;}
+ }
+}
+// One tick of a set of cards: copy the frames that are kept, draw the missing ones while the time lasts (taking turns, so none is left behind), then draw ahead.
+let previewTurn=0;
+function showPreviews(list,clock,budget=9){
+ const t0=performance.now(),late=[];
+ for(const p of list){const v=typeof p.v==='function'?p.v():p.v,look=p.look!==undefined?p.look||0:skinOf(p.cls);if(!drawPreview(p.canvas,p.cls,v,clock+p.phase,look,false))late.push([p,v,look]);}
+ for(let k=0;k<late.length;k++){const [p,v,look]=late[(k+previewTurn)%late.length];drawPreview(p.canvas,p.cls,v,clock+p.phase,look);if(performance.now()-t0>budget){previewTurn++;return;}}
+ warmPreviews(list,clock,t0+budget);
+}
+function renderPreview(c,cls,v,t,look=0){
  const parts=previewParts(cls,v,t,look);if(!parts)return;
  const W=c.width,H=c.height,fit=previewFit(cls,v,parts),tilt=cls==='jet'?.62:.4,ct=Math.cos(tilt),st=Math.sin(tilt),yaw=t*.55,cy=Math.cos(yaw),sy=Math.sin(yaw);
  const k=Math.min(W*.47/fit.r,H*.46/(fit.h*ct+fit.r*st)),cx=W/2,mid=H*.52,tris=[];
@@ -17122,10 +17169,10 @@ function drawPreview(c,cls,v,t,look=0){
  }
  tris.sort((a,b)=>a[0]-b[0]);
  for(const s of [previewPad,previewInk])if(s.width!==W||s.height!==H){s.width=W;s.height=H;}
- const g=previewPad.getContext('2d');g.clearRect(0,0,W,H);g.lineWidth=.6;g.lineJoin='round';
+ const g=previewPad.getContext('2d',PREVIEW_CPU);g.clearRect(0,0,W,H);g.lineWidth=.6;g.lineJoin='round';
  for(const [,p,col] of tris){g.fillStyle=g.strokeStyle=col;g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(p[2],p[3]);g.lineTo(p[4],p[5]);g.closePath();g.fill();g.stroke();}
  // The dark outline is the model's own silhouette, nudged a pixel each way.
- const ink=previewInk.getContext('2d');ink.globalCompositeOperation='source-over';ink.clearRect(0,0,W,H);ink.drawImage(previewPad,0,0);ink.globalCompositeOperation='source-in';ink.fillStyle='#1b1a24';ink.fillRect(0,0,W,H);
+ const ink=previewInk.getContext('2d',PREVIEW_CPU);ink.globalCompositeOperation='source-over';ink.clearRect(0,0,W,H);ink.drawImage(previewPad,0,0);ink.globalCompositeOperation='source-in';ink.fillStyle='#1b1a24';ink.fillRect(0,0,W,H);
  const out=c.getContext('2d');out.clearRect(0,0,W,H);
  const air=cls==='jet'||cls==='heli',floor=mid+(fit.y-fit.lo)*ct*k+(air?H*.1:0);
  out.fillStyle=air?'#1b1a2438':'#1b1a2470';out.beginPath();out.ellipse(cx,Math.min(H-2,floor),fit.r*k*(air?.7:.95),Math.max(1.5,fit.r*k*st*(air?.5:.8)),0,0,7);out.fill();
@@ -17135,7 +17182,7 @@ function drawPreview(c,cls,v,t,look=0){
 function tickPreviews(){
  if(engaged||document.hidden)return;
  previewClock+=.085;
- for(const p of previews)if(p.canvas.isConnected)drawPreview(p.canvas,p.cls,p.v(),previewClock+p.phase,skinOf(p.cls));
+ showPreviews(previews.filter(p=>p.canvas.isConnected&&p.canvas.offsetParent),previewClock);
 }
 setInterval(tickPreviews,85);
 const SECRET_TAGS={vtol:['HOVER','MISSILES'],mlrs:['12 ROCKETS','NUKE'],stealth:['CLOAK','BLINK DASH'],carrier:['NAVAL JET','AIR COVER'],gunship:['ORBIT','105 + 25 MM']};
@@ -17202,7 +17249,7 @@ function buildArmory(){
 function openArmory(){releaseAll();buildArmory();$('armory').hidden=false;$('closeArms').focus();}
 function closeArmory(){$('armory').hidden=true;last=null;world.focus();}
 $('armsBtn').onclick=openArmory;$('closeArms').onclick=closeArmory;
-setInterval(()=>{if($('armory').hidden||document.hidden)return;previewClock+=.085;for(const p of armViews)drawPreview(p.canvas,p.cls,p.v,previewClock+p.phase,p.look||0);},85);
+setInterval(()=>{if($('armory').hidden||document.hidden)return;previewClock+=.085;showPreviews(armViews.map(p=>({...p,look:p.look||0})),previewClock);},85);
 // Skins in the hangar: one row per class, the model turning in whatever it wears.
 const CLASS_NAME={tank:'TANKS',jet:'JETS',heli:'HELICOPTERS',boat:'BOATS'};
 function setSkin(cls,key){if(key)skinPick[cls]=key;else delete skinPick[cls];saveSkins();buildArmory();updateInfo();}
