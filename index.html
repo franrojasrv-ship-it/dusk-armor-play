@@ -7600,29 +7600,174 @@ function recolor(mesh,fn){
  m.data=data;return m.finish();
 }
 // ===== Skins: one for each map and vehicle class, won by felling the giant there on patrol =====
-// A skin is a two-colour ramp over the model's own shading, plus bands painted across it (ax: 0 width, 1 height, 2 length; at: a slice of the model, 0 to 1).
-const SKIN_W=[.96,.96,.94],SKIN_K=[.07,.07,.09],SKIN_Y=[1,.82,.1],eliteSkin=ax=>({name:'ELITE',ramp:[[.04,.04,.05],[.21,.21,.24]],bands:[{ax,at:[.46,.54],ink:SKIN_Y}]});
+// A skin is a two-colour ramp over the model's own shading plus a livery: paint(q) answers the ink at a point of the model, or nothing for the base coat.
+// q: x y z as the model was built (z towards the nose), cx cy cz from its centre, u v w the same as 0 to 1 (across, up, tail to nose), sx sy sz its size, L the longest of them,
+// nx ny nz the facing, f the face (0 top or bottom, 1 flank, 2 front or back), m which flank (so lettering reads the same on both), part (hull, turret, barrel).
+const SKIN_W=[.96,.96,.94],SKIN_K=[.07,.07,.09],SKIN_Y=[1,.82,.1],SKIN_BL=[.02,.24,.74],SKIN_GD=[.98,.74,.16],SKIN_BR=[.36,.2,.08],SKIN_RD=[.82,.1,.1];
+const fr=x=>x-Math.floor(x);
+const skinNoise=(x,y,s=0)=>{const i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j,ex=fx*fx*(3-2*fx),ey=fy*fy*(3-2*fy),a=hash(i,j,s),b=hash(i+1,j,s),c=hash(i,j+1,s),d=hash(i+1,j+1,s);return a+(b-a)*ex+(c-a)*ey+(a-b-c+d)*ex*ey;};
+// The gap between the nearest and the second nearest of a scatter of seeds: small along the walls of the cells.
+const skinCell=(x,y,s=0)=>{const i=Math.floor(x),j=Math.floor(y);let f1=9,f2=9;
+ for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++){const r=Math.hypot(i+di+hash(i+di,j+dj,s)-x,j+dj+hash(i+di,j+dj,s+7)-y);if(r<f1){f2=f1;f1=r;}else if(r<f2)f2=r;}
+ return f2-f1;};
+const segNear=(px,py,ax,ay,bx,by)=>{const vx=bx-ax,vy=by-ay,t=Math.max(0,Math.min(1,((px-ax)*vx+(py-ay)*vy)/(vx*vx+vy*vy||1)));return Math.hypot(px-ax-vx*t,py-ay-vy*t);};
+const triUp=(x,y,r)=>y>-r/2&&1.7320508*Math.abs(x)+y<r;
+// Two outlined triangles, one on its point.
+const hexagram=(x,y,r)=>(triUp(x,y,r)&&!triUp(x,y,r*.55))||(triUp(x,-y,r)&&!triUp(x,-y,r*.55));
+const star5=(x,y,r)=>{const s=1.2566371,h=s/2,k=.4;let a=Math.atan2(x,y);a=((a%s)+s)%s;const p=Math.min(a,s-a);return Math.hypot(x,y)<r*k*Math.sin(h)/(Math.cos(p)*k*Math.sin(h)-Math.sin(p)*(k*Math.cos(h)-1));};
+// How far inside its honeycomb cell a point sits: 0 on the wall. Cells are 1 wide.
+const hexEdge=(x,y)=>{const R=1.7320508,md=(v,k)=>((v%k)+k)%k,ax=md(x,1)-.5,ay=md(y,R)-R/2,bx=md(x-.5,1)-.5,by=md(y-R/2,R)-R/2,near=ax*ax+ay*ay<bx*bx+by*by,gx=Math.abs(near?ax:bx),gy=Math.abs(near?ay:by);return .5-Math.max(gx,gx*.5+gy*R/2);};
+// Strokes in a unit box. The runes are plain staves from the old northern rows.
+const GLYPH={f:[[.3,0,.3,1],[.3,.5,.75,.75],[.3,.75,.75,1]],u:[[.25,0,.25,1],[.25,1,.75,.6],[.75,.6,.75,0]],th:[[.3,0,.3,1],[.3,.78,.72,.52],[.72,.52,.3,.26]],r:[[.3,0,.3,1],[.3,1,.7,.76],[.7,.76,.3,.52],[.3,.52,.72,0]],
+ k:[[.7,1,.3,.5],[.3,.5,.7,0]],g:[[.2,0,.8,1],[.2,1,.8,0]],h:[[.25,0,.25,1],[.75,0,.75,1],[.25,.66,.75,.34]],i:[[.5,0,.5,1]],m:[[.2,0,.2,1],[.8,0,.8,1],[.2,1,.8,.5],[.8,1,.2,.5]],ng:[[.5,1,.82,.5],[.82,.5,.5,0],[.5,0,.18,.5],[.18,.5,.5,1]],
+ N:[[.2,0,.2,1],[.2,1,.8,0],[.8,0,.8,1]]};
+const RUNES=['f','u','th','r','k','g','h','i','m','ng'].map(k=>GLYPH[k]);
+const glyphHit=(G,fx,fy,w,h,t)=>{if(fx<-.3||fx>1.3||fy<-.3||fy>1.3)return false;for(const s of G)if(segNear(fx*w,fy*h,s[0]*w,s[1]*h,s[2]*w,s[3]*h)<t)return true;return false;};
+// A line of runes along a, standing h tall from b = 0.
+const runeRow=(a,b,cell,h,t,seed)=>{const i=Math.floor(a/cell);return glyphHit(RUNES[Math.floor(hash(i,seed,3)*RUNES.length)%RUNES.length],(fr(a/cell)-.15)/.7,b/h,cell*.7,h,t);};
+const SUNSET=[[.3,.1,.42],[.52,.13,.42],[.76,.18,.36],[.94,.32,.26],[1,.52,.2],[1,.74,.26]],SKIN_TEAK=[.6,.4,.2],SKIN_NAVY=[.05,.09,.22],SKIN_LAVA=[1,.4,.05],SKIN_HOT=[1,.82,.3],SKIN_MUD=[.24,.19,.09],SKIN_SKY=[.56,.68,.8],SKIN_CORAL=[1,.45,.4],SKIN_TEAL=[.02,.42,.46],SKIN_SLATE=[.5,.56,.64],SKIN_PLUM=[.3,.1,.4],SKIN_DEEP=[.5,.33,.05],SKIN_SHINE=[1,.96,.7],SKIN_AZ=[.12,.38,.72];
+const elitePaint=q=>{const K=q.L;
+ if(q.part==='barrel')return (q.w>.7&&q.w<.78)||(q.w>.3&&q.w<.34)?SKIN_GD:null;
+ if(q.w>.95||q.w<.025)return SKIN_GD;
+ if(q.w>.5&&q.w<.525)return SKIN_GD;
+ if(q.w>.545&&q.w<.555)return SKIN_GD;
+ if(q.f===1&&q.v>.9)return SKIN_GD;
+ const c=K*.085,fade=q.w<.5?Math.min(1,.35+q.w*2.2):Math.max(0,1-(q.w-.555)*6);
+ return fade>0&&hexEdge(q.a/c,q.b/c)<.1*fade?SKIN_GD:null;};
+const goldPaint=q=>{const K=q.L,p=K*.11,a=q.a/p,b=q.b/p;
+ if(q.part==='barrel')return fr(q.w*6)<.14?SKIN_DEEP:null;
+ if((q.w>.48&&q.w<.5)||(q.w>.53&&q.w<.55))return SKIN_SHINE;
+ if(Math.abs(fr(a+b)-.5)<.06||Math.abs(fr(a-b)-.5)<.06)return SKIN_DEEP;
+ const s=fr(a+b),d=fr(a-b);return Math.hypot(Math.min(s,1-s),Math.min(d,1-d))<.15?SKIN_SHINE:null;};
 const SKINS={
- 'dusk.tank':{name:'ISRAEL',ramp:[[.6,.64,.7],[1,1,1]],bands:[{ax:1,at:[.2,.32],ink:[.02,.24,.74]},{ax:1,at:[.68,.8],ink:[.02,.24,.74]}]},
- 'dusk.jet':{name:'DWARF',ramp:[[.1,.24,.5],[.32,.52,.88]],bands:[{ax:2,at:[.86,1],ink:[.82,.1,.1]},{ax:2,at:[.72,.86],ink:SKIN_W},{ax:2,at:[.3,.36],ink:[.45,.26,.1]}]},
- 'dusk.boat':{name:'SUMMER',ramp:[[.04,.48,.54],[.5,.95,.9]],bands:[{ax:2,at:[.28,.38],ink:[1,.85,.2]},{ax:2,at:[.6,.7],ink:[1,.45,.4]}]},
- 'dusk.heli':{name:'NEBRIJA',ramp:[[.5,.02,.08],[.92,.1,.18]],bands:[{ax:2,at:[.4,.55],ink:SKIN_W}]},
- 'normandy.tank':{name:'D-DAY OLIVE',ramp:[[.15,.19,.09],[.46,.5,.28]],bands:[{ax:2,at:[.46,.54],ink:SKIN_W}]},
- 'normandy.jet':{name:'INVASION STRIPES',ramp:[[.3,.33,.36],[.76,.78,.8]],bands:[{ax:0,at:[.14,.19],ink:SKIN_W},{ax:0,at:[.19,.24],ink:SKIN_K},{ax:0,at:[.24,.29],ink:SKIN_W},{ax:0,at:[.71,.76],ink:SKIN_W},{ax:0,at:[.76,.81],ink:SKIN_K},{ax:0,at:[.81,.86],ink:SKIN_W}]},
- 'normandy.boat':{name:'DAZZLE',ramp:[[.36,.4,.45],[.86,.88,.9]],bands:[{ax:2,at:[.14,.25],ink:[.08,.1,.16]},{ax:2,at:[.44,.52],ink:[.08,.1,.16]},{ax:2,at:[.7,.82],ink:[.08,.1,.16]}]},
- 'normandy.heli':{name:'RESCUE',ramp:[[.68,.28,.02],[1,.56,.1]],bands:[{ax:2,at:[.3,.42],ink:SKIN_W}]},
- 'iwo.tank':{name:'VOLCANO',ramp:[[.08,.07,.07],[.31,.27,.26]],bands:[{ax:1,at:[0,.14],ink:[1,.4,.05]}]},
- 'iwo.jet':{name:'PACIFIC',ramp:[[.04,.1,.26],[.2,.36,.62]],bands:[{ax:2,at:[.2,.26],ink:SKIN_W},{ax:2,at:[.93,1],ink:SKIN_Y}]},
- 'iwo.boat':{name:'CORAL',ramp:[[.72,.24,.3],[1,.62,.56]],bands:[{ax:1,at:[.58,.7],ink:SKIN_W}]},
- 'iwo.heli':{name:'TIGER',ramp:[[.74,.37,.03],[1,.63,.15]],bands:[[.1,.16],[.28,.34],[.46,.52],[.64,.7],[.82,.88]].map(at=>({ax:2,at,ink:SKIN_K}))},
- 'city.tank':eliteSkin(1),'city.jet':eliteSkin(0),'city.boat':eliteSkin(1),'city.heli':eliteSkin(1),
- 'stjames.tank':{name:'CARIBBEAN',ramp:[[.02,.42,.46],[.36,.9,.86]],bands:[{ax:2,at:[.44,.56],ink:SKIN_W}]},
- 'stjames.jet':{name:'TEMPLE',ramp:[[.62,.64,.66],[1,1,.98]],bands:[[.1,.2],[.3,.4],[.5,.6],[.7,.8]].map(at=>({ax:2,at,ink:[.12,.38,.72]})).concat([{ax:2,at:[.92,1],ink:SKIN_Y}])},
- 'stjames.boat':{name:'YACHT',ramp:[[.66,.66,.64],[1,1,.98]],bands:[{ax:1,at:[.3,.38],ink:SKIN_Y}]},
- 'stjames.heli':{name:'SUNSET',ramp:[[.7,.2,.3],[1,.66,.3]],bands:[{ax:2,at:[.34,.44],ink:[.3,.1,.4]}]}
+ // White with the two blue lines of the flag and its star.
+ 'dusk.tank':{name:'ISRAEL',ramp:[[.6,.64,.7],[1,1,1]],paint:q=>{
+  if(q.part==='barrel')return (q.w>.52&&q.w<.6)||(q.w>.66&&q.w<.74)?SKIN_BL:null;
+  if(q.part==='turret'){if(q.f===0&&q.ny>0)return hexagram(q.cx,q.cz,Math.min(q.sx,q.sz)*.3)?SKIN_BL:null;
+   return q.f!==0&&((q.v>.18&&q.v<.3)||(q.v>.7&&q.v<.82))?SKIN_BL:null;}
+  if(q.f===1){if(hexagram(q.cz,q.cy,Math.min(q.sy*.3,q.sz*.2)))return SKIN_BL;return (q.v>.06&&q.v<.17)||(q.v>.83&&q.v<.94)?SKIN_BL:null;}
+  if(q.f===0&&q.ny>0){if(q.w>.7&&hexagram(q.cx,q.cz-q.sz*.36,q.sx*.16))return SKIN_BL;return (q.u>.08&&q.u<.17)||(q.u>.83&&q.u<.92)?SKIN_BL:null;}
+  return q.f===2&&((q.v>.18&&q.v<.3)||(q.v>.7&&q.v<.82))?SKIN_BL:null;}},
+ // Forge blue with black iron, brown leather straps and gold runes down the spine, the flanks and the fins.
+ 'dusk.jet':{name:'DWARF',ramp:[[.1,.24,.5],[.32,.52,.88]],paint:q=>{const K=q.L,e=Math.abs(q.u-.5),t=K*.0085;
+  if(q.w>.93)return SKIN_K;if(q.w>.9)return SKIN_GD;if(q.w>.875)return SKIN_K;
+  if(q.w<.03)return SKIN_K;
+  if(e>.455)return SKIN_K;if(e>.43)return SKIN_GD;if(e>.39)return SKIN_BR;
+  if((q.w>.3&&q.w<.31)||(q.w>.34&&q.w<.35)||(q.w>.64&&q.w<.648)||(q.w>.672&&q.w<.68))return SKIN_K;
+  if((q.w>=.31&&q.w<=.34)||(q.w>=.648&&q.w<=.672))return fr(q.a/(K*.03))<.3&&fr(q.b/(K*.03))<.3?SKIN_GD:SKIN_BR;
+  if(q.f===0){const h=K*.05,b=Math.abs(q.x)-K*.05;if(q.w>.36&&q.w<.63&&b>-h*.1&&b<h*1.1&&runeRow(q.z,b,K*.043,h,t,q.ny>0?1:2))return SKIN_GD;
+   const b2=Math.abs(q.x)-K*.16;if(q.w>.36&&q.w<.5&&e<.36&&b2>-h*.1&&b2<h*1.1&&runeRow(q.z,b2,K*.043,h,t,5))return SKIN_K;}
+  if(q.f===1){const h=K*.04,b=q.y+h*.5;if(q.w>.68&&q.w<.86&&b>-h*.1&&b<h*1.1&&runeRow(q.z*q.m,b,K*.036,h,t,3))return SKIN_GD;
+   const h2=K*.055,b3=q.y-K*.07;if(q.w<.3&&b3>-h2*.1&&b3<h2*1.1&&runeRow(q.z*q.m,b3,K*.048,h2,t,4))return SKIN_GD;}
+  return null;}},
+ // Lagoon teal: a sun on the foredeck, a wave and a coral line down the sides.
+ 'dusk.boat':{name:'SUMMER',ramp:[[.04,.48,.54],[.5,.95,.9]],paint:q=>{const K=q.L;
+  if(q.part==='barrel')return q.w>.8?SKIN_Y:null;
+  if(q.part==='turret')return q.f===0?SKIN_Y:q.v>.4&&q.v<.6?SKIN_CORAL:null;
+  if(q.f===0&&q.ny>0){const dx=q.cx,dz=q.cz-q.sz*.2,r=Math.hypot(dx,dz);if(r<K*.045)return SKIN_Y;if(r<K*.06)return SKIN_CORAL;
+   if(r<K*.2&&fr(Math.atan2(dx,dz)/Math.PI*7)<.5&&r>K*.075)return SKIN_Y;return q.u<.06||q.u>.94?SKIN_W:null;}
+  if(q.f!==0){const t=q.sy*.05,y1=q.sy*(.62+.07*Math.sin(q.a/K*38)),y2=q.sy*(.4+.07*Math.sin(q.a/K*38+1.6)),y=q.v*q.sy;
+   if(Math.abs(y-y1)<t)return SKIN_W;if(Math.abs(y-y2)<t)return SKIN_Y;return q.v<.16?SKIN_CORAL:null;}
+  return null;}},
+ // University red: a white sash edged in black, the N on the nose, chevrons down the boom.
+ 'dusk.heli':{name:'NEBRIJA',ramp:[[.5,.02,.08],[.92,.1,.18]],paint:q=>{const K=q.L;
+  if(q.w<.04)return SKIN_K;if(q.w<.07)return SKIN_W;
+  if(q.f===1){const h=K*.07;
+   if(glyphHit(GLYPH.N,(q.cz-q.sz*.3)*q.m/(h*.8)+.5,(q.cy+h*.75)/h,h*.8,h,K*.011))return SKIN_W;}
+  if(q.f!==0||q.ny>0){const s=(q.cz+q.cy*.9)/K;if(s>-.02&&s<.07)return SKIN_W;if((s>-.04&&s<-.02)||(s>.07&&s<.09))return SKIN_K;}
+  if(q.w<.34&&q.w>.09){const c=fr((q.cz/K+Math.abs(q.f===0?q.cx:q.cy)/K*1.2)*9);if(c<.22)return SKIN_W;}
+  return q.w>.96?SKIN_K:null;}},
+ // Olive drab with mud, the white star in its ring and the white recognition band.
+ 'normandy.tank':{name:'D-DAY OLIVE',ramp:[[.15,.19,.09],[.46,.5,.28]],paint:q=>{
+  if(q.part==='barrel')return q.w>.82&&q.w<.9?SKIN_W:null;
+  const ring=(x,y,r)=>{const d=Math.hypot(x,y);return (d<r*1.3&&d>r*1.08)||star5(x,y,r);};
+  if(q.part==='turret'){if(q.f===0&&q.ny>0&&ring(q.cx,q.cz,Math.min(q.sx,q.sz)*.26))return SKIN_W;if(q.f!==0&&q.v>.42&&q.v<.58)return SKIN_W;}
+  else{if(q.f===1&&star5(q.cz-q.sz*.12,q.cy+q.sy*.12,Math.min(q.sy*.3,q.sz*.14)))return SKIN_W;
+   if(q.f===0&&q.ny>0&&q.w>.7&&ring(q.cx,q.cz-q.sz*.36,q.sx*.12))return SKIN_W;
+   if(q.f===1&&q.w<.16&&q.v>.5&&fr(q.cz/q.sz*18)<.5)return SKIN_W;}
+  return skinNoise(q.a/q.L*7,q.b/q.L*7,4)+.3*skinNoise(q.a/q.L*19,q.b/q.L*19,5)>.78?SKIN_MUD:null;}},
+ // Five recognition stripes round each wing and the fuselage, a chequered nose, a red tail.
+ 'normandy.jet':{name:'INVASION STRIPES',ramp:[[.3,.33,.36],[.76,.78,.8]],paint:q=>{const K=q.L,e=Math.abs(q.u-.5);
+  if(q.w>.9)return (Math.floor(q.w*60)+Math.floor(Math.atan2(q.cx,q.cy)/Math.PI*4+8))%2?SKIN_K:SKIN_Y;
+  if(q.w>.885)return SKIN_K;if(q.w<.05)return SKIN_RD;if(q.w<.065)return SKIN_W;
+  if(e>.2&&e<.38)return Math.floor((e-.2)/.036)%2?SKIN_K:SKIN_W;
+  if(e<.12&&q.w>.26&&q.w<.4)return Math.floor((q.w-.26)/.028)%2?SKIN_K:SKIN_W;
+  if(q.f===1&&q.w>.6&&q.w<.8){const r=K*.028,x=q.cz-q.sz*.2,y=q.y;if(star5(x*q.m,y,r))return SKIN_W;const d=Math.hypot(x,y);if(d<r*1.25)return SKIN_BL;if(d<r*1.45)return SKIN_W;}
+  return e>.46?SKIN_Y:null;}},
+ // Razzle-dazzle: every stretch of the hull striped at its own slant in black, white and slate.
+ 'normandy.boat':{name:'DAZZLE',ramp:[[.36,.4,.45],[.86,.88,.9]],paint:q=>{const K=q.L;
+  if(q.part==='barrel')return fr(q.w*4)<.5?SKIN_K:null;
+  const zone=Math.floor(q.w*6+.25*Math.sin(q.v*5)),ang=(hash(zone,3,1)-.5)*2.4,wd=K*(.025+.03*hash(zone,5,1)),s=Math.floor((q.a*Math.cos(ang)+q.b*Math.sin(ang))/wd),k=((s%4)+4)%4;
+  return k===0?SKIN_K:k===2?(hash(zone,9,1)<.5?SKIN_SLATE:SKIN_K):k===3&&hash(zone,2,1)<.4?SKIN_W:null;}},
+ // Rescue orange: white band and belly, hazard stripes on the tail, a blue cross on the door.
+ 'normandy.heli':{name:'RESCUE',ramp:[[.68,.28,.02],[1,.56,.1]],paint:q=>{const K=q.L;
+  if(q.w>.95)return SKIN_K;
+  if(q.w<.2)return fr((q.cz+q.cy)/K*14)<.5?SKIN_K:SKIN_Y;
+  if(q.w<.215)return SKIN_K;
+  if(q.f===1&&q.w>.5&&q.w<.75){const r=K*.035,x=q.cz-q.sz*.12,y=q.y;if((Math.abs(x)<r*.32&&Math.abs(y)<r)||(Math.abs(y)<r*.32&&Math.abs(x)<r))return SKIN_BL;if(Math.hypot(x,y)<r*1.5)return SKIN_W;}
+  if(q.w>.3&&q.w<.42)return SKIN_W;if((q.w>.285&&q.w<.3)||(q.w>.42&&q.w<.435))return SKIN_K;
+  return q.ny<-.55?SKIN_W:null;}},
+ // Black basalt split by lava, hotter towards the tracks.
+ 'iwo.tank':{name:'VOLCANO',ramp:[[.08,.07,.07],[.31,.27,.26]],paint:q=>{const K=q.L,f=5.5/K;
+  if(q.part==='barrel'){if(q.w>.9)return SKIN_HOT;if(q.w>.8)return SKIN_LAVA;}
+  const n=skinNoise(q.a*f,q.b*f,2)+.5*skinNoise(q.a*f*2.3,q.b*f*2.3,3),e=Math.abs(n-.75),heat=q.part==='hull'?1.5-q.v:.8;
+  if(e<.02*heat)return SKIN_HOT;if(e<.055*heat)return SKIN_LAVA;
+  return q.part==='hull'&&q.f!==0&&q.v<.1?SKIN_LAVA:null;}},
+ // Sea blue over a pale belly: white stars, yellow tips and a row of teeth under the nose.
+ 'iwo.jet':{name:'PACIFIC',ramp:[[.04,.1,.26],[.2,.36,.62]],paint:q=>{const K=q.L,e=Math.abs(q.u-.5);
+  if(q.w>.95)return SKIN_Y;
+  if(q.f===1&&q.w>.76&&q.w<.95&&q.y<K*.012){const t=fr(q.z/(K*.022)),top=K*.012-Math.abs(t-.5)*K*.05;return q.y>top-K*.026&&q.y<top?SKIN_W:q.y>-K*.045?SKIN_RD:null;}
+  if(e>.46)return SKIN_Y;if(e>.445)return SKIN_K;
+  if(q.w<.04)return SKIN_Y;
+  if(q.f===0){const r=K*.05,x=Math.abs(q.cx)-q.sx*.27,z=q.cz+q.sz*.06;if(star5(x,q.ny>0?z:-z,r))return SKIN_W;const d=Math.hypot(x,z);if(d<r*1.2)return SKIN_NAVY;if(d<r*1.36)return SKIN_W;}
+  if(q.f===1&&q.w>.5&&q.w<.74){const r=K*.026,x=q.cz-q.sz*.12,y=q.y;if(star5(x*q.m,y,r))return SKIN_W;if(Math.hypot(x,y)<r*1.3)return SKIN_NAVY;}
+  if(q.w>.2&&q.w<.215)return SKIN_W;
+  return q.ny<-.55?SKIN_SKY:null;}},
+ // Reef pink netted with white coral over a teal waterline.
+ 'iwo.boat':{name:'CORAL',ramp:[[.72,.24,.3],[1,.62,.56]],paint:q=>{const K=q.L,c=K*.05;
+  if(q.part==='barrel')return q.w>.75?SKIN_W:null;
+  if(q.part==='hull'&&q.f!==0&&q.v<.2)return q.v>.17?SKIN_W:SKIN_TEAL;
+  const g=skinCell(q.a/c,q.b/c,6);if(g<.09)return SKIN_W;
+  return g>.62&&skinCell(q.a/c*2.2,q.b/c*2.2,8)<.12?SKIN_TEAL:null;}},
+ // Tiger: black stripes that thin towards a white belly.
+ 'iwo.heli':{name:'TIGER',ramp:[[.74,.37,.03],[1,.63,.15]],paint:q=>{
+  if(q.w>.955)return SKIN_K;if(q.ny<-.55)return SKIN_W;
+  const c=q.f===0?Math.abs(q.u-.5)*.5:1-q.v,s=q.w*10+.3*Math.sin(c*6+q.w*31)+c*.7,i=Math.floor(s),wd=(.17+.2*hash(i,5,1))*(1-c*.9);
+  if(Math.abs(fr(s)-.5)<wd)return SKIN_K;
+  return q.f!==0&&q.v<.22?SKIN_W:null;}},
+ // Black with a gold honeycomb fading forward of a gold band.
+ 'city.tank':{name:'ELITE',ramp:[[.04,.04,.05],[.21,.21,.24]],paint:elitePaint},'city.jet':{name:'ELITE',ramp:[[.04,.04,.05],[.21,.21,.24]],paint:elitePaint},
+ 'city.boat':{name:'ELITE',ramp:[[.04,.04,.05],[.21,.21,.24]],paint:elitePaint},'city.heli':{name:'ELITE',ramp:[[.04,.04,.05],[.21,.21,.24]],paint:elitePaint},
+ // Turquoise: breaking waves on the flanks, a sun on the turret, a coral skirt.
+ 'stjames.tank':{name:'CARIBBEAN',ramp:[[.02,.42,.46],[.36,.9,.86]],paint:q=>{const K=q.L;
+  if(q.part==='barrel')return (q.w>.6&&q.w<.68)?SKIN_Y:(q.w>.72&&q.w<.76)?SKIN_W:null;
+  if(q.part==='turret'){if(q.f===0&&q.ny>0){const r=Math.hypot(q.cx,q.cz),R=Math.min(q.sx,q.sz);if(r<R*.16)return SKIN_Y;if(r<R*.38&&r>R*.21&&fr(Math.atan2(q.cx,q.cz)/Math.PI*6)<.5)return SKIN_Y;}
+   return q.f!==0&&q.v>.38&&q.v<.52?SKIN_W:null;}
+  if(q.f!==0){const y=q.v*q.sy,t=q.sy*.045,k=30/K;if(Math.abs(y-q.sy*(.74+.08*Math.sin(q.a*k)))<t)return SKIN_W;if(Math.abs(y-q.sy*(.52+.08*Math.sin(q.a*k+2)))<t)return SKIN_Y;return q.v<.22?(q.v>.18?SKIN_W:SKIN_CORAL):null;}
+  return q.ny>0&&(q.u<.1||q.u>.9)?SKIN_CORAL:null;}},
+ // Marble white: blue chevrons on the wings, a blue spine, a chain of gold lozenges and a gilded nose.
+ 'stjames.jet':{name:'TEMPLE',ramp:[[.62,.64,.66],[1,1,.98]],paint:q=>{const K=q.L,e=Math.abs(q.u-.5),INK=SKIN_AZ;
+  if(q.w>.92)return SKIN_GD;if(q.w>.905)return INK;if(q.w<.06)return INK;if(q.w<.075)return SKIN_GD;
+  if(e>.46)return SKIN_GD;
+  if(e>.16){const c=fr((q.cz/K+e*.55)*11);if(c<.3)return INK;if(c<.36)return SKIN_GD;return null;}
+  if(q.f===0&&e<.022)return INK;
+  if(q.f===1&&q.w>.3&&q.w<.86){const p=K*.05,h=K*.016,d=Math.abs(fr(q.z/p)-.5)*2+Math.abs(q.y)/h;if(d<.62)return SKIN_GD;if(d<1)return INK;}
+  return null;}},
+ // Yacht white over a navy hull, a gold cove line and a planked teak deck.
+ 'stjames.boat':{name:'YACHT',ramp:[[.66,.66,.64],[1,1,.98]],paint:q=>{const K=q.L,p=Math.max(.22,K*.022);
+  if(q.part==='barrel')return q.w>.86?SKIN_GD:null;
+  if(q.part==='turret')return q.f!==0&&q.v<.2?SKIN_NAVY:q.f!==0&&q.v<.27?SKIN_GD:null;
+  if(q.f===0&&q.ny>0)return q.u<.05||q.u>.95?SKIN_GD:fr(q.x/p)<.16||(fr(q.z/(p*5)+hash(Math.floor(q.x/p),1,2))<.04)?SKIN_BR:SKIN_TEAK;
+  if(q.f!==0){if(q.v<.3)return SKIN_NAVY;if(q.v<.35)return SKIN_GD;if(q.v>.56&&q.v<.59)return SKIN_NAVY;}
+  return null;}},
+ // Dusk running from plum at the tail to gold at the nose, a setting sun on the flank.
+ 'stjames.heli':{name:'SUNSET',ramp:[[.7,.2,.3],[1,.66,.3]],paint:q=>{const K=q.L;
+  if(q.f===1){const r=K*.075,x=q.cz-q.sz*.12,y=q.cy+r*.55,d=Math.hypot(x,y);if(d<r&&!(y<r*.3&&fr(y/r*3.2)<.34*(1.2-y/r)))return SKIN_Y;}
+  if(q.f!==0&&q.v<.3&&fr(q.v*16)<.45)return SKIN_PLUM;
+  return SUNSET[Math.max(0,Math.min(5,Math.floor(q.w*6+.35*Math.sin(q.v*4))))];}}
 };
-// Gold: for the class that has felled the giant on every map.
-for(const cls of ['tank','jet','heli','boat'])SKINS['gold.'+cls]={name:'GOLD',ramp:[[.46,.31,.04],[1,.88,.34]],bands:[]};
+// Gold: for the class that has felled the giant on every map. Engraved with a lozenge lattice.
+for(const cls of ['tank','jet','heli','boat'])SKINS['gold.'+cls]={name:'GOLD',ramp:[[.46,.31,.04],[1,.88,.34]],paint:goldPaint};
 const SKIN_MAPS=['dusk','normandy','iwo','city','stjames'],skinWins=cls=>SKIN_MAPS.filter(m=>skinOwned[m+'.'+cls]).length;
 const skinHas=key=>!!key&&(key.startsWith('gold.')?skinWins(key.slice(5))===SKIN_MAPS.length:!!skinOwned[key]);
 const skinOwned={},skinPick={};
@@ -7631,29 +7776,34 @@ function saveSkins(){try{localStorage.setItem('dusk.skins',JSON.stringify(skinOw
 // The look the player's own vehicle wears: a skin key, or 0 for the standard paint.
 function skinOf(cls){const s=skinPick[cls];return s&&skinHas(s)&&SKINS[s]?s:0;}
 function skinLook(){return skinOf(playerClass());}
-function skinMesh(mesh,S){
+function skinMesh(mesh,S,part='hull'){
  const d=mesh.source||mesh.data,lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];
  for(let i=0;i<d.length;i+=9)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],d[i+k]);hi[k]=Math.max(hi[k],d[i+k]);}
- let list=[];
- for(let i=0;i+26<d.length;i+=27){const v=[];for(let j=0;j<3;j++){const p=[];for(let k=0;k<9;k++)p.push(d[i+j*9+k]);v.push(p);}list.push({v,ink:null});}
- // Cut every face along the edges of each band, so the stripe is crisp whatever the model's own facets.
- const cut=(P,ax,val)=>{const A=[],B=[],n=P.v.length;
-   for(let i=0;i<n;i++){const p=P.v[i],q=P.v[(i+1)%n],dp=p[ax]-val,dq=q[ax]-val;if(dp<=0)A.push(p);if(dp>=0)B.push(p);
-     if(dp*dq<0){const t=dp/(dp-dq),m=p.map((x,k)=>x+(q[k]-x)*t);A.push(m);B.push(m);}}
-   return [A.length>2?{v:A,ink:P.ink}:null,B.length>2?{v:B,ink:P.ink}:null];};
- for(const b of S.bands||[]){
-   const span=hi[b.ax]-lo[b.ax];if(span<.05)continue;
-   const v1=lo[b.ax]+b.at[0]*span-(b.at[0]<=0?1:0),v2=lo[b.ax]+b.at[1]*span+(b.at[1]>=1?1:0),next=[];
-   for(const P of list){const [below,rest]=cut(P,b.ax,v1);if(below)next.push(below);if(!rest)continue;
-     const [mid,above]=cut(rest,b.ax,v2);if(mid){mid.ink=b.ink;next.push(mid);}if(above)next.push(above);}
-   list=next;
- }
- const out=[],A=S.ramp[0],B=S.ramp[1];
- for(const P of list)for(let j=1;j<P.v.length-1;j++)for(const p of [P.v[0],P.v[j],P.v[j+1]]){
-   const l=Math.min(1,(p[6]*.3+p[7]*.55+p[8]*.15)*1.25);
-   out.push(p[0],p[1],p[2],p[3],p[4],p[5]);
-   for(let k=0;k<3;k++)out.push(P.ink?Math.min(1,P.ink[k]*(.72+.4*l)):A[k]+(B[k]-A[k])*l);
- }
+ const sp=[0,1,2].map(k=>Math.max(1e-3,hi[k]-lo[k])),L=Math.max(sp[0],sp[1],sp[2]),A=S.ramp[0],B=S.ramp[1],paint=S.paint,out=[];
+ const q={part,L,sx:sp[0],sy:sp[1],sz:sp[2]};
+ const ink=p=>{
+  q.x=p[0];q.y=p[1];q.z=p[2];q.u=(p[0]-lo[0])/sp[0];q.v=(p[1]-lo[1])/sp[1];q.w=(p[2]-lo[2])/sp[2];
+  q.cx=p[0]-(lo[0]+hi[0])/2;q.cy=p[1]-(lo[1]+hi[1])/2;q.cz=p[2]-(lo[2]+hi[2])/2;
+  if(q.f===0){q.a=p[0];q.b=p[2];}else if(q.f===1){q.a=p[2];q.b=p[1];}else{q.a=p[0];q.b=p[1];}
+  return paint(q)||null;};
+ const put=(a,b,c,k)=>{for(const p of [a,b,c]){const l=Math.min(1,(p[6]*.3+p[7]*.55+p[8]*.15)*1.25);out.push(p[0],p[1],p[2],p[3],p[4],p[5]);for(let j=0;j<3;j++)out.push(k?Math.min(1,k[j]*(.72+.4*l)):A[j]+(B[j]-A[j])*l);}};
+ const mid=(a,b)=>{const m=new Array(9);for(let k=0;k<9;k++)m[k]=(a[k]+b[k])/2;return m;},far=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;
+ // Cut each face down to the grain of the livery, then finer still wherever two inks meet inside it, so the edges of a marking stay crisp.
+ const grain=clamp(L/45,.2,1.6)**2,fine=grain/6.25;
+ // Halve the longest side each time: a long thin face then breaks into a row of pieces, not a cloud of slivers.
+ const cut=(a,b,c)=>{
+  const ab=far(a,b),bc=far(b,c),ca=far(c,a),e=Math.max(ab,bc,ca);
+  if(e<=grain){const k=ink(a),same=ink(b)===k&&ink(c)===k&&ink(mid(a,b))===k&&ink(mid(b,c))===k&&ink(mid(c,a))===k;
+   if(same||e<fine){put(a,b,c,same?k:ink(mid(mid(a,b),c)));return;}}
+  if(ab===e){const m=mid(a,b);cut(a,m,c);cut(m,b,c);}else if(bc===e){const m=mid(b,c);cut(a,b,m);cut(a,m,c);}else{const m=mid(c,a);cut(a,b,m);cut(m,b,c);}};
+ for(let i=0;i+26<d.length;i+=27){const v=[];for(let j=0;j<3;j++)v.push(Array.from(d.subarray?d.subarray(i+j*9,i+j*9+9):d.slice(i+j*9,i+j*9+9)));
+  if(!paint){put(v[0],v[1],v[2],null);continue;}
+  // The face the whole triangle belongs to, from its own slope, so a marking does not smear round a corner.
+  const ux=v[1][0]-v[0][0],uy=v[1][1]-v[0][1],uz=v[1][2]-v[0][2],wx=v[2][0]-v[0][0],wy=v[2][1]-v[0][1],wz=v[2][2]-v[0][2];
+  let nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx;const n=Math.hypot(nx,ny,nz)||1;nx/=n;ny/=n;nz/=n;
+  if(nx*v[0][3]+ny*v[0][4]+nz*v[0][5]<0){nx=-nx;ny=-ny;nz=-nz;}
+  q.nx=nx;q.ny=ny;q.nz=nz;q.m=nx>0?1:-1;q.f=Math.abs(ny)>=Math.abs(nx)&&Math.abs(ny)>=Math.abs(nz)?0:Math.abs(nx)>=Math.abs(nz)?1:2;
+  cut(v[0],v[1],v[2]);}
  const m=new Mesh();m.data=out;return m.finish();
 }
 // Hostile armor wears slate grey with brick-red markings; wrecks are scorched.
@@ -8139,8 +8289,8 @@ const kitCache={};
 function kitOf(cls,v,look=0){
  if(v.id==='su47'&&typeof look==='string')look=0;
  const key=cls+v.id+look;if(kitCache[key])return kitCache[key];
- const base=KITS[cls][v.id],paintJob=typeof look==='string'?m=>skinMesh(m,SKINS[look]):look===1?m=>recolor(m,hostileInk):look===2?m=>recolor(m,scorched):m=>tinted(m,v.tint),out={...base};
- for(const k of ['hull','turret','barrel'])if(base[k])out[k]=paintJob(base[k]);
+ const base=KITS[cls][v.id],paintJob=typeof look==='string'?(m,k)=>skinMesh(m,SKINS[look],k):look===1?m=>recolor(m,hostileInk):look===2?m=>recolor(m,scorched):m=>tinted(m,v.tint),out={...base};
+ for(const k of ['hull','turret','barrel'])if(base[k])out[k]=paintJob(base[k],k);
  return kitCache[key]=out;
 }
 function initJetMesh(){
