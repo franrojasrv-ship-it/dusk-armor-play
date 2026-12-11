@@ -10369,18 +10369,88 @@ function layIwo(){
  }
 }
 // The city: a street grid behind the beach, hotels on the seafront, towers in the centre, parks, and a few blocks already hit.
+// Tel Aviv's street plan. It starts from a grid and is then bent the way real cities are: the streets swing in long curves,
+// three old quarters lie turned against the rest, blocks differ in size, some streets stop at a T-junction, some blocks have
+// been built over into one, and two long avenues cut across everything on the diagonal. The seafront, the plaza, the avenue
+// to the fortress and the five great cross avenues stay straight. One graph serves the paving, the buildings and the drivers.
+let cityNetCache=null;
+function segDist(x,z,ax,az,bx,bz){const dx=bx-ax,dz=bz-az,k=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(x-ax-dx*k,z-az-dz*k);}
+function cityNet(){
+ if(cityNetCache)return cityNetCache;
+ const X0=-456,Z0=-1728,KN=15,MN=29,id=(k,m)=>k+m*KN,n=KN*MN,px=new Float32Array(n),pz=new Float32Array(n),wt=new Float32Array(n);
+ const lanes=new Set([3,8,13,20,25]),H=(a,b,c)=>hash(a,b,c)-.5,rng=seeded(0x51c7);
+ for(let m=0;m<MN;m++)for(let k=0;k<KN;k++){
+   const x=X0+104*k+(k%4===0?4:0),z=Z0+88*m,lane=lanes.has(m);
+   const w=smooth(0,220,Math.hypot(Math.max(50-x,0,x-770),Math.max(-330-z,0,z+135)))*Math.min(1,k*.6);
+   let dx=40*Math.sin(z/330+.6)+20*Math.sin(z/150+x/520)+H(k,7,61)*30+H(k,m,62)*18;
+   let dz=lane?0:30*Math.sin(x/260+1.1)+16*Math.sin(x/125+z/410)+H(m,3,63)*22+H(k,m,64)*16;
+   for(const [cx,cz,R,ang] of [[520,252,230,.5],[420,-800,230,-.42],[250,-1250,220,.38]]){
+     const rx=x-cx,rz=z-cz,q=smooth(R,R*.35,Math.hypot(rx,rz))*ang;if(!q)continue;
+     const c=Math.cos(q),s=Math.sin(q);dx+=rx*c-rz*s-rx;if(!lane)dz+=rx*s+rz*c-rz;}
+   const i=id(k,m);px[i]=x+dx*w;pz[i]=z+dz*w;wt[i]=w;
+ }
+ const edges=[],deg=new Uint8Array(n),E=(a,b,hw,o={})=>{edges.push({a,b,hw,blvd:false,gone:false,keepIt:false,...o});deg[a]++;deg[b]++;};
+ for(let k=0;k<KN;k++)for(let m=0;m<MN-1;m++){if(m===16&&k>=7&&k<=11)continue;E(id(k,m),id(k,m+1),k%4===0?8:4,{blvd:k%4===0&&k>0,sea:k===0,keepIt:k%4===0||k===KN-1});}
+ for(let m=0;m<MN;m++)for(let k=0;k<KN-1;k++)E(id(k,m),id(k+1,m),lanes.has(m)?6:4,{keepIt:lanes.has(m)||m===0||m===MN-1});
+ // Streets that were never cut through: both ends keep at least three ways out.
+ for(const e of edges){if(e.keepIt||wt[e.a]<.6||wt[e.b]<.6||rng()>.2||deg[e.a]<4||deg[e.b]<4)continue;e.gone=true;deg[e.a]--;deg[e.b]--;}
+ // The two diagonals.
+ const diag=new Set();
+ for(const [k0,m0,dir,len] of [[2,2,1,8],[13,19,-1,7]])for(let i=0;i<len;i++){const k=k0+dir*i,m=m0+i;E(id(k,m),id(k+dir,m+1),6,{diag:true});diag.add(id(Math.min(k,k+dir),m));}
+ const live=edges.filter(e=>!e.gone),adj=Array.from({length:n},()=>[]);
+ for(const e of live){const L=Math.hypot(px[e.b]-px[e.a],pz[e.b]-pz[e.a]);e.len=L;adj[e.a].push([e.b,L]);adj[e.b].push([e.a,L]);}
+ // How far from each corner a pavement has to stop so as not to lie across the street it meets, for each end and each side.
+ const inc=Array.from({length:n},()=>[]);for(const e of live){inc[e.a].push(e);inc[e.b].push(e);}
+ const nodeHw=new Float32Array(n);for(const e of live){nodeHw[e.a]=Math.max(nodeHw[e.a],e.hw);nodeHw[e.b]=Math.max(nodeHw[e.b],e.hw);}
+ for(const e of live){
+   const ux=(px[e.b]-px[e.a])/e.len,uz=(pz[e.b]-pz[e.a])/e.len,nx=-uz,nz=ux;e.t=[[0,0],[0,0]];
+   for(const end of [0,1]){const at=end?e.b:e.a;
+     for(const j of inc[at]){if(j===e)continue;const o=j.a===at?j.b:j.a,L=Math.hypot(px[o]-px[at],pz[o]-pz[at]),vx=(px[o]-px[at])/L,vz=(pz[o]-pz[at])/L;
+       const cs=Math.abs(vx*ux+vz*uz),sn=Math.sqrt(Math.max(0,1-cs*cs));if(sn<.2)continue;
+       const need=Math.min(26,(j.hw+(e.hw+2.6)*cs)/Math.max(sn,.4)+.8),sd=vx*nx+vz*nz;
+       if(sd>-.15)e.t[end][1]=Math.max(e.t[end][1],need);if(sd<.15)e.t[end][0]=Math.max(e.t[end][0],need);}}
+ }
+ // Squares of green: whole blocks left unbuilt.
+ const parks=[],has=new Set(live.map(e=>Math.min(e.a,e.b)+'_'+Math.max(e.a,e.b))),joined=(a,b)=>has.has(Math.min(a,b)+'_'+Math.max(a,b));
+ for(let m=0;m<MN-1;m++)for(let k=0;k<KN-1;k++){
+   const q=[id(k,m),id(k+1,m),id(k+1,m+1),id(k,m+1)],roll=rng(),cx=(px[q[0]]+px[q[1]]+px[q[2]]+px[q[3]])/4,cz=(pz[q[0]]+pz[q[1]]+pz[q[2]]+pz[q[3]])/4;
+   if(roll>.075||k===0||diag.has(id(k,m))||Math.hypot(cx-640,cz+250)<340||q.some(i=>wt[i]<.3)||!q.every((a,i)=>joined(a,q[(i+1)%4])))continue;
+   parks.push({c:[cx,cz],ring:q.map(i=>{const dx=cx-px[i],dz=cz-pz[i],L=Math.hypot(dx,dz);return [px[i]+dx/L*11,pz[i]+dz/L*11];})});
+ }
+ const near=(x,z)=>{const k0=clamp(Math.round((x-X0)/104),0,KN-1),m0=clamp(Math.round((z-Z0)/88),0,MN-1);let best=id(k0,m0),bd=1e9;
+   for(let m=Math.max(0,m0-2);m<=Math.min(MN-1,m0+2);m++)for(let k=Math.max(0,k0-2);k<=Math.min(KN-1,k0+2);k++){const i=id(k,m),d=Math.hypot(px[i]-x,pz[i]-z);if(d<bd){bd=d;best=i;}}return best;};
+ // Road distance from every corner to one goal corner, worked out once per goal.
+ const memo=new Map(),dist=g=>{let D=memo.get(g);if(D)return D;D=new Float32Array(n).fill(1e9);D[g]=0;const done=new Uint8Array(n);
+   for(;;){let u=-1,bu=1e9;for(let i=0;i<n;i++)if(!done[i]&&D[i]<bu){bu=D[i];u=i;}if(u<0)break;done[u]=1;for(const [v,L] of adj[u])if(D[u]+L<D[v])D[v]=D[u]+L;}
+   memo.set(g,D);return D;};
+ return cityNetCache={px,pz,n,KN,MN,edges,live,adj,parks,near,dist,nodeHw,x0:X0-90,x1:X0+14*104+90,z0:Z0-90,z1:Z0+28*88+90};
+}
 function layCity(){
- const T=BT,rng=seeded(0x7e1a),X0=-456,Z0=-1728,road=[80,78,90],park=[98,116,84];
- for(let iz=0;iz<=28*11;iz++)for(let ix=0;ix<=14*13;ix++){if(ix%13&&iz%11&&ix%52!==1)continue;tintGround(X0+ix*8,Z0+iz*8,road,.92);}
- const put=(type,x,z,yaw)=>inPlaza(x,z)||Math.abs(x-636)<96&&Math.abs(z+276)<44||onAvenue(x,z)?null:addBuilding(type,x,z,yaw,9);
- for(let m=0;m<28;m++)for(let k=0;k<14;k++){
-   const cx=X0+k*104+52,cz=Z0+m*88+44,core=Math.hypot(cx-640,cz+250)<340,roll=rng();
-   // Blocks are built out: up to four towers in the centre, two rows of three flats or four long slabs elsewhere.
-   if(core){if(roll<.8){for(const sx of [-1,1])for(const sz of [-1,1])if(rng()<.88)put(rng()<.4?T.spire:T.tower,cx+sx*26,cz+sz*22,0);}else for(const sx of [-1,1])for(const s of [-1,1])put(T.slab,cx+sx*23,cz+s*20,0);continue;}
-   if(roll<.07){cityParks.push([cx,cz]);for(let dz=-36;dz<=36;dz+=8)for(let dx=-44;dx<=44;dx+=8)tintGround(cx+dx,cz+dz,park,.8);continue;}
-   if(k===0){if(roll<.65){put(T.hotel,cx+6,cz,Math.PI/2);for(const s of [-1,1])put(T.flat,cx-30,cz+s*20,s>0?0:Math.PI);}else for(const sx of [-1,0,1])for(const s of [-1,1])put(T.flat,cx+sx*32,cz+s*20,s>0?0:Math.PI);continue;}
-   if(roll<.3){for(const sx of [-1,1])for(const s of [-1,1])if(rng()<.94)put(T.slab,cx+sx*23,cz+s*20,0);}
-   else for(const sx of [-1,0,1])for(const sz of [-1,1])if(rng()<.94)put(T.flat,cx+sx*32,cz+sz*20,sz>0?0:Math.PI);
+ const T=BT,rng=seeded(0x7e1a),N=cityNet(),road=[80,78,90],park=[98,116,84];
+ const segs=N.live.map(e=>({e,ax:N.px[e.a],az:N.pz[e.a],bx:N.px[e.b],bz:N.pz[e.b],hw:e.hw}));
+ for(const s of segs){const n=Math.ceil(s.e.len/6);for(let i=0;i<=n;i++){const x=mix(s.ax,s.bx,i/n),z=mix(s.az,s.bz,i/n),nx=-(s.bz-s.az)/s.e.len,nz=(s.bx-s.ax)/s.e.len;
+   for(const o of s.hw>5?[-s.hw+2,0,s.hw-2]:[-2,2])tintGround(x+nx*o,z+nz*o,road,.92);}}
+ for(const P of N.parks){cityParks.push(P.c);const xs=P.ring.map(r=>r[0]),zs=P.ring.map(r=>r[1]);
+   for(let z=Math.min(...zs);z<=Math.max(...zs);z+=8)for(let x=Math.min(...xs);x<=Math.max(...xs);x+=8)if(inRing(x,z,P.ring))tintGround(x,z,park,.8);}
+ // Nothing may stand on a carriageway or a pavement.
+ const clear=(x,z,R,own)=>{for(const s of segs){if(s.e===own)continue;const m=s.hw+3+R;if(x<Math.min(s.ax,s.bx)-m||x>Math.max(s.ax,s.bx)+m||z<Math.min(s.az,s.bz)-m||z>Math.max(s.az,s.bz)+m)continue;if(segDist(x,z,s.ax,s.az,s.bx,s.bz)<m)return false;}return true;};
+ const put=(type,x,z,yaw)=>inPlaza(x,z)||Math.abs(x-636)<96&&Math.abs(z+276)<44||onAvenue(x,z)||N.parks.some(P=>inRing(x,z,P.ring))?null:addBuilding(type,x,z,yaw,9);
+ // Houses stand in rows along the streets, facing them, and leave the middle of each block as a yard. Towers in the centre,
+ // hotels on the seafront, flats and long slabs elsewhere. Where a street was never cut through, the row runs across its line.
+ for(const pass of [0,1])for(const e of N.edges){
+   if(!!e.gone!==(pass===0))continue;
+   const ax=N.px[e.a],az=N.pz[e.a],bx=N.px[e.b],bz=N.pz[e.b],len=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/len,uz=(bz-az)/len,nx=-uz,nz=ux,yaw0=Math.atan2(-uz,ux);
+   for(const side of e.gone?[0]:e.sea?[-1]:[-1,1]){
+     let s=e.gone?16:9;
+     for(let guard=0;guard<30;guard++){
+       const mx=ax+ux*s,mz=az+uz*s,core=Math.hypot(mx-640,mz+250)<340;
+       const Ty=core?(rng()<.4?T.spire:T.tower):e.sea&&rng()<.6?T.hotel:rng()<.3?T.slab:T.flat;
+       const c=s+Ty.hw;if(c+Ty.hw>len-(e.gone?16:9))break;
+       const off=side*(e.hw+4.4+Ty.hd),x=ax+ux*c+nx*off,z=az+uz*c+nz*off;
+       const yaw=side&&(Math.sin(yaw0)*nx+Math.cos(yaw0)*nz)*side>0?yaw0+Math.PI:yaw0;
+       if(rng()<(core?.8:.88)&&clear(x,z,.85*Math.max(Ty.hw,Ty.hd),e.gone?null:e)&&put(Ty,x,z,yaw))s=c+Ty.hw+(core?12+rng()*12:4+rng()*8);else s+=7;
+     }
+   }
  }
  for(let dz=-84;dz<=84;dz+=8)for(let dx=-48;dx<=48;dx+=8){const r=Math.hypot(dx,dz*.62);tintGround(PLAZA[0]+dx,PLAZA[1]+dz,r<22?[176,168,150]:(Math.abs(dx)+Math.abs(dz))%16?[150,143,128]:[132,126,114],.9);}
  avenuePave();
@@ -11173,30 +11243,32 @@ function sHeap(x,z,r,h,seed){
  const top=[x,ground(x,z)+h,z];for(let i=0;i<n;i++)sFace([ring[i],ring[(i+1)%n],top],['a8a093','948c80','b9b1a3','8a8276'][(i+seed)%4],[Math.cos((i+.5)*TAU/n),1,Math.sin((i+.5)*TAU/n)]);
  for(let k=0;k<4;k++){const a=hash(k,seed,43)*TAU,d=r*hash(k,seed,44)*.9;sBox(x+Math.cos(a)*d,z+Math.sin(a)*d,a,.25+hash(k,seed,45)*.5,.12+hash(k,seed,46)*.2,.25+hash(k,seed,47)*.4,h*(1-d/r)*.6,k%2?['b5afa4','9c968c','837d75']:['d9d1c2','bdb5a8','a69e92']);}
 }function streetsCity(){
- const X0=-456,Z0=-1728,rng=seeded(0x7e7a),T=BT;
- const xs=k=>X0+104*k+(k%4===0?4:0),hws=k=>k%4===0?8:4,streets=[];
- for(let k=0;k<=14;k++)for(let m=0;m<28;m++){if(m===16&&k>=7&&k<=11)continue;streets.push([xs(k),Z0+88*m+4,xs(k),Z0+88*(m+1)-4,hws(k),k%4===0&&k>0]);}
+ const N=cityNet(),rng=seeded(0x7e7a),T=BT;
+ const streets=N.live.map(e=>[N.px[e.a],N.pz[e.a],N.px[e.b],N.pz[e.b],e.hw,e.blvd,e.t]);
  {const A=AVENUE,z=A.z,S=(a,b,ink,lift)=>sStrip(A.x1,z,A.x0,z,a,b,ink,lift,8);S(-22,22,'c9c0aa',.12);S(-5,5,'a83a30',.17);
    for(const s of [-1,1]){S(s>0?5:-5.7,s>0?5.7:-5,'e0b040',.2);S(s>0?6.3:-7,s>0?7:-6.3,'6a3a8c',.2);S(s>0?22:-35,s>0?35:-22,'b9b2a6',.3);sKerb(A.x1,z,A.x0,z,s*22,.12,.3,KERB,8);}}
- for(let m=0;m<=28;m++)for(let k=0;k<14;k++)streets.push([xs(k)+hws(k),Z0+88*m,xs(k+1)-hws(k+1),Z0+88*m,4,false]);
- for(const [ax,az,bx,bz,hw,blvd] of streets){
-   const len=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/len,uz=(bz-az)/len,nx=-uz,nz=ux,yaw=Math.atan2(ux,uz);
+ // Asphalt over every corner, so that streets meeting at an angle leave no gap.
+ for(let i=0;i<N.n;i++){const r=N.nodeHw[i]+1.5;if(r>1.5)sStrip(N.px[i]-r,N.pz[i],N.px[i]+r,N.pz[i],-r,r,'4a4850',.1,8);}
+ for(const [ax,az,bx,bz,hw,blvd,t] of streets){
+   const len=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/len,uz=(bz-az)/len,nx=-uz,nz=ux,yaw=Math.atan2(ux,uz),at=s=>[ax+ux*s,az+uz*s];
+   const ta=Math.max(t[0][0],t[0][1]),tb=Math.max(t[1][0],t[1][1]),m0=ta,m1=len-tb;
    sStrip(ax,az,bx,bz,-hw,hw,'4a4850',.1,16);
    for(const side of [-1,1]){
-     sStrip(ax,az,bx,bz,side*hw,side*(hw+2.6),'b9b2a6',.3,16);
+     const s0=t[0][side>0?1:0],s1=len-t[1][side>0?1:0];if(s1-s0<4)continue;
+     sStrip(...at(s0),...at(s1),side*hw,side*(hw+2.6),'b9b2a6',.3,16);
      // Kerbs painted red and white for the last metres before each corner: no stopping there.
-     for(let s=0;s<len;s+=2){const red=(s<14||s>len-16),ink=red?(Math.floor(s/2)%2?'c8463e':WHITE):KERB;sKerb(ax+ux*s,az+uz*s,ax+ux*Math.min(len,s+2),az+uz*Math.min(len,s+2),side*hw,.1,.3,ink,4);}
-     for(let s=16;s<len-16;s+=6)if(rng()<.22)sCar(ax+ux*s+nx*side*(hw-1),az+uz*s+nz*side*(hw-1),yaw+Math.PI/2,{burnt:rng()<.35});
-     if(side>0)for(let s=10;s<len;s+=32){const x=ax+ux*s+nx*(hw+.5),z=az+uz*s+nz*(hw+.5);sProp(x,z,yaw,CITY_LAMP);}
+     for(let s=s0;s<s1;s+=2){const red=(s<s0+12||s>s1-14),ink=red?(Math.floor(s/2)%2?'c8463e':WHITE):KERB;sKerb(...at(s),...at(Math.min(s1,s+2)),side*hw,.1,.3,ink,4);}
+     for(let s=s0+14;s<s1-14;s+=6)if(rng()<.22)sCar(ax+ux*s+nx*side*(hw-1),az+uz*s+nz*side*(hw-1),yaw+Math.PI/2,{burnt:rng()<.35});
+     if(side>0)for(let s=s0+6;s<s1;s+=32){const x=ax+ux*s+nx*(hw+.5),z=az+uz*s+nz*(hw+.5);sProp(x,z,yaw,CITY_LAMP);}
    }
    if(blvd){
-     sStrip(ax,az,bx,bz,-2,2,'c2b8a4',.34,16);for(const o of [-2,2])sKerb(ax,az,bx,bz,o,.1,.34,KERB,16);
-     for(let s=7;s<len-4;s+=14)localTreeSpots.push([ax+ux*s,az+uz*s,8+hash(ax|0,s|0,5)*4,5,hash(az|0,s|0,9)]);
-     for(let s=20;s<len-10;s+=40)sBench(ax+ux*s+nx*1.2,az+uz*s+nz*1.2,yaw+Math.PI/2);
-   }else for(let s=8;s<len-8;s+=9)sStrip(ax+ux*s,az+uz*s,ax+ux*(s+3),az+uz*(s+3),-.08,.08,WHITE,.17);
-   sZebra(ax,az,ux,uz,1,4.5,hw);sZebra(bx,bz,-ux,-uz,1,4.5,hw);
+     sStrip(...at(m0),...at(m1),-2,2,'c2b8a4',.34,16);for(const o of [-2,2])sKerb(...at(m0),...at(m1),o,.1,.34,KERB,16);
+     for(let s=m0+3;s<m1-2;s+=14)localTreeSpots.push([ax+ux*s,az+uz*s,8+hash(ax|0,s|0,5)*4,5,hash(az|0,s|0,9)]);
+     for(let s=m0+16;s<m1-10;s+=40)sBench(ax+ux*s+nx*1.2,az+uz*s+nz*1.2,yaw+Math.PI/2);
+   }else for(let s=m0+4;s<m1-6;s+=9)sStrip(...at(s),...at(s+3),-.08,.08,WHITE,.17);
+   if(ta>4)sZebra(ax,az,ux,uz,ta-3.5,ta,hw);if(tb>4)sZebra(bx,bz,-ux,-uz,tb-3.5,tb,hw);
  }
- cityParks.forEach(([cx,cz],i)=>sPark([[cx-44,cz-36],[cx+44,cz-36],[cx+44,cz+36],[cx-44,cz+36]],100+i));
+ N.parks.forEach((P,i)=>sPark(P.ring,100+i));
  // The war. Shell craters in the roads, cars burnt where they stood or pushed across the lanes.
  for(let i=0;i<300;i++){
    const [ax,az,bx,bz,hw]=streets[Math.floor(rng()*streets.length)],k=.15+rng()*.7,o=(rng()-.5)*hw*1.2;
@@ -11226,7 +11298,7 @@ function sHeap(x,z,r,h,seed){
  for(let i=0;i<220;i++){const [ax,az,bx,bz,hw]=streets[Math.floor(rng()*streets.length)],k=rng(),o=(rng()-.5)*hw*2.4,len=Math.hypot(bx-ax,bz-az);sHeap(mix(ax,bx,k)-(bz-az)/len*o,mix(az,bz,k)+(bx-ax)/len*o,1+rng()*2.2,.4+rng()*1.1,900+i);}
  // Barricades across some junctions, burnt-out buses.
  for(let i=0;i<26;i++){
-   const k=1+Math.floor(rng()*13),m=1+Math.floor(rng()*27),x=xs(k),z=Z0+88*m,yaw=rng()<.5?0:Math.PI/2;
+   const k=1+Math.floor(rng()*13),m=1+Math.floor(rng()*27),x=N.px[k+m*N.KN],z=N.pz[k+m*N.KN],yaw=rng()<.5?0:Math.PI/2;
    for(let j=-1;j<=1;j++){const t=rng()<.5?T.sandbags:T.jersey,d=j*(yaw?4.4:4.4);addBuilding(t,x+(yaw?0:d)+(yaw?8:0),z+(yaw?d:0)+(yaw?0:8),yaw,1);}
    if(rng()<.6)addBuilding(T.hedgehog,x+(rng()-.5)*6,z+(rng()-.5)*6,rng()*TAU,1);
  }
@@ -12100,21 +12172,16 @@ function aiTarget(e){
  }
  return e.target?e.target.p:null;
 }
-// Tel Aviv's street grid as a road map: from where the tank is, the next point to drive at on the way to its goal. It gets onto the
-// nearest street, follows it to the cross street by the goal and turns in for the last stretch.
+// Tel Aviv's streets as a road map: from where the tank is, the next corner to drive at on the shortest way by road to its goal.
 function cityRoute(p,t,id=0){
- const X0=-456,Z0=-1728,x=p[0],z=p[2];if(x<X0-10||x>X0+14*104+10||z<Z0-10||z>Z0+28*88+10||Math.hypot(t[0]-x,t[2]-z)<70)return t;
- const sx=k=>X0+104*k+(k%4===0?4:0),kn=v=>clamp(Math.round((v-X0)/104),0,14),mn=v=>clamp(Math.round((v-Z0)/88),0,28);
- // Not everyone by the same road: far from the goal each vehicle favours its own parallel street, and half of them take the
- // cross streets first. They close in on the goal from different sides.
- const far=Math.hypot(t[0]-x,t[2]-z)>210,bx=far?(id%3-1)*104:0,bz=far?(Math.floor(id/3)%3-1)*88:0,first=id%2===0;
- const xk=sx(kn(x)),zm=Z0+88*mn(z),xt=sx(kn(t[0]+bx)),zt=Z0+88*mn(t[2]+bz),onV=Math.abs(x-xk)<7,onH=Math.abs(z-zm)<7;
- if(onV&&Math.abs(z-zt)>8&&(first||!onH||Math.abs(x-xt)<8)&&!(onH&&Math.abs(x-xt)>60&&Math.abs(zm-zt)<1))return [xk,p[1],zt];
- if(onH){if(Math.abs(zm-zt)>1)return [Math.abs(x-xt)>8?xt:xk,p[1],Math.abs(x-xt)>8?zm:zt];return Math.abs(x-t[0])>56&&Math.abs(x-xt)>8?[xt,p[1],zm]:t;}
- if(onV)return t;
- // Off the streets (a square, the avenue, a yard): make for the nearer street, favouring the one that leads on.
- const dv=Math.abs(x-xk)+(Math.sign(t[0]-x)===Math.sign(xk-x)?0:30),dh=Math.abs(z-zm)+(Math.sign(t[2]-z)===Math.sign(zm-z)?0:30);
- return dv<dh?[xk,p[1],z]:[x,p[1],zm];
+ const N=cityNet(),x=p[0],z=p[2],gap=Math.hypot(t[0]-x,t[2]-z);if(x<N.x0||x>N.x1||z<N.z0||z>N.z1||gap<70)return t;
+ // Not everyone by the same road: far from the goal each vehicle makes for its own corner near it, so they close in from different sides.
+ const far=gap>210,g=N.near(t[0]+(far?(id%3-1)*104:0),t[2]+(far?(Math.floor(id/3)%3-1)*88:0)),s=N.near(x,z),D=N.dist(g);
+ const ds=Math.hypot(N.px[s]-x,N.pz[s]-z);if(s===g&&ds<14)return t;
+ // At a corner, take the street that leads on; along a street, make for whichever end is on the way; anywhere else, get to the nearest corner.
+ let best=s,cost=ds+D[s]+(ds<9?1e6:0);
+ for(const [v] of N.adj[s]){if(ds>=9&&segDist(x,z,N.px[s],N.pz[s],N.px[v],N.pz[v])>7)continue;const c=Math.hypot(N.px[v]-x,N.pz[v]-z)+D[v];if(c<cost){cost=c;best=v;}}
+ return [N.px[best],p[1],N.pz[best]];
 }
 // Formation: the squad bound for a zone travels in a wedge behind its leading vehicle, each in a slot off the leader's quarter.
 function squadSlot(e,zd){
