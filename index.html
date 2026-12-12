@@ -17313,7 +17313,7 @@ function ownEngine(t,r,b){
  // The recorded tank for a tracked one: it idles low and quiet, and climbs in pitch and level with the revolutions. Wheeled models keep the synthetic engine.
  if(sound.tank&&!E.tank){const s=ac.createBufferSource(),g=ac.createGain();s.buffer=sound.tank;s.loop=true;s.loopStart=TANK_LOOP[0];s.loopEnd=TANK_LOOP[1];g.gain.value=0;s.connect(g).connect(sound.ambience);s.start(0,TANK_LOOP[0]);E.tank={s,g};}
  E.tracked=!!E.tank&&mode==='tank'&&!M.wheels;
- if(E.tank){E.tank.g.gain.setTargetAtTime(E.tracked?on*M.vol*(.55+.75*n+.25*b):0,t,T);E.tank.s.playbackRate.setTargetAtTime(clamp((.72+.4*n+.1*b)*M.pitch,.5,1.7),t,.15);if(E.tracked){v1*=.25;v2*=.25;}}
+ if(E.tank){E.tank.g.gain.setTargetAtTime(E.tracked?on*M.vol*(.5+.38*n+.12*b):0,t,T);E.tank.s.playbackRate.setTargetAtTime(clamp((.72+.4*n+.1*b)*M.pitch,.5,1.7),t,.15);if(E.tracked){v1*=.25;v2*=.25;}}
  // The recorded jet engine for the player's jet: it rises in pitch and level with the throttle, and is left behind past Mach 1. Propeller models keep the synthetic drone.
  if(sound.jeteng&&!E.jet){const s=ac.createBufferSource(),g=ac.createGain();s.buffer=sound.jeteng;s.loop=true;s.loopStart=JET_LOOP[0];s.loopEnd=JET_LOOP[1];g.gain.value=0;s.connect(g).connect(sound.ambience);s.start(0,JET_LOOP[0]);E.jet={s,g};}
  if(E.jet){const j=mode==='jet'&&!M.prop;E.jet.g.gain.setTargetAtTime(j?on*M.vol*(.2+.2*n+.25*b):0,t,T);E.jet.s.playbackRate.setTargetAtTime(clamp((.8+.25*n+.2*b)*M.pitch,.5,1.8),t,.2);}
@@ -17393,7 +17393,7 @@ function spatialAudio(){
  // The player's own tracks: a metallic clatter that quickens with the tank.
  if(!S.tread){const n=ac.createBufferSource(),f=ac.createBiquadFilter(),am=ac.createGain(),g=ac.createGain(),lfo=ac.createOscillator(),ld=ac.createGain();n.buffer=sound.noise;n.loop=true;f.type='bandpass';f.frequency.value=950;f.Q.value=2.2;am.gain.value=.5;ld.gain.value=.5;g.gain.value=0;lfo.type='square';lfo.frequency.value=6;
    n.connect(f).connect(am).connect(g).connect(sound.ambience);lfo.connect(ld).connect(am.gain);n.start(0,.3);lfo.start();S.tread={g,lfo};}
- const roll=engaged&&TANK&&!BOAT&&raid.hp?Math.min(1,Math.abs(aircraft.speed)/7):0;S.tread.g.gain.setTargetAtTime((S.own&&S.own.tracked?0:1)*roll*.07*(sndTone(selectedModel('tank')).wheels?.12:sndTone(selectedModel('tank')).body),t,.12);S.tread.lfo.frequency.setTargetAtTime(5+Math.abs(aircraft.speed)*1.3,t,.12);S.stats.tread=+roll.toFixed(2);
+ const roll=engaged&&TANK&&!BOAT&&raid.hp?Math.min(1,Math.abs(aircraft.speed)/7):0;S.tread.g.gain.setTargetAtTime((S.own&&S.own.tracked?0:1)*roll*.045*(sndTone(selectedModel('tank')).wheels?.12:sndTone(selectedModel('tank')).body),t,.12);S.tread.lfo.frequency.setTargetAtTime(5+Math.abs(aircraft.speed)*1.3,t,.12);S.stats.tread=+roll.toFixed(2);
  if(sound.rumbleG){sound.rumbleG.gain.setTargetAtTime(.085*S.sub,t,.1);sound.jetG.gain.setTargetAtTime(.03*S.sub,t,.1);}
  // The player's turret: its traverse motor whirrs while the turret turns on the hull, faster and louder the quicker it goes.
  if(sound.turret&&!S.turret){const s=ac.createBufferSource(),g=ac.createGain();s.buffer=sound.turret;s.loop=true;s.loopStart=TURRET_LOOP[0];s.loopEnd=TURRET_LOOP[1];g.gain.value=0;s.connect(g).connect(sound.master);s.start(0,TURRET_LOOP[0]);S.turret={s,g,a:0,t:clock,w:0};}
