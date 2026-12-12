@@ -10771,10 +10771,22 @@ function initCombat(){
 // player's included, stronger the closer it is. Null when none is within R.
 function aiCrowd(e,R){
  const air=e.kind==='jet'||e.kind==='heli';let s=[0,0,0],n=0;
- const push=p=>{const d=sub(e.p,p),k=length(d);if(k<R&&k>.01){s=madv(s,d,(1-k/R)/k);n++;}};
+ const push=(p,w=1)=>{const d=sub(e.p,p),k=length(d),r=R*w;if(k<r&&k>.01){s=madv(s,d,w*(1-k/r)/k);n++;}};
  for(const list of [allies,enemies])for(const u of list){if(u===e||!u.hp||(u.kind==='jet'||u.kind==='heli')!==air)continue;push(u.p);}
- if(engaged&&raid.hp&&(JET||HELI)===air)push(aircraft.p);
+ if(engaged&&raid.hp&&(JET||HELI)===air)push(aircraft.p,1.8);
  return n?s:null;
+}
+// What lies across a tank's path within 50 m: the player's tank and every other vehicle on the ground. Gives how much to brake
+// (1 = clear, 0 = stop) and a turn away from the nearest one in the way, so the tank goes round instead of ramming.
+function aiPath(e,want){
+ const fx=Math.sin(want),fz=Math.cos(want);let brake=1,turn=0;
+ const look=(p,w,rad)=>{const dx=p[0]-e.p[0],dz=p[2]-e.p[2],d=Math.hypot(dx,dz);if(d>50||d<.01)return;
+  const ahead=dx*fx+dz*fz,side=dx*fz-dz*fx;if(ahead<-4)return;
+  if(Math.abs(side)<rad+5&&ahead>0){brake=Math.min(brake,clamp((d-rad-6)/(22*w),0,1));turn+=(side>0?-1:1)*w*1.1*(1-d/50);}
+  else if(d<rad+7)turn+=(side>0?-1:1)*w*.5;};
+ if(engaged&&raid.hp&&TANK&&!BOAT)look(aircraft.p,1.6,6);
+ for(const list of [allies,enemies])for(const u of list){if(u===e||!u.hp||u.kind!=='armor'&&u.kind!=='gunboat')continue;look(u.p,1,4.5);}
+ return {brake,turn:clamp(turn,-1.4,1.4)};
 }
 function armorAI(e,time){
  if(e.disembark){disembarkStep(e,time);return;}
@@ -10787,10 +10799,11 @@ function armorAI(e,time){
  if(engaged&&(battle.on||dist<2200))want=mode!=='target'?(hold?e.yaw:toward):dist<e.standoff?toward+e.side*1.5:dist<e.standoff*1.7?toward+e.side*.75:toward;
  {const s=aiCrowd(e,24);if(s)want=Math.atan2(Math.sin(want)+s[0]*2.2,Math.cos(want)+s[2]*2.2);}
  const ok=(a,k=32)=>{const x=e.p[0]+Math.sin(a)*k,z=e.p[2]+Math.cos(a)*k,h=ground(x,z);return h>(MAP==='agartha'?AG_VOID+12:.6)&&(MAP!=='agartha'||agSolid(x,z))&&Math.abs(h-ground(e.p[0],e.p[2]))<k*.6&&!wallAt(x,z,3.6)&&!solidAt(x,z,3);};
+ const path=aiPath(e,want);want+=path.turn;
  if(!ok(want)){for(const k of [.6,-.6,1.2,-1.2,2,-2,3.1])if(ok(want+k)){want+=k;break;}}
  e.yaw=angle(e.yaw+clamp(angle(want-e.yaw),-1.05*dt,1.05*dt));
  const pace=hold?0:mode==='slot'?clamp(dist*.9,0,22):mode==='zone'?clamp(dist*.8,5,17):engaged&&dist<e.standoff*.8?9:17;
- const mobile=modF(e.mods,'tracks',1,0),speed=pace*modF(e.mods,'engine',.6,.2)*mobile*(e.variant?e.variant.speed:1),nx=e.p[0]+Math.sin(e.yaw)*speed*dt,nz=e.p[2]+Math.cos(e.yaw)*speed*dt;
+ const mobile=modF(e.mods,'tracks',1,0),speed=Math.min(path.brake,aiPath(e,e.yaw).brake)*pace*modF(e.mods,'engine',.6,.2)*mobile*(e.variant?e.variant.speed:1),nx=e.p[0]+Math.sin(e.yaw)*speed*dt,nz=e.p[2]+Math.cos(e.yaw)*speed*dt;
  let x=e.p[0],z=e.p[2];if(!mobile)e.yaw-=clamp(angle(want-e.yaw),-1.05*dt,1.05*dt);else if(ok(e.yaw,6)){x=nx;z=nz;}else e.yaw+=dt*1.4*e.side;
  const f=[Math.sin(e.yaw),Math.cos(e.yaw)],r=[Math.cos(e.yaw),-Math.sin(e.yaw)],at=(a,b)=>Math.max(0,ground(x+f[0]*a+r[0]*b,z+f[1]*a+r[1]*b));
  const hF=at(4.3,0),hB=at(-4.3,0),hL=at(0,-2.3),hR=at(0,2.3);
