@@ -7042,16 +7042,24 @@ void main(){
 </script>
 <script type="text/plain" id="objectv">
 layout(location=0) in vec3 pos;layout(location=1) in vec3 normal;layout(location=2) in vec3 color;
-uniform mat3 uModel;uniform vec3 uOrigin;uniform vec2 uOffset;out vec3 vCol;flat out vec3 norm;
-void main(){vCol=color;norm=uModel*normal;gl_Position=projectWorld(uOrigin+uModel*pos);gl_Position.xy+=uOffset*2./uRes*gl_Position.w;}
+uniform mat3 uModel;uniform vec3 uOrigin;uniform vec2 uOffset;out vec3 vCol;out vec3 vW;flat out vec3 norm;
+void main(){vCol=color;norm=uModel*normal;vW=uOrigin+uModel*pos;gl_Position=projectWorld(vW);gl_Position.xy+=uOffset*2./uRes*gl_Position.w;}
 
 </script>
 <script type="text/plain" id="objectf">
-flat in vec3 norm;in vec3 vCol;uniform float uOutline,uVisibility,uFill;out vec4 pixel;
-void main(){if(uVisibility<bayer())discard;if(uOutline>.5){pixel=vec4(.123,.133,.196,1);return;}
-float l=dot(normalize(norm),normalize(vec3(-.38,.82,.43)));
+flat in vec3 norm;in vec3 vCol;in vec3 vW;uniform float uOutline,uVisibility,uFill,uVoid;out vec4 pixel;
+// The same air the terrain is seen through: far models pale into the horizon colour, warmer toward the sun.
+vec3 hazeO(vec3 rd){float s=smoothstep(-.58,.98,dot(normalize(rd.xz+vec2(.00001)),normalize(uSun.xz)));
+ return uVoid>0.?mix(vec3(.60,.56,.84),vec3(.94,.80,.96),s):mix(vec3(.69,.61,.73),vec3(.99,.757,.525),s);}
+void main(){if(uVisibility<bayer())discard;
+vec3 d=vW-uCam;float t=max(length(d),.01);vec3 rd=d/t;float fog=(1.-exp(-pow(t/6970.,1.16)))*.89;
+if(uOutline>.5){pixel=vec4(mix(vec3(.123,.133,.196),nightC(hazeO(rd)),fog),1);return;}
+vec3 n=normalize(norm);float l=dot(n,normalize(vec3(-.38,.82,.43)));
 vec3 c=l>.43?vCol:l>-.18?vCol*vec3(.82,.84,.9):vCol*vec3(.60,.64,.72);
-pixel=vec4(nightC(mix(c,vCol,uFill)),1.);}
+c=mix(c,vCol,uFill);
+// A band of light along the edges that face the sun.
+float rim=(1.-abs(dot(n,rd)))*max(dot(n,uSun),0.);if(rim>.4&&uFill<.5)c=min(c*1.14+vec3(.06,.035,0.),vec3(1.));
+pixel=vec4(mix(nightC(c),nightC(hazeO(rd)),fog),1.);}
 
 </script>
 <script type="text/plain" id="treev">
@@ -10660,6 +10668,26 @@ function wallFX(){
    sprite(m,14*k+4,10*k+3,color(age<.06?'fff0b0':'ffb347'),k);}
 }
 
+// A dark stippled patch on the ground under a vehicle of the army, which ties it to the ground; under an aircraft it fades and
+// spreads with height. Thrown a little away from the sun.
+let shadowMesh=null;
+function shadowBlob(p,r,f,vis,up=[0,1,0]){
+ if(!shadowMesh){const m=new Mesh(),pts=[];for(let i=0;i<12;i++){const a=-i/12*TAU;pts.push([Math.cos(a),0,Math.sin(a)]);}m.face(pts,'17141f',[0,1,0]);shadowMesh=m.finish();}
+ const fw=unit([f[0],0,f[2]]),rr=unit(cross(up,fw)),ff=cross(rr,up);
+ if(gl)gl.depthMask(false);objectDraw(shadowMesh,p,{r:mul(rr,r[0]),u:up,f:mul(ff,r[1])},0,vis);if(gl)gl.depthMask(true);
+}
+function aiShade(e,B,depth){
+ const sz=e.size||1,off=[-sun[0]*1.4,0,-sun[2]*1.4];
+ if(depth<900){
+  if(e.kind==='armor'){const g=madv(e.p,B.u,-1.42);shadowBlob(add(g,off),[2.5*sz,4.6*sz],B.f,.5,B.u);}
+  else if(e.kind==='heli'||e.kind==='jet'){const fl=floorAt(e.p[0],e.p[2]),h=e.p[1]-fl;if(h<140){const k=h/140,s=(e.kind==='jet'?6.5:5)*sz*(1+k*.6);
+   shadowBlob([e.p[0]+off[0]*(1+h*.05),fl+.35,e.p[2]+off[2]*(1+h*.05)],[s,s*(e.kind==='jet'?1.25:1)],B.f,.6*(1-k));}}
+ }
+ // Damage shows: below 45% of its armour a vehicle trails dark smoke from the hull, and below 20% it burns.
+ if(e.hp>0&&e.hp0&&e.hp<.45*e.hp0&&depth<1100&&clock>(e.smokeAt||0)){const bad=e.hp<.2*e.hp0;e.smokeAt=clock+(bad?.1:.22);
+  const q=madv(e.p,B.u,e.kind==='armor'?1.6:.4);motes.push({p:q,v:[(random()-.5)*2,3+random()*3,(random()-.5)*2],age:0,life:2+random()*.8,r:1.6+random()*1.2,kind:'smoke',oil:true,seed:random()*9});
+  if(bad&&random()<.6)motes.push({p:q.slice(),v:[(random()-.5)*2,2+random()*2,(random()-.5)*2],age:0,life:.45+random()*.3,r:1+random()*.6,kind:'flame',seed:random()*6});}
+}
 function drawEnemies(){
  if(!enemyModels)return;drawRaidModels();
  use('object');garageDraw();warModels();zepDraw();
@@ -10676,6 +10704,7 @@ function drawEnemies(){
        parts=[[K.hull,e.p,B],[K.turret,F.tP,F.tB]];if(e.hp)parts.push([K.barrel,F.gP,K.levels&&K.levels.gun===2?rotR(F.gB,-.24):F.gB]);}
      if(depth<365){if(gl)gl.depthMask(false);for(const offset of [[1,0],[-1,0],[0,1],[0,-1]])for(const p of parts)objectDraw(...p,1,1,offset);if(gl)gl.depthMask(true);}
      for(const p of parts)objectDraw(...p);
+     aiShade(e,B,depth);
      continue;
    }
    if(!e.hp&&e.kind!=='base'&&!e.fall)continue;
@@ -13191,7 +13220,7 @@ function boatAI(e,time){
 // Units for a battle: same machinery as contacts, with a team, a model and modules.
 function makeUnit(team,kind,p,extra={}){
  const cls=kindClass[kind],v=VARIANTS[cls][Math.floor(random()*3)],type=enemyTypes[kind];
- const props={team,size:v.size,variant:v,hp:Math.round(type.hp/v.armor*10)/10,radius:type.radius*v.size,name:team?v.name:'ALLY '+v.name.split(' ').pop(),fireAt:clock+3+random()*5,...extra};
+ const props={team,size:v.size,variant:v,hp:Math.round(type.hp/v.armor*10)/10,hp0:Math.round(type.hp/v.armor*10)/10,radius:type.radius*v.size,name:team?v.name:'ALLY '+v.name.split(' ').pop(),fireAt:clock+3+random()*5,...extra};
  if(team===1)return addContact(kind,null,p,props);
  const e={...type,id:1000+allies.length,kind,path:null,p,prev:p,next:0,B:squareBasis,...props};
  aiInit(e);updateContact(e,0);e.prev=e.p;allies.push(e);return e;
