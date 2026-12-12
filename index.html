@@ -6770,6 +6770,7 @@ precision highp sampler3D;
 uniform vec2 uRes;
 uniform vec3 uCam,uRight,uUp,uFront,uSun,uJet;
 uniform float uTan,uTime,uYaw,uTank;
+uniform vec2 uWing;
 uniform sampler3D uLookup;
 uniform sampler2D uPalette;
 const float FAR=13400.0, NEAR=.62, MAP=8192.0;
@@ -6822,6 +6823,15 @@ float planeShadow(vec3 p){
     vec2 d=p.xz-uJet.xz+max(above,0.)*uSun.xz/uSun.y;
     vec2 q=vec2(d.x*cos(uYaw)-d.y*sin(uYaw),d.x*sin(uYaw)+d.y*cos(uYaw));
     q/=1.+above*.0015;
+    if(uWing.x>=0.){
+      // Project a swept silhouette instead of the helicopter rotor disc.
+      float fold=uWing.x,span=mix(17.3,6.1,fold)*(1.-.16*abs(uWing.y));
+      float k=abs(q.x)/span;
+      float chord=mix(2.1,.12,smoothstep(.43,1.,k));
+      float z=1.36-abs(k-.37)*3.1-fold*max(0.,abs(q.x)-1.5)*1.9;
+      float edge=min(length(q/vec2(1.34,8.6))-1.,max(abs(q.y-z)-chord,(k-1.)*span));
+      return (1.-smoothstep(-.16,.35,edge))*(1.-smoothstep(120.,500.,above)*.7);
+    }
     float bodyEdge=min(length(q/vec2(1.35,3.1)-vec2(0,.12))-1.,max(abs(q.x)-.35,abs(q.y+5.3)-3.3));
     float s=1.-smoothstep(-.1,.25,bodyEdge);
     s=max(s,.38*(1.-smoothstep(6.2,6.8,length(q-vec2(0,.3)))));
@@ -7376,6 +7386,10 @@ function use(name){
  if(!gl)return {};const {p,loc}=programs[name];gl.useProgram(p);
  for(const [key,val] of [['uCam',cam.p],['uRight',cam.r],['uUp',cam.u],['uFront',cam.f],['uSun',sun],['uJet',aircraft.p]])if(loc[key]!=null)gl.uniform3fv(loc[key],val);
  if(loc.uRes!=null)gl.uniform2f(loc.uRes,size.w,size.h);
+ if(loc.uWing!=null){
+   const a=aircraft,wing=HELI&&VEH().id==='vesper';
+   gl.uniform2f(loc.uWing,wing?a.fold??0:-1,wing?Math.sin(a.rotor||0)*(a.beat??1):0);
+ }
  if(loc.uNight!=null)gl.uniform1f(loc.uNight,MAP==='city'?1:0);if(loc.uVoid!=null)gl.uniform1f(loc.uVoid,MAP==='agartha'?AG_VOID:0);if(loc.uEmit!=null)gl.uniform1f(loc.uEmit,name==='particle'||name==='ribbon'?1:name==='object'?2:0);
  if(loc.uTime!=null)gl.uniform1f(loc.uTime,clock);if(loc.uTan!=null)gl.uniform1f(loc.uTan,cam.tan);if(loc.uYaw!=null)gl.uniform1f(loc.uYaw,aircraft.yaw);if(loc.uTank!=null)gl.uniform1f(loc.uTank,JET?0:HELI?2:BOAT?3:1);return loc;
 }
@@ -8051,7 +8065,60 @@ function buildTankKits(){
   const d=new Mesh();block(d,[0,.02,0],[.2,.08,.2],['pipe','ink','ink']);
   prism(d,[[.13,-.05],[-.11,.32],[-.15,.85],[.03,1.12],[.15,1.1],[-.01,.84],[.03,.34],[.25,-.03]],-1.05,1.05,'darkCamo',['edge','camo','spine','edge','darkCamo','camo','darkCamo','ink'],'camo');
   KITS.tank.falke={hull:tankMesh,turret:t.finish(),barrel:b.finish(),radar:d.finish(),mount:[0,.55,-.4],trun:[0,1.0,.35],bore:4.75};}}
+// Vesper: two hinged spars per side, with a pleated fan behind the wrist.
+function buildVesper(){
+ const m=new Mesh(),ink='23232c',coal='393740',slate='55515a',rim='95816c',gold='dda561',glass='61828b';
+ m.loft([[-9,0,.2,.14,.23],[-6,0,.2,.38,.35],[-3,0,.23,.69,.66],[-1,0,.12,1.31,1.13],[2,0,.05,1.28,1],[4,0,0,.87,.82],[6.5,0,-.18,.45,.36],[8.6,0,-.25,.04,.05]],[coal,slate,coal,coal,slate,coal,ink],10);
+ m.loft([[1,0,.75,.68,.38],[2.5,0,.88,.84,.68],[3.1,0,.86,.81,.65],[4.8,0,.47,.59,.56],[5.8,0,.18,.24,.28]],[ink,glass,'405f70','9bc3c0'],8);
+ m.loft([[2.87,0,.87,.86,.69],[3.04,0,.87,.85,.69]],rim,8);
+ m.loft([[-4.5,0,.55,.31,.23],[-2.1,0,.95,.8,.55],[.55,0,1.06,.87,.48],[1.55,0,.98,.69,.32]],[coal,slate,ink],8);
+ const wings=[];
+ for(const s of [-1,1]){
+   const v=(x,y,z)=>[x*s,y,z],arm=new Mesh(),fan=new Mesh();
+   const spar=(mesh,a,b,r,t,c)=>carvedForm(mesh,[[a,r,r],[b,t,t]],[c,ink,coal,c],6);
+   // Twin shoulder nacelles and swept butterfly tail.
+   m.loft([[-3.4,s*1.63,.02,.28,.3],[-2.9,s*1.63,.02,.48,.5],[1,s*1.63,.06,.47,.54],[1.8,s*1.63,.06,.17,.22]],[rim,coal,slate],8);
+   m.loft([[-3.48,s*1.63,.02,.21,.21],[-3.41,s*1.63,.02,.25,.25]],'ff9947',8);
+   spar(m,v(1,.15,.4),v(2,.31,.44),.52,.32,rim);
+   spar(m,v(.98,.4,2.4),v(.26,-.1,7.3),.08,.025,gold);
+   for(let j=0;j<4;j++)spar(m,v(.37,1.34,-2+j*.42),v(.79,1.14,-2.16+j*.42),.095,.055,ink);
+   const fin=[v(.13,.25,-5.7),v(2.7,1.62,-8.7),v(2.85,1.65,-9.6),v(.12,.2,-8.4)];
+   m.face(fin,coal,[0,1,0]);spar(m,fin[0],fin[1],.13,.055,rim);
+   m.face([fin[1],fin[2],v(2.21,1.36,-9.31),v(2.1,1.32,-8.09)],gold,[0,1,0]);
+   m.face([v(.16,.18,-6.8),v(2.4,-.54,-8.35),v(.14,.08,-8.25)],slate,[0,1,0]);
+   const o=[0,0,0],joint=v(5.3,0,1.35);
+   arm.face([o,joint,v(5.3,-.08,-2.76),v(2,-.12,-2.32),v(0,-.1,-1.62)],coal,[0,1,0]);
+   spar(arm,o,joint,.34,.25,slate);
+   spar(arm,v(0,-.1,-1.5),v(3,0,.76),.08,.13,rim);
+   spar(arm,v(2,0,.51),v(2.5,0,-2.47),.1,.04,ink);
+   spar(arm,v(4.65,0,1.2),v(5.48,0,1.38),.33,.29,gold);
+   const ribs=[[0,-4.11],[1.24,-4.27],[2.8,-4.21],[4.04,-4.06],[5.83,-3.87],[7.1,-3.5],[8.65,-3.07],[10.23,-2.32]].map(([x,z])=>v(x,-x*.048,z));
+   for(let j=1;j<ribs.length;j++){
+     const a=ribs[j-1],b=ribs[j],crease=add(lerpV(a,b,.5),[0,.13,.12]);
+     fan.face([o,a,crease],j%2?rim:coal,[0,1,0]);fan.face([o,crease,b],j%2?'76695f':ink,[0,1,0]);
+   }
+   for(const tip of ribs)spar(fan,o,tip,.105,.035,ink);
+   const peak=v(5.7,-.15,-.55),tip=ribs[7];
+   fan.face([o,peak,tip],coal,[0,1,0]);
+   spar(fan,o,peak,.25,.14,slate);spar(fan,peak,tip,.14,.035,rim);
+   wings.push({s,joint,arm:arm.finish(),fan:fan.finish()});
+ }
+ KITS.heli.vesper={hull:m.finish(),wings,rails:[[-1.64,-.6,1],[1.64,-.6,1],[-1.64,-.8,1],[1.64,-.8,1]]};
+}
+function vesperParts(p,B,kit,phase,fold,beat){
+ const parts=[[kit.hull,p,B]];
+ for(const {s,joint,arm,fan} of kit.wings){
+   const shoulder=modelPoint([s*1.88,.32,.43],p,B);
+   // The wrist trails the powered downstroke, then sweeps aft for a dive.
+   const root=rotF(spinUp(B,s*fold*1.04),s*(.19+.44*beat*Math.sin(phase)));
+   const wrist=modelPoint(joint,shoulder,root);
+   const outer=rotF(spinUp(root,s*fold*.54),s*(-.26+.36*beat*Math.sin(phase-1.22)));
+   parts.push([arm,shoulder,root],[fan,wrist,outer]);
+ }
+ return parts;
+}
 function buildHeliKits(){
+ buildVesper();
  KITS.heli.hornet={hull:armorModels.playerHeli,rotors:[{mesh:armorModels.rotor,at:[0,1.95,.15],rate:1},{mesh:armorModels.tailRotor,at:[.32,2.1,-8.9],side:true,rate:2.6}],rails:[[-2.45,-.38,1.3],[2.45,-.38,1.3],[-2.45,-.58,1.3],[2.45,-.58,1.3]]};
  const skin='b4aa84',dark='7b8466',tail='c75f51',ink='303640';
  // AH-3 Kestrel: a bubble-nosed scout on skids with a T tail.
@@ -8343,6 +8410,7 @@ function kitOf(cls,v,look=0){
  const key=cls+v.id+look;if(kitCache[key])return kitCache[key];
  const base=KITS[cls][v.id],paintJob=typeof look==='string'?(m,k)=>skinMesh(m,SKINS[look],k):look===1?m=>recolor(m,hostileInk):look===2?m=>recolor(m,scorched):m=>tinted(m,v.tint),out={...base};
  for(const k of ['hull','turret','barrel'])if(base[k])out[k]=paintJob(base[k],k);
+ if(base.wings)out.wings=base.wings.map(w=>({...w,arm:paintJob(w.arm,'arm'),fan:paintJob(w.fan,'fan')}));
  return kitCache[key]=out;
 }
 function initJetMesh(){
@@ -8403,7 +8471,7 @@ function drawPlane(){
  if(cam.plane<.015)return;use('object');if(gl)gl.depthMask(false);
  const a=aircraft,dead=!raid.hp&&raid.deathAt,M=wornKit(playerClass(),VEH(),dead?2:skinLook(),playerMods);
  let parts;
- if(HELI)parts=dead?[[M.hull,a.p,body]]:heliParts(a.p,body,a.rotor||0,M);
+ if(HELI)parts=dead?[[M.hull,a.p,body]]:heliParts(a.p,body,a.rotor||0,M,a);
  else if(JET)parts=sahurMode?sahurParts():[[M.hull,a.p,body]];
  else if(dead){
    // The turret is blown off its ring and comes down beside the hull.
@@ -8426,7 +8494,13 @@ function drawPlane(){
 // Spin a basis about its own up axis (main rotor) or build a disc facing sideways (tail rotor).
 const spinUp=(B,t)=>{const c=Math.cos(t),s=Math.sin(t);return {r:add(mul(B.r,c),mul(B.f,-s)),u:B.u,f:add(mul(B.f,c),mul(B.r,s))};};
 const spinSide=(B,t)=>{const c=Math.cos(t),s=Math.sin(t);return {r:add(mul(B.f,c),mul(B.u,s)),u:B.r,f:add(mul(B.u,c),mul(B.f,-s))};};
-function heliParts(p,B,rotor,kit){
+function heliParts(p,B,rotor,kit,unit){
+ if(kit.wings){
+   if(unit===aircraft)return vesperParts(p,B,kit,rotor,unit.fold??0,unit.beat??1);
+   if(unit?.to?.wing)return vesperParts(p,B,kit,clock*10,...unit.to.wing);
+   const glide=smooth(48,148,unit?.to?.v?length(unit.to.v):0);
+   return vesperParts(p,B,kit,clock*10,glide*smooth(.1,.52,-B.f[1]),1-glide*(1-smooth(.02,.38,B.f[1])));
+ }
  const parts=[[kit.hull,p,B]];
  for(const r of kit.rotors)parts.push([r.mesh,modelPoint(r.at,p,B),r.side?spinSide(B,rotor*r.rate):spinUp(B,rotor*r.rate)]);
  return parts;
@@ -10596,7 +10670,7 @@ function drawEnemies(){
    if(e.ai){
      if(e.kind!=='armor'&&!e.hp&&!e.fall)continue;
      const cls=kindClass[e.kind],K=wornKit(cls,e.variant||VARIANTS[cls][1],!e.hp?2:e.skin?e.skin:e.team===0?0:1,depth<700?e.mods:null),B=rocked(e);let parts;
-     if(e.kind==='heli')parts=heliParts(e.p,B,e.rotor||0,K);
+     if(e.kind==='heli')parts=heliParts(e.p,B,e.rotor||0,K,e);
      else if(e.kind==='jet')parts=[[K.hull,e.p,B]];
      else{const F=armorFrames(e.p,B,e.yaw,e.turret,e.hp?e.elev||0:-.08,K.mount,K.trun);
        parts=[[K.hull,e.p,B],[K.turret,F.tP,F.tB]];if(e.hp)parts.push([K.barrel,F.gP,K.levels&&K.levels.gun===2?rotR(F.gB,-.24):F.gB]);}
@@ -12722,7 +12796,7 @@ function stepCollisions(dt,prev){
    const b=solidAt(a.p[0],a.p[2],5);
    if(b&&a.p[1]<b.p[1]+bHeight(b)+1.5&&clock-ramAt>.6){
      ramAt=clock;const q=pushOut(a.p[0],a.p[2],5.5);if(q)a.p=[q.x,a.p[1],q.z];
-     ramFX(a.p,10);strikeBuilding(b,a.p,1.2);hurt(24);a.speed*=-.4;notifyCombat('ROTOR STRIKE');
+     ramFX(a.p,10);strikeBuilding(b,a.p,1.2);hurt(24);a.speed*=-.4;notifyCombat(VEH().id==='vesper'?'WING STRIKE':'ROTOR STRIKE');
    }
  }
  if(TANK&&!BOAT&&Math.abs(a.speed)>2.5&&raid.hp){
@@ -12749,7 +12823,8 @@ const VARIANTS={
   {id:'mantis',name:'GH-9 MANTIS',role:'Coaxial gunship',scale:1,barrel:1,size:1.25,mass:1.5,speed:.78,armor:.65,fire:1.45,reload:5,tint:[.86,.92,.86],stats:[.45,.9,.95]},
   {id:'wraith',name:'SH-0 WRAITH',role:'Stealth  /  blink dash',kind:'stealth',secret:true,scale:1,barrel:1,size:1,mass:.9,speed:1.15,armor:1.1,fire:1.1,reload:3.6,tint:[1,1,1],stats:[.85,.45,.75]},
   // lift: a flying lorry. Slow and very tough; supplies it delivers last twice as long and it picks crates up from further off.
-  {id:'atlas',name:'CH-8 ATLAS',role:'Heavy lift  /  carries allies',lift:true,scale:1,barrel:1,size:1.7,mass:2.6,speed:.72,armor:.5,fire:.9,reload:5,tint:[1,1,1],stats:[.3,1,.6]}],
+  {id:'atlas',name:'CH-8 ATLAS',role:'Heavy lift  /  carries allies',lift:true,scale:1,barrel:1,size:1.7,mass:2.6,speed:.72,armor:.5,fire:.9,reload:5,tint:[1,1,1],stats:[.3,1,.6]},
+  {id:'vesper',name:'OT-7 VESPER',role:'Ornithopter  /  hover & glide',scale:1,barrel:1,size:1.04,mass:.82,speed:1,armor:1.32,fire:.83,reload:4.8,tint:[1,1,1],stats:[1,.36,.57]}],
  boat:[
   {id:'skiff',name:'PT-12 SKIFF',role:'Torpedo boat',scale:1,barrel:1,size:.65,mass:.5,speed:1.45,armor:1.4,fire:.75,reload:4,tint:[1.08,1.04,.9],stats:[1,.3,.5]},
   {id:'heron',name:'PG-4 HERON',role:'Gunboat',scale:1,barrel:1,size:1,mass:1,speed:1,armor:1,fire:1,reload:5.25,tint:[1,1,1],stats:[.6,.6,.7]},
@@ -12948,7 +13023,7 @@ function redeploy(){
  if(battle.on){spawnVehicle();const [x,z]=battle.base[0];if(JET){const [jx,jz]=jetStart(0);a.p=[jx,Math.max(415,floorAt(jx,jz)+280),jz];a.yaw=a.turret=a.aimYaw=battle.dir;body=gunB=turretB=basis(a.yaw,a.pitch,a.bank);chaseYaw=a.yaw;}else if(HELI){const [hx,hz]=heliHome(0);a.p=[hx,floorAt(hx,hz)+(MAP==='city'?70:38),hz];if(agRebel(0)){const S=AG_SHIPS[0];a.p=[S[0]+110,S[1]-70,S[2]+60];}a.yaw=a.turret=battle.dir;}else if(BOAT)a.p=[x,.1,z];else if(!(TANK&&(landingPlayer()||hangarPlayer()||agDropPlayer()))){const s=battle.assault&&(battle.assault.def===0?agAssaultSite(4):battle.assault.stage>1&&agAsForward(4))||armorSite(x,z);if(s)a.p=s;}if(TANK)tankFrames();return;}
  Object.assign(a,{cobra:null,poweredVelocity:null,rearView:false,cameraRear:0,pitch:0,bank:0,speed:JET?83:0,boost:0,roll:0,spin:-1,turn:0,vs:0,climb:0,recoil:0,orbit:null,cloak:false,salvo:0});
  if(JET){a.p=[bx,Math.max(floorAt(bx,bz)+280,Math.min(high+160,700)),bz];body=gunB=turretB=basis(a.yaw,0,0);}
- else if(HELI){a.p=[bx,floorAt(bx,bz)+45,bz];body=basis(a.yaw,0,0);}
+ else if(HELI){if(VEH().id==='vesper')Object.assign(a,{fold:0,beat:1,sweep:false});a.p=[bx,floorAt(bx,bz)+45,bz];body=basis(a.yaw,0,0);}
  else if(BOAT){const w=waterSite(bx,bz);if(w)a.p=[w[0],.1,w[1]];else spawnVehicle();}
  else{const s=armorSite(bx,bz);if(s)a.p=s;else spawnVehicle();}
  if(TANK)tankFrames();
@@ -13383,6 +13458,7 @@ function netPlayer(m){
    P.k=m.k;P.v=vid;P.unit=netUnit(m.k,vid,team,'',{pid:id});P.unit.name='P'+id+' '+P.unit.variant.name.split(' ').pop();P.unit.hp=0;
  }
  const e=P.unit,hp=nNum(m.hp,0,100);netAim(e,m.a,0);netShotsIn(P,m);
+ if(vid==='vesper'&&Array.isArray(m.wing))e.to.wing=[nNum(m.wing[0],0,1),nNum(m.wing[1],0,1)];
  // The player's paint, commander and second vehicle: drawn here as they are in that player's game.
  const sk=String(m.sk||'').slice(0,32),cls=kindClass[e.kind],H=HEROES[String(m.h||'')];e.skin=SKINS[sk]&&sk.endsWith('.'+cls)?sk:null;e.rides=nNum(m.rd,0,NET_MAX);P.hero=H?H.name:'';
  e.name=(H?H.name:'P'+id)+'  /  '+e.variant.name.split(' ').pop();e.tag=H?H.name:'P'+id;
@@ -13471,7 +13547,7 @@ function netStep(){
    for(const s of raid.shots){if(s.nsent)continue;s.nsent=1;if(nb.length<14)nb.push([...s.p.map(nR1),...s.dir.map(nR3)]);}
    for(const s of shots){if(s.dead)continue;if(!s.nid)s.nid=++net.mid;if(nm.length<16)nm.push([s.nid,(s.shell?1:0)|(s.rocket?2:0)|(s.bomb?4:0),Math.round(s.v||0),...s.p.map(nR1),...s.dir.map(nR3)]);}
    const tw=twinOn()&&raid.hp>0?twinShift().map(nR1):0,fl=ARM()==='flame'&&raid.hp&&(clock<aircraft.flameUntil||heldKeys.has('Cannon')||armHeld)?1:0;
-   netSend({t:'st',b:nb,m:nm,id:net.id,side:SIDE,sk:skinLook()||'',h:heroId,tw,fl,rd:ride.pid||0,k:BOAT?'gunboat':TANK?'armor':HELI?'heli':'jet',v:VEH().id,hp:raid.hp&&clock>=raid.respawn?raid.hp:0,
+   netSend({t:'st',b:nb,m:nm,wing:VEH().id==='vesper'?[nR3(a.fold),nR3(a.beat)]:undefined,id:net.id,side:SIDE,sk:skinLook()||'',h:heroId,tw,fl,rd:ride.pid||0,k:BOAT?'gunboat':TANK?'armor':HELI?'heli':'jet',v:VEH().id,hp:raid.hp&&clock>=raid.respawn?raid.hp:0,
      a:[...a.p.map(nR1),...body.f.map(nR3),...body.u.map(nR3),nR3(a.yaw),nR3(TANK||BOAT?a.turret:a.yaw),nR3(TANK?a.elev||0:0)]});}
  if(net.host&&now>=net.snapAt){net.snapAt=now+100;netSnapOut();}
 }
@@ -14332,6 +14408,10 @@ function desiredCamera(mode){
  if(HELI){
    if(mode===0)return {off:[0,88,0],r:[1,0,0],u:[0,0,1],f:[0,-1,0],tan:.62,panel:0,plane:1,sight:0};
    if(mode===2)return {off:add(mul(body.u,.62),mul(body.f,2.55)),...body,tan:.585,panel:1,plane:0,sight:0};
+   if(VEH().id==='vesper'){
+     const follow=basis(chaseYaw,chasePitch,0),distance=clamp(38*glass.clientHeight/glass.clientWidth,32,90);
+     return {off:add(mul(follow.f,-distance),mul(follow.u,distance*.36)),...basis(chaseYaw,chasePitch-.19,chaseBank*.23),tan:.53,panel:0,plane:1,sight:0};
+   }
    const portrait=glass.clientWidth<glass.clientHeight,distance=portrait?40:30;
    const off=add(mul(f,-distance),mul(r,portrait?0:-3));off[1]=9.5-chasePitch*14;
    return {off,...basis(chaseYaw+(portrait?0:.05),chasePitch*.5-.17,chaseBank*.2),tan:.5,panel:0,plane:1,sight:0};
@@ -14431,7 +14511,7 @@ function engage(){
  // The first start also turns the score on; N or the header button mutes it again.
  if(!sound.asked){sound.asked=true;if(!sound.enabled)toggleSound();}
  $('cover').classList.add('gone');$('scene').classList.add('playing');
- const hint={mlrs:'LMB ROCKET SALVO  /  C NUCLEAR MISSILE',stealth:'C CLOAK  /  SHIFT BLINK',carrier:'C LAUNCHES THE TALON',gunship:'GUNNER SEAT  /  SPACE TAKES THE PILOT SEAT'}[SK()];if(hint)notifyCombat(hint);
+ const hint=VEH().id==='vesper'?'AIM WITH MOUSE  /  '+keyName(bindings.Forward).toUpperCase()+' FLY  /  RELEASE TO HOVER':{mlrs:'LMB ROCKET SALVO  /  C NUCLEAR MISSILE',stealth:'C CLOAK  /  SHIFT BLINK',carrier:'C LAUNCHES THE TALON',gunship:'GUNNER SEAT  /  SPACE TAKES THE PILOT SEAT'}[SK()];if(hint)notifyCombat(hint);
  nameViews();if(SK()==='gunship'&&!piloting()&&view===1)seatCamera();else setView(view);
  // The patrol opens on a title card, and command comes up on the radio.
  feel.intro=clock;feel.cracks.length=0;feel.specks.length=0;radio.queue.length=0;radio.line=null;radio.cool={};
@@ -14740,8 +14820,53 @@ function simulateBoat(dt){
  cameraStep(dt);stepCombat(dt,previous);raidStep(dt,previous);stepEffects(dt,-5);updateStores();updateAudio();
 }
 // Gunship: velocity-based hover. W/S pitch the nose for speed, A/D and the mouse yaw, Q/E change height; the mouse height aims the chin gun.
+// W drives along the nose. Releasing it uses wing lift to arrest travel, even on a slope.
+function stepVesper(a,dt,held){
+ const brake=held('Reverse'),drive=held('Forward')&&!brake;
+ const boost=drive&&(keyBoost||touchBoost)&&raid.hp>0;
+ if(boost&&!burnWas)qaStats.boosts++;burnWas=boost;
+ a.boost=approach(a.boost,boost?1:0,3,dt);
+ const response=v=>Math.sign(v)*Math.pow(sat((Math.abs(v)-.045)/.955),1.3);
+ const high=smooth(40,235,a.speed),stick=engaged&&piloted;
+ let turn=Number(held('Right'))-Number(held('Left')),pitch=0;
+ if(stick&&view===0){
+   if(Math.hypot(steering.x,steering.y)>.12)turn+=clamp(angle(Math.atan2(steering.x*size.w/size.h,-steering.y)-a.yaw)*2,-1,1);
+ }else if(stick){turn+=response(steering.x);pitch=-response(steering.y)*.86;}
+ const lift=modF(playerMods,'rotor',.58,0);
+ a.turn=approach(a.turn,clamp(turn,-1,1)*mix(1.58,.72,high)*(1-.32*a.fold)+(modF(playerMods,'tail',1,0)?0:1.5),5,dt);
+ a.yaw=angle(a.yaw+a.turn*dt);
+ a.pitch=approach(a.pitch,pitch,5,dt);
+ a.bank=approach(a.bank,clamp(a.turn*(.17+.77*high),-.85,.85),5,dt);
+ body=basis(a.yaw,a.pitch,a.bank);
+ if(!drive||pitch>.08)a.sweep=false;
+ const dive=drive?smooth(.09,.55,-a.pitch):0;
+ const target=(166+95*a.boost+18*Math.max(dive,a.fold))*VEH().speed*HERO().speed*modF(playerMods,'engine',.6,.24);
+ a.speed=approach(a.speed,drive?target:0,drive?1.18:brake?5.8:3.2,dt);
+ if(!drive&&Math.abs(a.speed)<.25)a.speed=0;
+ a.fold=approach(a.fold,Math.max(dive,Number(a.sweep))*smooth(15,95,a.speed),6,dt);
+ const flap=drive?1-smooth(48,148,a.speed)*(1-smooth(.02,.38,a.pitch)):1;
+ a.beat=approach(a.beat,lift*flap*(1-a.fold),7,dt);
+ a.rotor=(a.rotor+dt*(10+3*a.boost+4*Math.max(0,a.pitch)))%TAU;
+ a.climb=lift?body.f[1]*a.speed*(a.pitch>0?lift:1):-12;
+ let [x,y,z]=madv(a.p,body.f,a.speed*dt);y=a.p[1]+a.climb*dt;
+ const floor=airFloor(x,z,a.p[1]);
+ a.guard=y<floor+6;
+ y=Math.min(Math.max(y,floor+5),airCeil(x,z,a.p[1]),1600);
+ a.p=[x,y,z];a.elev=a.pitch;a.turret=a.aimYaw=a.yaw;a.aimPitch=a.pitch;
+ gunB=turretB=body;gunPivot=turretPivot=modelPoint([0,-.72,4.4],a.p,body);
+ a.agl=y-floor;
+}
 function simulateHeli(dt){
  clock+=dt;if(SK()==='stealth')stepStealth(dt);const a=aircraft,previous=a.p,wasY=a.p[1],held=k=>heldKeys.has(k);
+ if(VEH().id==='vesper')stepVesper(a,dt,held);
+ else stepRotorcraft(a,dt,held);
+ a.vs=approach(a.vs,(a.p[1]-wasY)/dt,3.2,dt);
+ a.slip=approach(a.slip,clamp(a.turn-a.bank,-.44,.44),2.9,dt);a.g=approach(a.g,1+Math.abs(a.climb)/30,3,dt);
+ for(let i=0;i<2;i++)a.rpm[i]=approach(a.rpm[i],78+14*a.boost+Math.min(20,Math.abs(a.climb))*.6+.82*Math.sin(clock*(1.6+i*.2)+i),2.4,dt);
+ qaStats.minClearance=Math.min(qaStats.minClearance,a.agl);
+ cameraStep(dt);stepCombat(dt,previous);raidStep(dt,previous);stepEffects(dt,ground(a.p[0],a.p[2]));updateStores();updateAudio();
+}
+function stepRotorcraft(a,dt,held){
  const boosting=(keyBoost||touchBoost)&&raid.hp>0&&SK()!=='stealth';
  if(boosting&&!burnWas)qaStats.boosts++;burnWas=boosting;
  a.boost=approach(a.boost,boosting?1:0,boosting?3:2.6,dt);
@@ -14766,11 +14891,7 @@ function simulateHeli(dt){
  a.turret=a.yaw;gunB=basis(a.yaw,a.elev,0);gunPivot=modelPoint([0,-1.05,3.1],a.p,body);turretB=body;turretPivot=gunPivot;
  a.aimYaw=a.yaw;a.aimPitch=a.elev;
  a.rotor=((a.rotor||0)+dt*(26+6*a.boost))%TAU;
- a.agl=a.p[1]-floor;a.vs=approach(a.vs,(a.p[1]-wasY)/dt,3.2,dt);
- a.slip=approach(a.slip,clamp(a.turn-a.bank,-.44,.44),2.9,dt);a.g=approach(a.g,1+Math.abs(a.climb)/30,3,dt);
- for(let i=0;i<2;i++)a.rpm[i]=approach(a.rpm[i],78+14*a.boost+Math.abs(a.climb)*.6+.82*Math.sin(clock*(1.6+i*.2)+i),2.4,dt);
- qaStats.minClearance=Math.min(qaStats.minClearance,a.agl);
- cameraStep(dt);stepCombat(dt,previous);raidStep(dt,previous);stepEffects(dt,ground(x,z));updateStores();updateAudio();
+ a.agl=a.p[1]-floor;
 }
 function fireHeli(){
  if(!ready||!raid.hp)return;engage();if(VEH().lift){notifyCombat('TRANSPORT  /  NO MISSILES');return;}let rail=-1;for(let j=0;j<4;j++){const i=(nextRail+j)%4;if(reload[i]<=clock){rail=i;break;}}
@@ -14961,6 +15082,10 @@ function simulateRide(dt){
 function rideHint(){if(!ride.pid&&clock>ride.hint&&rideNear()){ride.hint=clock+15;notifyCombat('ALLIED ATLAS IN REACH  /  SPECIAL TO BOARD');}}
 function special(){
  if(!ready)return;if(!engaged){engage();return;}if(!raid.hp)return;if(tryRide())return;
+ if(VEH().id==='vesper'){
+   if(!heldKeys.has('Forward')){notifyCombat('THRUST FORWARD TO SWEEP WINGS');return;}
+   aircraft.sweep=!aircraft.sweep;return;
+ }
  const k=SK();
  if(k==='mlrs')fireNuke();else if(k==='stealth')toggleCloak();else if(k==='carrier')launchWing();else if(k==='talon')recoverWing();else if(k==='gunship')seatCamera();
 }
@@ -15309,7 +15434,13 @@ function drawWingProps(){
 }
 // One line of status for the secret weapon, under the sector box.
 function specialHud(g,x,y){
- const k=SK(),a=aircraft,c=carrier;if(!k)return;
+ const k=SK(),a=aircraft,c=carrier;
+ if(VEH().id==='vesper'){
+   const label=a.fold>.5?'SWEPT':a.speed<1?'HOVER':a.beat<.28?'GLIDE':'FLAP';
+   rect(g,x,y,66,12,'#252734');txt(g,label,x+4,y+3,'#ffe9b8');
+   rect(g,x+38,y+5,24,2,'#514a4c');rect(g,x+38,y+5,Math.round(24*(1-a.fold)),2,'#ffd98a');return;
+ }
+ if(!k)return;
  if(k==='gunship'){rect(g,x,y,80,12,'#252734');rect(g,x,y,2,12,'#ffd98a');txt(g,(piloting()?'PILOT':'GUNNER')+'  '+keyName(bindings.Camera).toUpperCase(),x+6,y+3,'#ffe9b8');return;}
  let label='',fill=1,ok=true;
  if(k==='mlrs'){const left=(a.nukeReady||0)-clock;ok=left<=0;label=ok?'NUKE  C':'NUKE '+Math.ceil(left);fill=ok?1:1-left/NUKE.wait;}
@@ -15645,6 +15776,7 @@ const COCKPITS={
  talon:{trim:{shadow:'#161c22',edge:'#7f8c96',panel:'#46525c',rail:'#2c3640',glint:'#b4c2cc',inner:'#8c9aa4',coaming:'#38434c'},top:[[0,29],[23,21],[67,18],[82,10],[180,6],[221,4],[231,0]],tex:'brushed',frame:'bow',hud:'std',stripe:'#f2d23c',tag:'#e8eef2',kit:{shape:'square',rim1:'#10161c',rim2:'#9aa8b2',rim3:'#38434c',face:'#121a20',inner:'#34424c',major:'#e8eef2',minor:'#7f8c96',ftext:'#b4c2cc',needle:'#f2d23c',hub:'#9aa8b2',accent:'#f2d23c',ro:['#121a20','#0a1014','#8c9aa4','#e8eef2'],scope:'#b8ffd0',thr:'lever',lamps:'led',sw:'button',order:['spd','att','alt','hdg','vsi','rpm']}}
 };
 // The newer aircraft take a frame after their nearest relative and instruments of their own.
+COCKPITS.vesper=COCKPITS.wraith;
 COCKPITS.atlas={...COCKPITS.mantis,kit:{...COCKPITS.kestrel.kit,shape:'square',lamps:'led',sw:'breaker',order:['rpm','spd','att','alt','hdg','vsi']}};
 COCKPITS.anvil={...COCKPITS.striker,kit:{...COCKPITS.striker.kit,shape:'round',lamps:'bar',sw:'toggle',order:['spd','alt','att','hdg','rpm','vsi']}};
 COCKPITS.harrow={...COCKPITS.talon,kit:{...COCKPITS.talon.kit,shape:'oct',thr:'twin',sw:'key',order:['att','spd','alt','hdg','vsi','rpm']}};
@@ -15816,12 +15948,12 @@ function panelArt(){
    for(const x of [48,111,184,247,320,382,454,522])line(g,x,26,x-4,111,'#343f45');
  }
  const K=GK=C&&C.kit?{...GAUGE0,text:C.tag,cap:C.tag,...C.kit}:GAUGE0;
- const hdg=mod(Math.round(a.yaw/DEG),360),kt=Math.round(Math.abs(a.speed)*1.94384),ft=Math.round(a.p[1]*3.28084),top=HELI?160:320;
+ const hdg=mod(Math.round(a.yaw/DEG),360),kt=Math.round(Math.abs(a.speed)*1.94384),ft=Math.round(a.p[1]*3.28084),top=VEH().id==='vesper'?600:HELI?160:320;
  // Six places round the scope; the last, over the turn gauge, has no readout under it.
  const SX=[85,149,213,351,412,485],SY=[54,55,52,51,54,52],SR=[22,27,23,21,20,21],LY=[24,21,21,23,25,28];
  const ry=(y,r)=>Math.max(84,y+r+5);
  const DRAW={
-  spd:(x,y,r,ly,ro)=>{txt(g,'AIR SPEED',x,ly,K.text,'center');scaleDial(g,x,y,r,0,top,kt,HELI?['0','40','80','120','160']:['0','80','160','240','320'],'KTS');if(ro)readout(g,x-24,ry(y,r),48,'IAS',kt);},
+  spd:(x,y,r,ly,ro)=>{txt(g,'AIR SPEED',x,ly,K.text,'center');scaleDial(g,x,y,r,0,top,kt,top===600?['0','150','300','450','600']:HELI?['0','40','80','120','160']:['0','80','160','240','320'],'KTS');if(ro)readout(g,x-24,ry(y,r),48,'IAS',kt);},
   att:(x,y,r,ly,ro)=>{txt(g,'ATTITUDE',x,ly,K.text,'center');attitude(g,x,y,r,a);if(ro)readout(g,x-27,ry(y,r),54,'PITCH',Math.round(a.pitch/DEG));},
   alt:(x,y,r,ly,ro)=>{txt(g,'ALTIMETER',x,ly,K.text,'center');bezel(g,x,y,r);
     for(let i=0;i<30;i++)tick(g,x,y,i%3?r-6:r-8,r-4,i*TAU/30,i%3?K.minor:K.major);
@@ -17172,7 +17304,12 @@ function ownEngine(t,r,b){
  else{const boat=mode==='boat';f1=((boat?19:23)+r*(boat?.4:.55))*M.pitch;v1=(.095+.04*n)*M.body;v2=.033+.015*n;cut=(130+r*4.5+b*160)*M.cut;chop=((boat?5.5:7.5)+r*(boat?.15:.21))*M.chop*(M.wheels?1.5:1);depth=Math.min(.9,(.6-.2*n)*M.depth*(M.wheels?.5:1));f3=2300+b*1300;v3=b*.007;}
  // The recorded rotor, once it has been decoded, takes the place of the synthetic one.
  if(sound.heli&&!E.rotor){const s=ac.createBufferSource(),g=ac.createGain();s.buffer=sound.heli;s.loop=true;s.loopStart=HELI_LOOP[0];s.loopEnd=HELI_LOOP[1];g.gain.value=0;s.connect(g).connect(sound.ambience);s.start(0,HELI_LOOP[0]);E.rotor={s,g};}
- if(E.rotor){const h=mode==='heli';E.rotor.g.gain.setTargetAtTime(h?1.5*on*(.8+.25*b)*M.vol:0,t,T);E.rotor.s.playbackRate.setTargetAtTime(clamp(r/84*M.rotor,.55,1.6),t,.2);if(h)v1=v2=v3=0;}
+ if(mode==='heli'&&VEH().id==='vesper'){
+   const beat=aircraft.beat??1;
+   f1=54+36*b;v1=.046+.085*beat;v2=.025;cut=310+340*b;
+   chop=1.6+.47*b;depth=.84*beat;v3=.003+.005*b;
+ }
+ if(E.rotor){const h=mode==='heli'&&VEH().id!=='vesper';E.rotor.g.gain.setTargetAtTime(h?1.5*on*(.8+.25*b)*M.vol:0,t,T);E.rotor.s.playbackRate.setTargetAtTime(clamp(r/84*M.rotor,.55,1.6),t,.2);if(h)v1=v2=v3=0;}
  // The recorded tank for a tracked one: it idles low and quiet, and climbs in pitch and level with the revolutions. Wheeled models keep the synthetic engine.
  if(sound.tank&&!E.tank){const s=ac.createBufferSource(),g=ac.createGain();s.buffer=sound.tank;s.loop=true;s.loopStart=TANK_LOOP[0];s.loopEnd=TANK_LOOP[1];g.gain.value=0;s.connect(g).connect(sound.ambience);s.start(0,TANK_LOOP[0]);E.tank={s,g};}
  E.tracked=!!E.tank&&mode==='tank'&&!M.wheels;
@@ -17835,7 +17972,7 @@ function saveBindings(){try{localStorage.setItem('dusk.bindings.'+MODE,JSON.stri
 function hint(key,label){const s=document.createElement('span');s.className='hint';const k=document.createElement('span');k.className='key';k.textContent=key;s.append(k,label);return s;}
 function showKeys(){
  const list=$('bindList');list.textContent='';
- for(const name of Object.keys(defaults)){const b=document.createElement('button');b.textContent=name+'   '+(listen===name?'Press a key…':keyName(bindings[name]));b.onclick=()=>{listen=name;showKeys();};list.appendChild(b);}
+ for(const name of Object.keys(defaults)){if(VEH().id==='vesper'&&(name==='Up'||name==='Down'))continue;const b=document.createElement('button');b.textContent=name+'   '+(listen===name?'Press a key…':keyName(bindings[name]));b.onclick=()=>{listen=name;showKeys();};list.appendChild(b);}
  const k=n=>keyName(bindings[n]).toUpperCase(),box=$('keyHints');box.textContent='';
  const rows=JET?[['LMB','Roll'],['HOLD','Boost'],[k('Missile')+' / RMB','Missile'],[k('Camera'),'View'],[k('Gun'),'Gun']]
   :HELI?[[['Forward','Left','Reverse','Right'].map(k).join(''),'Fly'],[k('Down')+' '+k('Up'),'Height'],['LMB / '+k('Rockets'),'Rockets'],['RMB / '+k('Gun'),'Gun'],[k('Camera'),'View']]
@@ -17847,7 +17984,14 @@ function showKeys(){
  if(VEH().id==='su47')rows.push(['CAPS LOCK','Hold for Cobra'],['C','Toggle rear view']);
  if(kind==='vtol')rows.push(['C','Hover / fly'],['HOVER','WASD fly, Q E height']);if(VEH().bomber)rows.push(['AUTO','Tail gun']);
  if(kind==='stealth')rows.push([k('Boost'),'Dash']);if(extra)rows.push([k('Special'),extra]);
- const touch=kind==='gunship'?'Camera':extra;$('specialTouch').hidden=!touch;$('specialTouch').textContent=touch?touch.split(' ')[0]:'';
+ const vesper=VEH().id==='vesper';
+ if(vesper)rows.splice(0,2,[k('Forward'),'Fly'],[k('Reverse'),'Brake'],[k('Boost'),'Boost'],[k('Special'),'Sweep']);
+ if(HELI&&!BATTLE){
+   $('tipKey').textContent=vesper? k('Forward') : MODE_INFO.heli.tipKey;
+   $('tipText').textContent=vesper?'Aim with the mouse. Hold forward to fly, release to hover. Dive to fold the wings.':MODE_INFO.heli.tip;
+ }
+ for(const b of document.querySelectorAll('.heliOnly[data-drive]'))b.style.display=vesper?'none':'';
+ const touch=vesper?'Sweep':kind==='gunship'?'Camera':extra;$('specialTouch').hidden=!touch;$('specialTouch').textContent=touch?touch.split(' ')[0]:'';
  rows.push([k('Repair'),'Repair'],[k('Map'),'Map']);for(const [a,b] of rows)box.appendChild(hint(a,b));
  if(JET){$('tipText').textContent='Press '+keyName(bindings.Transform)+' three times in flight for a surprise.';$('secretTouch').textContent=keyName(bindings.Transform);}
 }
@@ -18145,6 +18289,7 @@ function previewParts(cls,v,t,look=0){
  if(!KITS[cls]||!KITS[cls][v.id])return null;
  const kit=kitOf(cls,v,look),O=[0,0,0],parts=[[kit.hull,O,IDENT]];
  if(kit.turret){const fr=armorFrames(O,IDENT,0,.5*Math.sin(t*1.1),.05,kit.mount,kit.trun);parts.push([kit.turret,fr.tP,fr.tB],[kit.barrel,fr.gP,fr.gB]);}
+ if(kit.wings)return vesperParts(O,IDENT,kit,t*4,0,.26);
  if(kit.rotors)for(const r of kit.rotors)parts.push([r.mesh,r.at,r.side?spinSide(IDENT,t*7.15*r.rate):spinUp(IDENT,t*7.15*r.rate)]);
  if(kit.park&&KITS.jet.talon)parts.push([KITS.jet.talon.hull,kit.park,IDENT]);
  return parts;
@@ -18363,7 +18508,7 @@ function updateInfo(){
  const list=$('infoList');list.textContent='';
  const add=(k,val)=>{const a=document.createElement('dt'),b=document.createElement('dd');a.textContent=k;b.textContent=val;list.append(a,b);};
  add('CLASS',v.secret?'SECRET':v.mass<.9?'LIGHT':v.mass>1.2?'HEAVY':'MEDIUM');add('RELOAD',v.flak?'NONE':v.reload.toFixed(1)+' S');if(GUN_DRIVES[v.id])add('TRAVERSE',Math.round(GUN_DRIVES[v.id].trav*180/Math.PI)+'°/S');
- add('WEAPON',v.lift?'DOOR GUN':v.bomber?'BOMBS x3':v.id==='su47'?'MISSILES':v.flak?'TWIN 35 MM':w?(armPick[v.id]?w.name:w.std):(SECRET_TAGS[v.kind]||['STANDARD'])[0]);add('SKIN',v.id==='su47'?'BERKUT BLACK':sk?SKINS[sk].name:'STANDARD');add('COMMANDER',HERO().name);add('MAP',MAPS[wantMap||MAP].name);
+ add('WEAPON',v.id==='vesper'?'ROCKETS':v.lift?'DOOR GUN':v.bomber?'BOMBS x3':v.id==='su47'?'MISSILES':v.flak?'TWIN 35 MM':w?(armPick[v.id]?w.name:w.std):(SECRET_TAGS[v.kind]||['STANDARD'])[0]);add('SKIN',v.id==='su47'?'BERKUT BLACK':sk?SKINS[sk].name:'STANDARD');add('COMMANDER',HERO().name);add('MAP',MAPS[wantMap||MAP].name);
  if(MAP==='madrid'){
    add('MAP DATA','© OpenStreetMap contributors');
    const credit=document.createElement('a');credit.href='https://www.openstreetmap.org/copyright';credit.target='_blank';credit.rel='noopener';
@@ -18496,7 +18641,7 @@ function garageDraw(){
  objectDraw(G.mesh,[0,o[1],83],I);if(BOAT)objectDraw(G.cradle,o,I);
 }
 function showcase(){
- const a=aircraft,G=garageView,own=MAP==='garage',R=(TANK?13:HELI?17:BOAT?Math.max(30,(playerMeshes().r||17)*2.3):24)*(own?G.zoom:1),th=own?G.th:a.yaw+.6+.4*Math.sin(clock*.11),el=own?G.el:.24;
+ const a=aircraft,G=garageView,own=MAP==='garage',R=(TANK?13:HELI?(VEH().id==='vesper'?28:17):BOAT?Math.max(30,(playerMeshes().r||17)*2.3):24)*(own?G.zoom:1),th=own?G.th:a.yaw+.6+.4*Math.sin(clock*.11),el=own?G.el:.24;
  const at=[a.p[0],a.p[1]+(TANK?1:BOAT?3:.6),a.p[2]];let p=[at[0]+Math.sin(th)*Math.cos(el)*R,at[1]+Math.sin(el)*R,at[2]+Math.cos(th)*Math.cos(el)*R];if(!JET||own)p[1]=Math.max(p[1],floorAt(p[0],p[2])+1.2);
  if(own){const s=camMarch(at,p);if(s<1)p=add(at,mul(sub(p,at),s));}
  const d=unit(sub(at,p)),r=unit([d[2],0,-d[0]]);cam.p=p;cam.f=d;cam.r=r;cam.u=[d[1]*r[2]-d[2]*r[1],d[2]*r[0]-d[0]*r[2],d[0]*r[1]-d[1]*r[0]];
@@ -18535,6 +18680,7 @@ function findSpawn(){
 // Put the chosen vehicle where it belongs: in the air, on dry land, hovering, or afloat on open water.
 function spawnVehicle(){
  const a=aircraft;
+ if(HELI&&VEH().id==='vesper')Object.assign(a,{fold:0,beat:1,sweep:false});
  Object.assign(a,{cobra:null,poweredVelocity:null,rearView:false,cameraRear:0,pitch:0,bank:0,speed:0,boost:0,roll:0,spin:-1,turn:0,vs:0,g:1,slip:0,guard:false,elev:.05,recoil:0,nextShot:0,aimPoint:null,aimRange:0,climb:0,rotor:0,blockedAt:-9,orbit:null,seat:'gunner',cloak:false,cloakE:1,ghost:0,salvo:0,revealUntil:0});
  const M=MAPS[MAP];
  if(JET){Object.assign(a,{p:[M.air[0],415,M.air[1]],yaw:M.airYaw,pitch:.005,bank:-.18,speed:83,agl:100});a.turret=a.aimYaw=a.yaw;a.aimPitch=a.pitch;body=gunB=turretB=basis(a.yaw,a.pitch,a.bank);}
