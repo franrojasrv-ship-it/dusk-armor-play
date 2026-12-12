@@ -8079,7 +8079,13 @@ function buildVesper(){
  m.loft([[-9,0,.2,.14,.23],[-6,0,.2,.38,.35],[-3,0,.23,.69,.66],[-1,0,.12,1.31,1.13],[2,0,.05,1.28,1],[4,0,0,.87,.82],[6.5,0,-.18,.45,.36],[8.6,0,-.25,.04,.05]],[coal,slate,coal,coal,slate,coal,ink],10);
  m.loft([[1,0,.75,.68,.38],[2.5,0,.88,.84,.68],[3.1,0,.86,.81,.65],[4.8,0,.47,.59,.56],[5.8,0,.18,.24,.28]],[ink,glass,'405f70','9bc3c0'],8);
  m.loft([[2.87,0,.87,.86,.69],[3.04,0,.87,.85,.69]],rim,8);
- m.loft([[-4.5,0,.55,.31,.23],[-2.1,0,.95,.8,.55],[.55,0,1.06,.87,.48],[1.55,0,.98,.69,.32]],[coal,slate,ink],8);
+ // Raised gearbox behind the canopy. Moving parts share the same meshes on both banks.
+ m.loft([[-4.65,0,.41,.42,.4],[-3.4,0,.66,1.09,1.08],[-2.64,0,.82,1.42,1.38],[.38,0,.85,1.48,1.44],[1.32,0,.79,1.14,1.19],[1.94,0,.65,.82,.73]],[coal,slate,coal,slate,ink],10);
+ m.loft([[-2.78,0,2,.28,.1],[-2.36,0,2.1,.4,.18],[.48,0,2.16,.43,.18],[1.3,0,1.91,.28,.09]],[ink,slate,rim],6);
+ const shaft=new Mesh(),sleeve=new Mesh(),piston=new Mesh();
+ shaft.loft([[0,0,0,.088,.088],[.96,0,0,.088,.088],[1,0,0,.155,.155]],['d9d4bf',gold],8);
+ sleeve.loft([[-.08,0,0,.23,.23],[.25,0,0,.23,.23],[.35,0,0,.16,.16],[1.46,0,0,.16,.16],[1.49,0,0,.19,.19],[1.65,0,0,.19,.19]],[gold,ink,'696877',ink,gold],8);
+ piston.loft([[-.76,0,0,.2,.2],[-.21,0,0,.2,.2],[-.18,0,0,.315,.315],[-.06,0,0,.315,.315],[-.04,0,0,.33,.33],[.08,0,0,.33,.33],[.12,0,0,.24,.24]],['b6b9b4',ink,rim,ink,gold,'e8d2a3'],8);
  const wings=[];
  for(const s of [-1,1]){
    const v=(x,y,z)=>[x*s,y,z],arm=new Mesh(),fan=new Mesh();
@@ -8089,7 +8095,10 @@ function buildVesper(){
    m.loft([[-3.48,s*1.63,.02,.21,.21],[-3.41,s*1.63,.02,.25,.25]],'ff9947',8);
    spar(m,v(1,.15,.4),v(2,.31,.44),.52,.32,rim);
    spar(m,v(.98,.4,2.4),v(.26,-.1,7.3),.08,.025,gold);
-   for(let j=0;j<4;j++)spar(m,v(.37,1.34,-2+j*.42),v(.79,1.14,-2.16+j*.42),.095,.055,ink);
+   for(let j=0;j<4;j++)spar(m,v(1.34,1.29,-2.4+j*.44),v(1.47,.79,-2.26+j*.44),.10,.08,ink);
+   for(const z of [-2.08,-1.02])spar(m,v(.57,1.48,z),v(.93,1.96,z),.46,.39,rim);
+   spar(m,v(.86,1.58,.27),v(1.33,1.79,.27),.34,.26,gold);
+   spar(arm,v(2.62,.01,.68),v(2.85,.01,.72),.27,.27,gold);
    const fin=[v(.13,.25,-5.7),v(2.7,1.62,-8.7),v(2.85,1.65,-9.6),v(.12,.2,-8.4)];
    m.face(fin,coal,[0,1,0]);spar(m,fin[0],fin[1],.13,.055,rim);
    m.face([fin[1],fin[2],v(2.21,1.36,-9.31),v(2.1,1.32,-8.09)],gold,[0,1,0]);
@@ -8111,7 +8120,7 @@ function buildVesper(){
    spar(fan,o,peak,.25,.14,slate);spar(fan,peak,tip,.14,.035,rim);
    wings.push({s,joint,arm:arm.finish(),fan:fan.finish()});
  }
- KITS.heli.vesper={hull:m.finish(),wings,rails:[[-1.64,-.6,1],[1.64,-.6,1],[-1.64,-.8,1],[1.64,-.8,1]]};
+ KITS.heli.vesper={hull:m.finish(),wings,shaft:shaft.finish(),sleeve:sleeve.finish(),piston:piston.finish(),rails:[[-1.64,-.6,1],[1.64,-.6,1],[-1.64,-.8,1],[1.64,-.8,1]]};
 }
 function vesperParts(p,B,kit,phase,fold,beat){
  const parts=[[kit.hull,p,B]];
@@ -8122,6 +8131,17 @@ function vesperParts(p,B,kit,phase,fold,beat){
    const wrist=modelPoint(joint,shoulder,root);
    const outer=rotF(spinUp(root,s*fold*.54),s*(-.26+.36*beat*Math.sin(phase-1.22)));
    parts.push([arm,shoulder,root],[fan,wrist,outer]);
+   // Fixed sleeve and sliding rod share an axis, even as the wings sweep aft.
+   const mount=modelPoint([s*1.28,1.79,.27],p,B);
+   const pin=modelPoint([s*2.74,.01,.7],shoulder,root);
+   const delta=sub(pin,mount),f=unit(delta),r=unit(cross(B.u,f)),u=cross(f,r);
+   parts.push([kit.sleeve,mount,{r,u,f}],[kit.shaft,mount,{r,u,f:delta}]);
+   const bank=rotF(B,-s*.64),axis={r:bank.r,u:mul(B.f,-1),f:bank.u};
+   for(const [j,z] of [-2.08,-1.02].entries()){
+     const stroke=.34+s*(j?1:-1)*.28*Math.sin(phase*2);
+     const seat=modelPoint([s*.93,1.96,z],p,B);
+     parts.push([kit.piston,madv(seat,axis.f,stroke),axis]);
+   }
  }
  return parts;
 }
@@ -12919,7 +12939,7 @@ const VARIANTS={
   {id:'wraith',name:'SH-0 WRAITH',role:'Stealth  /  blink dash',kind:'stealth',secret:true,scale:1,barrel:1,size:1,mass:.9,speed:1.15,armor:1.1,fire:1.1,reload:3.6,tint:[1,1,1],stats:[.85,.45,.75]},
   // lift: a flying lorry. Slow and very tough; supplies it delivers last twice as long and it picks crates up from further off.
   {id:'atlas',name:'CH-8 ATLAS',role:'Heavy lift  /  carries allies',lift:true,scale:1,barrel:1,size:1.7,mass:2.6,speed:.72,armor:.5,fire:.9,reload:5,tint:[1,1,1],stats:[.3,1,.6]},
-  {id:'vesper',name:'OT-7 VESPER',role:'Ornithopter  /  hover & glide',scale:1,barrel:1,size:1.04,mass:.82,speed:1,armor:1.32,fire:.83,reload:4.8,tint:[1,1,1],stats:[1,.36,.57]}],
+  {id:'vesper',name:'OT-5 VESPER',role:'Ornithopter  /  hover & glide',scale:1,barrel:1,size:1.04,mass:.82,speed:1,armor:1.32,fire:.83,reload:4.8,tint:[1,1,1],stats:[1,.36,.57]}],
  boat:[
   {id:'skiff',name:'PT-12 SKIFF',role:'Torpedo boat',scale:1,barrel:1,size:.65,mass:.5,speed:1.45,armor:1.4,fire:.75,reload:4,tint:[1.08,1.04,.9],stats:[1,.3,.5]},
   {id:'heron',name:'PG-4 HERON',role:'Gunboat',scale:1,barrel:1,size:1,mass:1,speed:1,armor:1,fire:1,reload:5.25,tint:[1,1,1],stats:[.6,.6,.7]},
@@ -13118,7 +13138,7 @@ function redeploy(){
  if(battle.on){spawnVehicle();const [x,z]=battle.base[0];if(JET){const [jx,jz]=jetStart(0);a.p=[jx,Math.max(415,floorAt(jx,jz)+280),jz];a.yaw=a.turret=a.aimYaw=battle.dir;body=gunB=turretB=basis(a.yaw,a.pitch,a.bank);chaseYaw=a.yaw;}else if(HELI){const [hx,hz]=heliHome(0);a.p=[hx,floorAt(hx,hz)+(MAP==='city'?70:38),hz];if(agRebel(0)){const S=AG_SHIPS[0];a.p=[S[0]+110,S[1]-70,S[2]+60];}a.yaw=a.turret=battle.dir;}else if(BOAT)a.p=[x,.1,z];else if(!(TANK&&(landingPlayer()||hangarPlayer()||agDropPlayer()))){const s=battle.assault&&(battle.assault.def===0?agAssaultSite(4):battle.assault.stage>1&&agAsForward(4))||armorSite(x,z);if(s)a.p=s;}if(TANK)tankFrames();return;}
  Object.assign(a,{cobra:null,poweredVelocity:null,rearView:false,cameraRear:0,pitch:0,bank:0,speed:JET?83:0,boost:0,roll:0,spin:-1,turn:0,vs:0,climb:0,recoil:0,orbit:null,cloak:false,salvo:0});
  if(JET){a.p=[bx,Math.max(floorAt(bx,bz)+280,Math.min(high+160,700)),bz];body=gunB=turretB=basis(a.yaw,0,0);}
- else if(HELI){if(VEH().id==='vesper')Object.assign(a,{fold:0,beat:1,sweep:false});a.p=[bx,floorAt(bx,bz)+45,bz];body=basis(a.yaw,0,0);}
+ else if(HELI){if(VEH().id==='vesper')Object.assign(a,{fold:0,beat:1,sweep:false,strafe:0});a.p=[bx,floorAt(bx,bz)+45,bz];body=basis(a.yaw,0,0);}
  else if(BOAT){const w=waterSite(bx,bz);if(w)a.p=[w[0],.1,w[1]];else spawnVehicle();}
  else{const s=armorSite(bx,bz);if(s)a.p=s;else spawnVehicle();}
  if(TANK)tankFrames();
@@ -14629,7 +14649,7 @@ function steer(clientX,clientY){
  if(!ready)return;const rect=world.getBoundingClientRect();steering.x=clamp((clientX-rect.left)/rect.width*2-1,-1,1);steering.y=clamp((clientY-rect.top)/rect.height*2-1,-1,1);piloted=true;
  if(engaged&&heroId==='luis')luisIdleAt=clock+35;
 }
-function simulate(dt){if(MAP==='garage'){garagePose();return;}if(engaged&&!raid.hp&&raid.deathAt){simulateWreck(dt);stepCine();return;}const previous=aircraft.p;if(ride.pid&&simulateRide(dt)){}else if(BOAT)simulateBoat(dt);else if(TANK){simulateTank(dt);rideHint();}else if(HELI)simulateHeli(dt);else if(SK()==='gunship'&&!piloting())simulateGunship(dt);else simulateJet(dt);stepRepair();stepFire(dt);stepHero(dt);stepSupply(dt,previous);stepCine();}
+function simulate(dt){if(MAP==='garage'){garagePose(dt);return;}if(engaged&&!raid.hp&&raid.deathAt){simulateWreck(dt);stepCine();return;}const previous=aircraft.p;if(ride.pid&&simulateRide(dt)){}else if(BOAT)simulateBoat(dt);else if(TANK){simulateTank(dt);rideHint();}else if(HELI)simulateHeli(dt);else if(SK()==='gunship'&&!piloting())simulateGunship(dt);else simulateJet(dt);stepRepair();stepFire(dt);stepHero(dt);stepSupply(dt,previous);stepCine();}
 function startCobra(){
  const a=aircraft;
  if(!engaged||!raid.hp||a.cobra||a.spin>=0)return;
@@ -14919,13 +14939,14 @@ function simulateBoat(dt){
 // Gunship: velocity-based hover. W/S pitch the nose for speed, A/D and the mouse yaw, Q/E change height; the mouse height aims the chin gun.
 // W drives along the nose. Releasing it uses wing lift to arrest travel, even on a slope.
 function stepVesper(a,dt,held){
- const brake=held('Reverse'),drive=held('Forward')&&!brake;
+ const ahead=Number(held('Forward'))-Number(held('Reverse')),drive=ahead>0;
+ const side=Number(held('Right'))-Number(held('Left'));
  const boost=drive&&(keyBoost||touchBoost)&&raid.hp>0;
  if(boost&&!burnWas)qaStats.boosts++;burnWas=boost;
  a.boost=approach(a.boost,boost?1:0,3,dt);
  const response=v=>Math.sign(v)*Math.pow(sat((Math.abs(v)-.045)/.955),1.3);
  const high=smooth(40,235,a.speed),stick=engaged&&piloted;
- let turn=Number(held('Right'))-Number(held('Left')),pitch=0;
+ let turn=0,pitch=0;
  if(stick&&view===0){
    if(Math.hypot(steering.x,steering.y)>.12)turn+=clamp(angle(Math.atan2(steering.x*size.w/size.h,-steering.y)-a.yaw)*2,-1,1);
  }else if(stick){turn+=response(steering.x);pitch=-response(steering.y)*.86;}
@@ -14937,15 +14958,20 @@ function stepVesper(a,dt,held){
  body=basis(a.yaw,a.pitch,a.bank);
  if(!drive||pitch>.08)a.sweep=false;
  const dive=drive?smooth(.09,.55,-a.pitch):0;
- const target=(166+95*a.boost+18*Math.max(dive,a.fold))*VEH().speed*HERO().speed*modF(playerMods,'engine',.6,.24);
- a.speed=approach(a.speed,drive?target:0,drive?1.18:brake?5.8:3.2,dt);
- if(!drive&&Math.abs(a.speed)<.25)a.speed=0;
+ const power=VEH().speed*HERO().speed*modF(playerMods,'engine',.6,.24);
+ const target=drive?166+95*a.boost+18*Math.max(dive,a.fold):ahead*38;
+ a.speed=approach(a.speed,target*power,drive?1.18:held('Reverse')?5.8:3.2,dt);
+ a.strafe=approach(a.strafe,side*42*power*lift,5.8,dt);
+ if(!ahead&&Math.abs(a.speed)<.25)a.speed=0;
+ if(!side&&Math.abs(a.strafe)<.25)a.strafe=0;
  a.fold=approach(a.fold,Math.max(dive,Number(a.sweep))*smooth(15,95,a.speed),6,dt);
  const flap=drive?1-smooth(48,148,a.speed)*(1-smooth(.02,.38,a.pitch)):1;
  a.beat=approach(a.beat,lift*flap*(1-a.fold),7,dt);
  a.rotor=(a.rotor+dt*(10+3*a.boost+4*Math.max(0,a.pitch)))%TAU;
- a.climb=lift?body.f[1]*a.speed*(a.pitch>0?lift:1):-12;
- let [x,y,z]=madv(a.p,body.f,a.speed*dt);y=a.p[1]+a.climb*dt;
+ // Strafe and reverse stay level regardless of the pitch of the sight.
+ const level=basis(a.yaw,0,0),forward=a.speed<0?level.f:body.f;
+ a.climb=lift?forward[1]*a.speed*(a.pitch>0?lift:1):-12;
+ let [x,y,z]=madv(madv(a.p,forward,a.speed*dt),level.r,a.strafe*dt);y=a.p[1]+a.climb*dt;
  const floor=airFloor(x,z,a.p[1]);
  a.guard=y<floor+6;
  y=Math.min(Math.max(y,floor+5),airCeil(x,z,a.p[1]),1600);
@@ -15533,7 +15559,7 @@ function drawWingProps(){
 function specialHud(g,x,y){
  const k=SK(),a=aircraft,c=carrier;
  if(VEH().id==='vesper'){
-   const label=a.fold>.5?'SWEPT':a.speed<1?'HOVER':a.beat<.28?'GLIDE':'FLAP';
+   const label=a.fold>.5?'SWEPT':a.speed<-1?'BACK':Math.abs(a.strafe)>1?'SLIDE':a.speed<1?'HOVER':a.beat<.28?'GLIDE':'FLAP';
    rect(g,x,y,66,12,'#252734');txt(g,label,x+4,y+3,'#ffe9b8');
    rect(g,x+38,y+5,24,2,'#514a4c');rect(g,x+38,y+5,Math.round(24*(1-a.fold)),2,'#ffd98a');return;
  }
@@ -15723,6 +15749,12 @@ function coneFlame(center,B,len,rad,heat){
 function drawFX(){
  if(gl)gl.depthMask(false);const a=aircraft;
  drawCombatFX();warFX();zepFX();dragonFireFX();drawContrails();drawTempleRay();
+ if(HELI&&VEH().id==='vesper'&&raid.hp&&cam.plane>.08&&(keyBoost||touchBoost)){
+   for(const s of [-1,1]){
+     const nozzle=modelPoint([s*1.63,.02,-3.48],a.p,body);
+     coneFlame(nozzle,body,(2.3+2.6*a.boost)*(1+.08*Math.sin(clock*39+s)),.29+.09*a.boost,cam.plane);
+   }
+ }
  const tread=color('6b5552');
  if(JET)for(let k=0;k<2;k++){
    const trail=tipTrails[k];for(let j=1;j<trail.length;j++){
@@ -16045,7 +16077,7 @@ function panelArt(){
    for(const x of [48,111,184,247,320,382,454,522])line(g,x,26,x-4,111,'#343f45');
  }
  const K=GK=C&&C.kit?{...GAUGE0,text:C.tag,cap:C.tag,...C.kit}:GAUGE0;
- const hdg=mod(Math.round(a.yaw/DEG),360),kt=Math.round(Math.abs(a.speed)*1.94384),ft=Math.round(a.p[1]*3.28084),top=VEH().id==='vesper'?600:HELI?160:320;
+ const hdg=mod(Math.round(a.yaw/DEG),360),kt=Math.round((VEH().id==='vesper'?Math.hypot(a.speed,a.strafe):Math.abs(a.speed))*1.94384),ft=Math.round(a.p[1]*3.28084),top=VEH().id==='vesper'?600:HELI?160:320;
  // Six places round the scope; the last, over the turn gauge, has no readout under it.
  const SX=[85,149,213,351,412,485],SY=[54,55,52,51,54,52],SR=[22,27,23,21,20,21],LY=[24,21,21,23,25,28];
  const ry=(y,r)=>Math.max(84,y+r+5);
@@ -16162,7 +16194,7 @@ function combatOverlay(){
 }
 function hudLayer(){
  const g=ctx,H=glass.height,W=glass.width,cx=W/2,cy=H/2,a=aircraft,focal=H*.5/cam.tan;
- const scale=Math.min(W/540,1),span=Math.min(87,W*.30),heading=Math.atan2(cam.f[0],cam.f[2]),kh=a.speed*1.94384,alt=a.p[1]*3.28084;
+ const scale=Math.min(W/540,1),span=Math.min(87,W*.30),heading=Math.atan2(cam.f[0],cam.f[2]),kh=(VEH().id==='vesper'?Math.hypot(a.speed,a.strafe):a.speed)*1.94384,alt=a.p[1]*3.28084;
  const direction=(az,el)=>[Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)];
  for(let deg=-75;deg<=75;deg+=5){
    const center=projectDir(direction(heading,deg*DEG));if(!center||center[1]<35||center[1]>H*.69)continue;
@@ -18082,10 +18114,10 @@ function showKeys(){
  if(kind==='vtol')rows.push(['C','Hover / fly'],['HOVER','WASD fly, Q E height']);if(VEH().bomber)rows.push(['AUTO','Tail gun']);
  if(kind==='stealth')rows.push([k('Boost'),'Dash']);if(extra)rows.push([k('Special'),extra]);
  const vesper=VEH().id==='vesper';
- if(vesper)rows.splice(0,2,[k('Forward'),'Fly'],[k('Reverse'),'Brake'],[k('Boost'),'Boost'],[k('Special'),'Sweep']);
+ if(vesper)rows.splice(0,2,[k('Forward'),'Fly'],[k('Left')+' / '+k('Right'),'Strafe'],[k('Reverse'),'Reverse'],[k('Boost'),'Boost'],[k('Special'),'Sweep']);
  if(HELI&&!BATTLE){
    $('tipKey').textContent=vesper? k('Forward') : MODE_INFO.heli.tipKey;
-   $('tipText').textContent=vesper?'Aim with the mouse. Hold forward to fly, release to hover. Dive to fold the wings.':MODE_INFO.heli.tip;
+   $('tipText').textContent=vesper?'Mouse steers. Move forward, back or sideways. Release to hover. Dive to fold wings.':MODE_INFO.heli.tip;
  }
  for(const b of document.querySelectorAll('.heliOnly[data-drive]'))b.style.display=vesper?'none':'';
  const touch=vesper?'Sweep':kind==='gunship'?'Camera':extra;$('specialTouch').hidden=!touch;$('specialTouch').textContent=touch?touch.split(' ')[0]:'';
@@ -18703,8 +18735,10 @@ function garagePave(){
  for(let x=-280;x<=280;x+=8)for(let z=-280;z<=280;z+=8){const r=Math.hypot(x,z);if(r>280)continue;
    const seam=x%48===0||z%48===0,line=Math.abs(x)===24&&z>-40&&z<200;tintGround(x,z,line?[196,164,70]:seam?[104,104,102]:(x*7+z*13)%5?[134,133,128]:[126,125,121],r>240?.5:.93);}
 }
-function garagePose(){
+function garagePose(dt){
  const a=aircraft,h=TANK?1.55:BOAT?2.75:HELI?2.3:2.5;a.p=[0,ground(0,0)+h,0];a.yaw=a.turret=a.aimYaw=0;a.speed=0;a.pitch=a.bank=a.turn=0;a.aimPitch=0;a.boost=0;a.agl=h;
+ // Short strokes on the stand keep the tips clear of the concrete.
+ if(HELI&&VEH().id==='vesper'){a.rotor=(a.rotor+dt*4)%TAU;a.beat=.14;a.fold=0;a.strafe=0;}
  if(TANK)tankFrames();else body=gunB=turretB=basis(0,0,0);
 }
 function garageMesh(){
@@ -18777,7 +18811,7 @@ function findSpawn(){
 // Put the chosen vehicle where it belongs: in the air, on dry land, hovering, or afloat on open water.
 function spawnVehicle(){
  const a=aircraft;
- if(HELI&&VEH().id==='vesper')Object.assign(a,{fold:0,beat:1,sweep:false});
+ if(HELI&&VEH().id==='vesper')Object.assign(a,{fold:0,beat:1,sweep:false,strafe:0});
  Object.assign(a,{cobra:null,poweredVelocity:null,rearView:false,cameraRear:0,pitch:0,bank:0,speed:0,boost:0,roll:0,spin:-1,turn:0,vs:0,g:1,slip:0,guard:false,elev:.05,recoil:0,nextShot:0,aimPoint:null,aimRange:0,climb:0,rotor:0,blockedAt:-9,orbit:null,seat:'gunner',cloak:false,cloakE:1,ghost:0,salvo:0,revealUntil:0});
  const M=MAPS[MAP];
  if(JET){Object.assign(a,{p:[M.air[0],415,M.air[1]],yaw:M.airYaw,pitch:.005,bank:-.18,speed:83,agl:100});a.turret=a.aimYaw=a.yaw;a.aimPitch=a.pitch;body=gunB=turretB=basis(a.yaw,a.pitch,a.bank);}
