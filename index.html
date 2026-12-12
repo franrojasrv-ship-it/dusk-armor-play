@@ -7949,36 +7949,62 @@ function finPlate(m,pts,th,a,b=a){m.face(pts.map(([x,y,z])=>[x+th/2,y,z]),a,[1,0
 const discX=(m,x,y,z,r,col,s,n=10)=>m.face(Array.from({length:n},(_,k)=>[x,y+r*Math.sin(k*TAU/n),z+r*Math.cos(k*TAU/n)]),col,[s,0,0]);
 const discZ=(m,x,y,z,rx,ry,col,s,n=10)=>m.face(Array.from({length:n},(_,k)=>[x+rx*Math.cos(k*TAU/n),y+ry*Math.sin(k*TAU/n),z]),col,[0,0,s]);
 function buildTankKits(){
- KITS.tank.warden={hull:tankMesh,turret:turretMesh,barrel:barrelMesh,mount:[0,.55,-.4],trun:[0,.55,2.38],bore:6.75};
- // LT-7 Lynx: an eight-wheeled scout car with a low turret and a long autocannon.
- {const m=new Mesh();
+ buildTiger();
+ // LT-7 Lynx: an eight-wheeled tank destroyer in olive green. A long wedge hull with a sloped glacis and a grid of dark
+ // panels, fenders flared over eight big lugged tyres, a wide angular turret with smoke launchers, two hatches, sights and
+ // aerials, and a long gun with a fume extractor and a thermal sleeve.
+ {const m=new Mesh(),g1='56613f',g2='454e33',g3='6c7752',ink='23261f',tyre='2c2c2a',lug='3b3a37',hub='5b6545',mud='5d4b38',glass='9fc2b8',metal='6f726b',lamp='e8dcae',red='c8402f';
+  const tube=(mesh,a,b,r,c)=>carvedForm(mesh,[[a,r,r],[b,r,r]],[c,ink,c,c],6);
   for(const s of [-1,1]){
    for(const z of [-3.05,-1.15,1.0,2.9]){
-     wheelX(m,s<0?-2.35:1.55,s<0?-1.55:2.35,z,-.77,.78,'track','trackHi');
-     discX(m,s*2.36,-.77,z,.42,'hub',s,8);discX(m,s*2.37,-.77,z,.17,'ink',s,6);
+     // A big tyre with chunky lugs round the tread, a dished hub with a ring of bolts.
+     wheelX(m,s<0?-2.35:1.55,s<0?-1.55:2.35,z,-.77,.78,tyre,lug,14);
+     for(let k=0;k<14;k++){const a=k*TAU/14+.22,c=Math.cos(a),d=Math.sin(a);block(m,[s*1.95+(k%2?.2:-.2)*s,-.77+d*.8,z+c*.8],[.17,.06,.06],[lug,tyre,tyre]);}
+     discX(m,s*2.36,-.77,z,.5,mud,s,12);discX(m,s*2.37,-.77,z,.42,hub,s,10);discX(m,s*2.38,-.77,z,.14,ink,s,6);
+     for(let k=0;k<8;k++){const a=k*TAU/8;block(m,[s*2.38,-.77+Math.sin(a)*.28,z+Math.cos(a)*.28],[.02,.03,.03],[metal,metal,metal]);}
    }
-   block(m,[s*1.95,.12,-2.1],[.45,.05,1.95],['edge','camo','camo']);block(m,[s*1.95,.12,1.95],[.45,.05,1.9],['edge','camo','camo']);
-   block(m,[s*1.74,.34,-.1],[.2,.18,.9],['darkCamo','camo','spine']);
-   block(m,[s*1.15,.12,4.02],[.18,.12,.06],['glassHi','glassHi','edge']);
-   const side=(pts,col,k=0)=>m.face(pts.map(([z,y])=>[s*(1.53+k),y,z]),col,[s,0,0]);
-   side([[-.4,-.2],[0,.06],[.4,-.2],[0,-.46]],'insignia',.01);side([[-.25,-.2],[0,-.06],[.25,-.2],[0,-.34]],'red',.02);
-   side([[-3.6,-.3],[-3.6,.3],[-3.3,.3],[-3.3,-.3]],'red',.01);
+   // Flared fenders over the wheels and a mud-brown lower skirt.
+   prism(m,[[-4.0,-.05],[-3.85,.28],[3.6,.28],[3.95,-.05]],s<0?-2.15:1.45,s<0?-1.45:2.15,g2,[g1,g1,g1,g2]);
+   m.face([[s*1.5,-.08,-3.9],[s*1.5,-.08,3.9],[s*1.5,-.9,3.4],[s*1.5,-.9,-3.6]],mud,[s,0,0]);
+   // Side stowage boxes, a mirror, the headlights with guards and the rear lamps.
+   block(m,[s*1.75,.42,-1.9],[.25,.14,.75],[g1,g2,g2]);block(m,[s*1.75,.42,.4],[.25,.14,.55],[g1,g2,g2]);
+   tube(m,[s*1.45,.7,3.0],[s*1.95,1.05,3.2],.025,ink);block(m,[s*1.98,1.08,3.2],[.04,.12,.09],[ink,glass,ink]);
+   block(m,[s*1.15,.42,4.05],[.16,.1,.06],[lamp,lamp,g2]);tube(m,[s*.95,.55,4.15],[s*1.35,.55,4.15],.02,ink);
+   block(m,[s*1.2,.3,-4.25],[.14,.08,.04],[red,red,ink]);
+   // Towing hooks front and back.
+   block(m,[s*.9,-.55,4.4],[.1,.08,.12],[ink,ink,ink]);block(m,[s*.9,-.55,-4.35],[.1,.08,.12],[ink,ink,ink]);
   }
-  prism(m,[[-3.9,-.95],[-4.15,-.1],[-3.7,.62],[.9,.62],[3.6,.2],[4.35,-.35],[3.5,-1.0]],-1.52,1.52,'camo',['edge','spine','skin','light','edge','ink','ink']);
-  for(let i=0;i<5;i++){const z=-3.4+i*.32;m.face([[-1.0,.635,z],[1.0,.635,z],[1.0,.635,z+.14],[-1.0,.635,z+.14]],'ink');}
-  block(m,[0,.56,2.25],[.62,.07,.08],['glass','glassHi','ink']);
-  discZ(m,0,-.05,-4.2,.62,.62,'track',-1);discZ(m,0,-.05,-4.22,.3,.3,'wheel',-1,8);
-  block(m,[-1.15,1.55,-3.3],[.03,.95,.03],['ink','ink','ink']);block(m,[1.25,.72,-3.0],[.13,.1,.55],['pipe','ink','pipe']);
+  // The hull: a long wedge, low at the nose, with a raised engine deck behind the turret.
+  prism(m,[[-4.2,-.95],[-4.3,-.1],[-3.95,.66],[.7,.72],[3.25,.36],[4.45,-.28],[3.6,-1.0]],-1.52,1.52,g1,[g2,g1,g3,g3,g1,ink,ink]);
+  // A grid of dark panels on the glacis and over the front wheels.
+  for(let i=0;i<4;i++)for(let j=0;j<3;j++){const z=1.15+i*.48,y=.71-(z-.7)*.141,x=-.95+j*.95;m.face([[x-.3,y+.012,z],[x+.3,y+.012,z],[x+.3,y+.012-.05,z+.34],[x-.3,y+.012-.05,z+.34]],ink,[0,1,.14]);}
+  block(m,[0,.78,2.0],[.4,.06,.3],[g2,ink,ink]);block(m,[-.8,.74,2.55],[.25,.03,.2],[ink,ink,ink]);
+  // Driver's hatch with periscopes on the left of the glacis.
+  block(m,[-.85,.8,1.55],[.32,.05,.32],[g3,g2,g2]);for(const x of [-1.05,-.85,-.65])block(m,[x,.85,1.92],[.07,.05,.04],[ink,glass,ink]);
+  // Engine deck at the back: grilles, an exhaust and a fuel cap.
+  for(let i=0;i<6;i++){const z=-3.6+i*.3;m.face([[-1.1,.675,z],[1.1,.675,z],[1.1,.675,z+.14],[-1.1,.675,z+.14]],ink);}
+  block(m,[1.25,.82,-3.3],[.14,.12,.5],[metal,ink,metal]);block(m,[-1.2,.72,-2.2],[.1,.05,.1],[metal,ink,ink]);
+  discZ(m,0,-.1,-4.31,.5,.5,tyre,-1,10);discZ(m,0,-.1,-4.33,.24,.24,hub,-1,8);
   const t=new Mesh();
-  t.loft([[-1.35,0,.4,.85,.36],[-1.05,0,.44,1.2,.46],[.6,0,.44,1.22,.46],[1.4,0,.38,.75,.34]],['edge','skin','light'],8,Math.PI/8);
-  block(t,[0,.42,1.45],[.4,.28,.18],['camo','edge','edge']);
-  block(t,[-.45,.94,-.3],[.34,.06,.34],['spine','edge','camo']);block(t,[.5,.98,.2],[.16,.1,.22],['ink','glassHi','edge']);
-  block(t,[0,.42,-1.55],[.8,.22,.22],['darkCamo','camo','darkCamo']);block(t,[.8,1.7,-.9],[.025,.85,.025],['ink','ink','ink']);
-  for(const s of [-1,1]){for(let k=0;k<3;k++)block(t,[s*1.16,.62,.3+k*.24],[.08,.08,.08],['pipe','pipe','ink']);
-    t.face([[s*1.23,.3,-.9],[s*1.23,.62,-.9],[s*1.23,.62,-.5],[s*1.23,.3,-.5]],'red',[s,0,0]);}
+  // Turret: wide and angular, its cheeks sloped back from the mantlet, a basket on the bustle.
+  prism(t,[[-1.65,.05],[-1.75,1.02],[.65,1.2],[1.6,.78],[1.75,.25],[1.3,.05]],-1.28,1.28,g1,[g2,g1,g3,g1,g2,ink]);
+  for(const s of [-1,1])t.face([[s*1.29,.78,1.6],[s*1.29,1.2,.65],[s*1.5,1.12,.3],[s*1.5,.1,.3],[s*1.29,.1,1.3]],g1,[s,0,.4]);
+  block(t,[0,.55,1.72],[.45,.4,.16],[g2,g2,g2]);block(t,[0,.55,1.88],[.32,.3,.06],['55503f','55503f','55503f']);
+  block(t,[0,.65,-2.15],[1.1,.4,.4],[ink,g2,g2]);for(let k=-2;k<=2;k++)tube(t,[k*.45,.25,-2.52],[k*.45,.85,-2.52],.02,ink);
+  // Commander's and gunner's hatches, a ring of periscopes, the sight box, the aerials.
+  for(const [x,z,r] of [[-.55,-.4,.42],[.55,.1,.36]]){carvedForm(t,[[[x,1.2,z],r,r],[[x,1.32,z],r,r],[[x,1.34,z],r*.8,r*.8]],[g3,g2,g1],12);t.face([[x-r*.6,1.345,z-.02],[x+r*.6,1.345,z-.02],[x+r*.6,1.345,z+.02],[x-r*.6,1.345,z+.02]],ink,[0,1,0]);}
+  for(let k=0;k<6;k++){const a=k*TAU/6;block(t,[-.55+Math.cos(a)*.52,1.27,-.4+Math.sin(a)*.52],[.05,.05,.05],[ink,glass,ink]);}
+  block(t,[.95,1.3,.75],[.2,.16,.24],[g2,ink,ink]);block(t,[.95,1.3,1.0],[.14,.1,.02],[glass,glass,glass]);
+  block(t,[-1.0,1.45,-1.4],[.025,1.0,.025],[ink,ink,ink]);block(t,[1.05,1.65,-1.55],[.025,1.2,.025],[ink,ink,ink]);
+  // Smoke launchers: four tubes on each side angled forward and up.
+  for(const s of [-1,1]){block(t,[s*1.42,.95,-.6],[.12,.1,.3],[g2,ink,ink]);for(let k=0;k<4;k++){const z=-.85+k*.17;tube(t,[s*1.4,1.0,z],[s*1.62,1.25,z+.12],.065,g2);}
+    // Stowage straps and a red-white marker on the turret side.
+    t.face([[s*1.29,.62,-1.4],[s*1.29,.62,-1.0],[s*1.29,.35,-1.0],[s*1.29,.35,-1.4]],red,[s,0,0]);}
   const b=new Mesh();
-  b.loft([[-.2,0,0,.2,.2],[.35,0,0,.13,.13],[2.9,0,0,.1,.1],[2.95,0,0,.17,.17],[3.9,0,0,.17,.17],[3.95,0,0,.1,.1],[4.4,0,0,.1,.1]],['edge','skin','ink','pipe','ink','black'],8);
-  KITS.tank.lynx={hull:m.finish(),turret:t.finish(),barrel:b.finish(),mount:[0,.62,-.3],trun:[0,.42,1.3],bore:4.4};}
+  // The gun: a thick breech collar, a thermal sleeve with straps, a fume extractor halfway, a slotted muzzle brake.
+  b.loft([[-.25,0,0,.22,.22],[.3,0,0,.15,.15],[1.4,0,0,.13,.13],[1.45,0,0,.15,.15],[2.1,0,0,.15,.15],[2.15,0,0,.12,.12],[2.6,0,0,.12,.12],[2.65,0,0,.18,.18],[3.4,0,0,.18,.18],[3.45,0,0,.11,.11],[5.0,0,0,.1,.1],[5.05,0,0,.16,.16],[5.5,0,0,.16,.16],[5.52,0,0,.08,.08]],[g2,g1,g2,'55503f',g1,g2,g1,g1,g2,g1,g1,ink,ink],10);
+  for(const z of [5.15,5.3])for(const s of [-1,1])b.face([[s*.165,-.06,z],[s*.165,.06,z],[s*.165,.06,z+.08],[s*.165,-.06,z+.08]],ink,[s,0,0]);
+  KITS.tank.lynx={hull:m.finish(),turret:t.finish(),barrel:b.finish(),mount:[0,.66,-.6],trun:[0,.55,1.75],bore:5.5};}
  // RC-4 Jackal: a tall four-wheeled recon car with a glazed cab, a light bar on the bumper, a small autocannon turret and a remote gun on its roof.
  {const m=new Mesh();
   for(const s of [-1,1]){
@@ -8013,39 +8039,74 @@ function buildTankKits(){
   const b=new Mesh();
   b.loft([[-.2,0,0,.17,.17],[.3,0,0,.11,.11],[2.7,0,0,.08,.08],[2.75,0,0,.14,.14],[3.2,0,0,.14,.14],[3.25,0,0,.08,.08],[3.5,0,0,.08,.08]],['edge','skin','ink','pipe','ink','black'],8);
   KITS.tank.jackal={hull:m.finish(),turret:t.finish(),barrel:b.finish(),mount:[0,1.02,-.9],trun:[0,.4,1.1],bore:3.5};}
- // HT-9 Bastion: a long, skirted heavy with a slab-sided turret and a muzzle-braked gun.
- {const m=new Mesh();
+ // HT-9 Bastion: a front-engined heavy tank in sand grey. A long low glacis over the engine, heavy side skirts over six big road
+ // wheels, a wedge turret with a sharp nose, add-on armour studded with bolts, a chain curtain under the bustle, a rear basket,
+ // a cupola with a machine gun, a mortar and smoke launchers, and a long gun in a thermal sleeve.
+ {const m=new Mesh(),sg='958f76',sgD='7a755f',sgL='aaa58a',ink='252622',trk='3a3834',trkH='55524c',rub='2e2c29',metal='6d6c64',glass='9fb8b0',lamp='e8dcae',red='c8402f';
+  const tube=(mesh,a,b,r,c)=>carvedForm(mesh,[[a,r,r],[b,r,r]],[c,ink,c,c],6);
+  const shell=(mesh,secs,cols)=>{const q=([z,wb,wt,yb,yt])=>[[-wb,yb,z],[wb,yb,z],[wt,yt,z],[-wt,yt,z]];
+    for(let i=0;i+1<secs.length;i++){const a=q(secs[i]),b=q(secs[i+1]),c=cols[i%cols.length];
+      mesh.face([a[3],a[2],b[2],b[3]],c[0]);mesh.face([a[1],b[1],b[2],a[2]],c[1],[1,0,0]);mesh.face([a[0],a[3],b[3],b[0]],c[1],[-1,0,0]);mesh.face([a[0],b[0],b[1],a[1]],ink,[0,-1,0]);}
+    const f=q(secs[0]),l=q(secs[secs.length-1]);mesh.face(f,cols[0][2],[0,0,-1]);mesh.face([l[1],l[0],l[3],l[2]],cols[cols.length-1][2],[0,0,1]);};
+  const bolts=(mesh,x,s,z0,z1,y0,y1,step)=>{for(let z=z0;z<=z1;z+=step)for(let y=y0;y<=y1;y+=step)mesh.face([[x,y,z],[x,y,z+.05],[x,y+.05,z+.05],[x,y+.05,z]],sgD,[s,0,0]);};
   for(const s of [-1,1]){
-   prism(m,[[-5.55,-.7],[-4.7,-1.55],[4.7,-1.55],[5.65,-.62],[5.3,-.22],[-5.25,-.22]],s<0?-3.35:2.1,s<0?-2.1:3.35,'track',['trackHi','track','trackHi','track','trackHi','track']);
-   for(let i=0;i<8;i++){const z=-4.2+i*1.2;discX(m,s*3.38,-1.0,z,.52,'wheel',s);discX(m,s*3.41,-1.0,z,.2,'hub',s);}
-   for(let k=0;k<4;k++)block(m,[s*3.46,-.2,-3.9+k*2.6],[.07,.52,1.22],['edge',k%2?'camo':'darkCamo',k%2?'camo':'darkCamo']);
-   prism(m,[[-5.4,-.26],[-5.4,.02],[5.5,.02],[5.75,-.3]],s<0?-3.5:2.0,s<0?-2.0:3.5,'camo',['edge','camo','edge','ink']);
-   block(m,[s*2.75,.3,-2.6],[.5,.28,1.3],['darkCamo','camo','spine']);
-   block(m,[s*2.6,.16,5.32],[.22,.13,.1],['glassHi','glassHi','edge']);
-   wheelX(m,s<0?-2.7:.35,s<0?-.35:2.7,-5.85,.5,.52,'darkCamo','camo');
-   const side=(pts,col,k=0)=>m.face(pts.map(([z,y])=>[s*(3.21+k),y,z]),col,[s,0,0]);
-   side([[-1.5,.42],[-1.05,.72],[-.6,.42],[-1.05,.12]],'insignia',.01);side([[-1.33,.42],[-1.05,.6],[-.77,.42],[-1.05,.24]],'red',.02);
-   side([[2.0,.1],[2.0,.6],[2.3,.66],[2.3,.1]],'red',.01);
+   prism(m,[[-5.55,-.7],[-4.7,-1.55],[4.7,-1.55],[5.65,-.62],[5.3,-.22],[-5.25,-.22]],s<0?-3.35:2.1,s<0?-2.1:3.35,trk,[trkH,trk,trkH,trk,trkH,trk]);
+   // Six big road wheels low behind the skirts, a sprocket at the back and an idler in front.
+   for(let i=0;i<6;i++){const z=-4.0+i*1.6;discX(m,s*3.37,-.95,z,.62,rub,s,12);discX(m,s*3.38,-.95,z,.52,sgD,s,12);discX(m,s*3.39,-.95,z,.18,metal,s,8);}
+   discX(m,s*3.38,-.68,-5.0,.48,sgD,s,12);for(let k=0;k<12;k++){const a=k*TAU/12;block(m,[s*3.34,-.68+Math.sin(a)*.5,-5.0+Math.cos(a)*.5],[.05,.05,.05],[metal,metal,metal]);}
+   discX(m,s*3.38,-.66,5.05,.44,sgD,s,10);
+   // Skirts: a row of heavy panels with bolt heads, the front ones deeper, and a lower lip.
+   for(let k=0;k<5;k++){const z=-4.6+k*2.05;block(m,[s*3.47,-.15,z],[.08,.5,1.0],[sgL,sgD,sg]);bolts(m,s*3.56,s,z-.85,z+.85,-.5,.2,.3);}
+   block(m,[s*3.47,-.05,5.1],[.08,.42,.42],[sgL,sgD,sg]);
+   prism(m,[[-5.4,.33],[-5.4,.5],[5.4,.5],[5.7,.3]],s<0?-3.5:2.95,s<0?-2.95:3.5,sgD,[sg,sgD,sg,ink]);
+   // Stowage bins along the hull top, headlights with guards, tail lights, a tow cable.
+   block(m,[s*2.85,.78,-2.4],[.45,.26,1.4],[sg,sgD,sgD]);block(m,[s*2.85,.72,.4],[.42,.2,.8],[sg,sgD,sgD]);
+   block(m,[s*2.6,.42,5.5],[.2,.12,.08],[lamp,lamp,sgD]);tube(m,[s*2.35,.6,5.6],[s*2.85,.6,5.6],.025,ink);
+   block(m,[s*2.4,.35,-5.5],[.16,.1,.05],[red,red,ink]);
+   carvedForm(m,[[[s*3.05,.58,-4.4],.04,.04],[[s*3.05,.58,1.8],.04,.04],[[s*3.05,.72,2.4],.04,.04]],[ink,metal,ink,ink],6);
   }
-  prism(m,[[-5.0,-.75],[-5.0,0],[5.2,0],[5.4,-.75]],-2.1,2.1,'ink','ink');
-  prism(m,[[-5.35,-.05],[-5.45,.7],[-4.7,.95],[2.4,.95],[5.35,.2],[5.5,-.05]],-3.2,3.2,'camo',['edge','spine','skin','light','edge','ink']);
-  for(let i=0;i<8;i++){const z=-4.5+i*.3;m.face([[-1.7,.965,z],[1.7,.965,z],[1.7,.965,z+.14],[-1.7,.965,z+.14]],'ink');}
-  block(m,[-1.2,.98,3.0],[.55,.07,.45],['edge','camo','camo']);block(m,[-1.2,1.07,3.3],[.3,.05,.06],['glass','glass','ink']);
+  prism(m,[[-5.0,-.75],[-5.0,0],[5.2,0],[5.4,-.75]],-2.1,2.1,ink,ink);
+  // Hull: rear plate, flat deck under the turret, then the long engine glacis sloping down to a short nose.
+  prism(m,[[-5.35,-.05],[-5.45,.75],[-5.05,.98],[.4,.98],[4.9,.3],[5.55,.12],[5.55,-.05]],-3.2,3.2,sg,[sgD,sgL,sg,sgL,sgD,sgD,ink]);
+  // Engine grilles on the right of the glacis, the driver's hatch and periscopes on the left, a towing pintle at the nose.
+  const glac=(pts,col)=>m.face(pts.map(([x,z])=>[x,.98-(z-.4)*.1511+.012,z]),col,[0,1,.15]);
+  for(let k=0;k<6;k++)glac([[.6,1.6+k*.38],[2.6,1.6+k*.38],[2.6,1.75+k*.38],[.6,1.75+k*.38]],ink);
+  glac([[-2.0,1.1],[-.9,1.1],[-.9,2.1],[-2.0,2.1]],sgL);for(const x of [-1.8,-1.45,-1.1])block(m,[x,.86,.95],[.09,.05,.04],[ink,glass,ink]);
+  for(const x of [-2.6,2.6])block(m,[x,.38,5.3],[.15,.1,.25],[metal,ink,ink]);
+  // Rear: the crew door in the middle, baskets either side, exhaust louvres on the left flank.
+  m.face([[-.6,.6,-5.47],[.6,.6,-5.47],[.6,-.4,-5.47],[-.6,-.4,-5.47]],sgD,[0,0,-1]);m.face([[-.04,.6,-5.48],[.04,.6,-5.48],[.04,-.4,-5.48],[-.04,-.4,-5.48]],ink,[0,0,-1]);
+  for(const s of [-1,1]){block(m,[s*1.7,.6,-5.55],[.7,.3,.15],[sgD,ink,ink]);for(let k=0;k<4;k++)tube(m,[s*1.05+s*k*.42,.9,-5.7],[s*1.05+s*k*.42,.3,-5.7],.02,ink);}
+  for(let k=0;k<5;k++)m.face([[-3.21,.3,-3.6+k*.22],[-3.21,.3,-3.5+k*.22],[-3.21,.75,-3.5+k*.22],[-3.21,.75,-3.6+k*.22]],ink,[-1,0,0]);
   const t=new Mesh();
-  prism(t,[[-3.1,.05],[-3.3,1.3],[-2.3,1.62],[1.3,1.62],[2.75,1.1],[2.85,.05]],-1.95,1.95,'skin',['edge','spine','skin','light','edge','ink'],'skin');
-  block(t,[0,.7,2.98],[1.0,.6,.3],['camo','edge','edge']);
-  carvedForm(t,[[[-.95,1.62,-.6],.55,.55],[[-.95,2.02,-.6],.5,.5]],['spine','edge','camo','edge'],8);
-  block(t,[-.95,2.22,-.05],[.05,.05,.65],['ink','ink','ink']);block(t,[-.95,2.12,-.4],[.12,.1,.12],['pipe','pipe','ink']);
-  block(t,[.9,1.66,-.4],[.42,.04,.42],['ink','ink','ink']);block(t,[1.2,1.77,1.2],[.25,.15,.3],['ink','glassHi','edge']);
-  block(t,[0,.85,-3.65],[1.7,.45,.32],['darkCamo','camo','darkCamo']);
+  // Turret: a long, very low wedge with a sharp nose, and the bustle overhanging the rear deck.
+  shell(t,[[-3.6,1.75,1.55,.3,1.05],[-2.6,2.05,1.78,.0,1.15],[-.2,2.1,1.8,.0,1.18],[1.5,1.65,1.3,.1,1.08],[3.3,.72,.45,.38,.72]],[[sgL,sg,sgD],[sgL,sg,sgD],[sgL,sg,sgD],[sgL,sgD,sg]]);
   for(const s of [-1,1]){
-    block(t,[s*2.1,.78,-.5],[.14,.52,1.9],['edge','camo','darkCamo']);block(t,[s*1.5,2.95,-2.7],[.03,1.3,.03],['ink','ink','ink']);
-    t.face([[s*2.25,.5,-2.0],[s*2.25,1.05,-2.0],[s*2.25,1.05,-1.5],[s*2.25,.5,-1.5]],'red',[s,0,0]);
-    t.face([[s*2.25,.78,.0],[s*2.25,1.08,.45],[s*2.25,.78,.9],[s*2.25,.48,.45]],'insignia',[s,0,0]);
+    // Add-on armour panels with rows of bolt heads.
+    const sx=y=>s*(2.08-y*.25+.02);
+    for(let r=0;r<2;r++)for(let z=-2.4;z<=.8;z+=.32){const y=.25+r*.45;t.face([[sx(y),y,z],[sx(y),y,z+.05],[sx(y+.05),y+.05,z+.05],[sx(y+.05),y+.05,z]],sgD,[s,.2,0]);}
+    // Smoke launchers on the cheeks and a red-white marker panel.
+    block(t,[s*1.55,1.12,1.5],[.2,.06,.25],[sgD,ink,ink]);for(let k=0;k<3;k++)tube(t,[s*1.5,1.15,1.3+k*.18],[s*1.75,1.42,1.45+k*.18],.06,sgD);
+    t.face([[sx(.6),.45,-1.2],[sx(.6),.45,-.9],[sx(.9),.75,-.9],[sx(.9),.75,-1.2]],red,[s,.2,0]);
+    block(t,[s*1.3,2.15,-2.6],[.025,1.0,.025],[ink,ink,ink]);
   }
+  // Chain curtain hanging under the back of the bustle, balls at the ends.
+  for(let x=-1.6;x<=1.61;x+=.2){tube(t,[x,.32,-3.35],[x,-.2,-3.35],.025,ink);block(t,[x,-.24,-3.35],[.05,.05,.05],[metal,metal,metal]);}
+  // A stowage basket behind the bustle.
+  block(t,[0,.7,-3.95],[1.55,.35,.33],[ink,sgD,sgD]);for(let k=-3;k<=3;k++)tube(t,[k*.48,.4,-4.29],[k*.48,1.05,-4.29],.02,ink);
+  // Commander's cupola with periscopes and a machine gun, the loader's hatch with a mortar, the gunner's sight, a wind sensor.
+  const cx=.75,cz=-.6;carvedForm(t,[[[cx,1.15,cz],.5,.5],[[cx,1.42,cz],.5,.5],[[cx,1.46,cz],.4,.4]],[sgD,sg,sgL],12);
+  for(let k=0;k<6;k++){const a=k*TAU/6;block(t,[cx+Math.cos(a)*.48,1.33,cz+Math.sin(a)*.48],[.05,.05,.05],[ink,glass,ink]);}
+  block(t,[cx,1.6,cz+.1],[.08,.1,.25],[ink,ink,ink]);tube(t,[cx,1.62,cz+.3],[cx,1.62,cz+1.2],.03,ink);block(t,[cx+.12,1.58,cz-.05],[.1,.08,.15],[sgD,ink,ink]);
+  block(t,[-.85,1.2,-.4],[.38,.04,.38],[sgL,sgD,sgD]);tube(t,[-1.35,1.2,-1.1],[-1.35,1.6,-.6],.07,sgD);block(t,[-.85,1.28,.3],[.08,.1,.25],[ink,ink,ink]);tube(t,[-.85,1.3,.5],[-.85,1.3,1.2],.025,ink);
+  block(t,[-1.0,1.22,1.1],[.22,.16,.3],[sgD,ink,ink]);block(t,[-1.0,1.22,1.41],[.16,.11,.02],[glass,glass,glass]);
+  block(t,[0,1.3,-2.2],[.04,.15,.04],[ink,ink,ink]);
+  // A small mantlet block where the gun leaves the nose.
+  block(t,[0,.6,3.15],[.42,.28,.25],[sgD,sgD,sgD]);
   const b=new Mesh();
-  b.loft([[-.3,0,0,.42,.42],[.5,0,0,.3,.3],[3.4,0,0,.25,.25],[3.45,0,0,.36,.36],[4.6,0,0,.36,.36],[4.65,0,0,.23,.23],[7.2,0,0,.21,.21],[7.25,0,0,.42,.42],[7.6,0,0,.42,.42],[7.65,0,0,.26,.26],[7.85,0,0,.26,.26],[7.9,0,0,.42,.42],[8.3,0,0,.42,.42]],['edge','skin','edge','camo','edge','skin','ink','pipe','black','ink','pipe','black'],8);
-  KITS.tank.bastion={hull:m.finish(),turret:t.finish(),barrel:b.finish(),mount:[0,.95,-.7],trun:[0,.7,3.0],bore:8.3};}
+  // The gun: a thermal sleeve in sections, a fume extractor a third of the way out, a muzzle reference sensor on top.
+  b.loft([[-.3,0,0,.36,.36],[.45,0,0,.26,.26],[1.6,0,0,.24,.24],[1.65,0,0,.27,.27],[2.3,0,0,.27,.27],[2.35,0,0,.36,.36],[3.4,0,0,.36,.36],[3.45,0,0,.25,.25],[5.0,0,0,.23,.23],[5.05,0,0,.26,.26],[6.6,0,0,.21,.21],[6.65,0,0,.24,.24],[8.25,0,0,.2,.2],[8.3,0,0,.12,.12]],[sgD,sg,sgD,sg,sgD,sgL,sgD,sg,sgD,sg,sgD,sg,ink],10);
+  block(b,[0,.3,8.1],[.06,.06,.1],[ink,ink,ink]);
+  KITS.tank.bastion={hull:m.finish(),turret:t.finish(),barrel:b.finish(),mount:[0,.98,-.9],trun:[0,.6,3.2],bore:8.3};}
  // FK-35 Falke: a self-propelled anti-aircraft gun on the Warden's hull. A tall box turret with the search radar folded up on a mast at the back,
  // the round tracking radar on its face, and a 35 mm cannon in an armoured housing on each cheek; the housings rise with the guns.
  {const t=new Mesh();
@@ -8145,9 +8206,198 @@ function vesperParts(p,B,kit,phase,fold,beat){
  }
  return parts;
 }
+// MT-4 Warden: a heavy-looking medium tank. A long hull with a steep glacis and the superstructure over the tracks, nine
+// interleaved road wheels a side, a big toothed sprocket in front, a long slab-sided turret with a narrow sloped nose and an
+// overhanging bustle, a bell mantlet, a commander's cupola, spare track links, tow cables, and a very long gun with a
+// double-baffle muzzle brake. Dark yellow with green and brown patches.
+function buildTiger(){
+ const yel='9d8b5c',yelD='857549',yelL='b3a26f',grn='5d6a43',brn='6e5139',ink='262622',trk='3a3834',trkH='55524c',rub='2f2d2a',whl='8f7f55',metal='6b6a63',glass='9fb8b0';
+ const tube=(mesh,a,b,r,c)=>carvedForm(mesh,[[a,r,r],[b,r,r]],[c,ink,c,c],6);
+ // A solid from cross-sections [z, bottom half-width, top half-width, bottom y, top y], with end caps.
+ const shell=(mesh,secs,cols)=>{const q=([z,wb,wt,yb,yt])=>[[-wb,yb,z],[wb,yb,z],[wt,yt,z],[-wt,yt,z]];
+   for(let i=0;i+1<secs.length;i++){const a=q(secs[i]),b=q(secs[i+1]),c=cols[i%cols.length];
+     mesh.face([a[3],a[2],b[2],b[3]],c[0]);mesh.face([a[1],b[1],b[2],a[2]],c[1],[1,0,0]);mesh.face([a[0],a[3],b[3],b[0]],c[1],[-1,0,0]);mesh.face([a[0],b[0],b[1],a[1]],ink,[0,-1,0]);}
+   const f=q(secs[0]),l=q(secs[secs.length-1]);mesh.face(f,cols[0][2],[0,0,-1]);mesh.face([l[1],l[0],l[3],l[2]],cols[cols.length-1][2],[0,0,1]);};
+ const m=new Mesh();
+ for(const s of [-1,1]){
+   const x0=s<0?-2.78:1.86,x1=s<0?-1.86:2.78;
+   // Track run with link plates showing on the outer face.
+   prism(m,[[-4.78,-.72],[-4.08,-1.55],[4.08,-1.55],[4.88,-.68],[4.58,-.33],[-4.52,-.33]],x0,x1,trk,[trkH,trk,trkH,trk,trkH,trk]);
+   for(let i=0;i<24;i++){const z=-3.95+i*.34;m.face([[s*2.785,-1.55,z],[s*2.785,-1.55,z+.06],[s*2.785,-1.2,z+.06],[s*2.785,-1.2,z]],trkH,[s,0,0]);}
+   // Nine interleaved road wheels: an outer row and an inner row half hidden behind it.
+   for(let i=0;i<9;i++){const z=-3.55+i*.88,outer=i%2===0,dx=outer?.06:.02,r=.52;
+     discX(m,s*(2.78+dx),-1.0,z,r,rub,s,12);discX(m,s*(2.785+dx),-1.0,z,r*.86,outer?whl:yelD,s,12);discX(m,s*(2.79+dx),-1.0,z,.18,metal,s,8);
+     if(outer)for(let k=0;k<6;k++){const a=k*TAU/6;block(m,[s*(2.795+dx),-1.0+Math.sin(a)*.3,z+Math.cos(a)*.3],[.01,.03,.03],[ink,ink,ink]);}}
+   // Drive sprocket at the front with teeth, idler at the back.
+   discX(m,s*2.84,-.72,4.3,.45,yelD,s,12);discX(m,s*2.85,-.72,4.3,.2,metal,s,8);
+   for(let k=0;k<12;k++){const a=k*TAU/12;block(m,[s*2.8,-.72+Math.sin(a)*.47,4.3+Math.cos(a)*.47],[.06,.05,.05],[metal,metal,metal]);}
+   discX(m,s*2.84,-.76,-4.25,.42,yelD,s,12);discX(m,s*2.85,-.76,-4.25,.16,metal,s,8);
+   // Track guards over the top run, a tow cable along the side, spare track links on the hull flank.
+   prism(m,[[-4.66,-.37],[-4.66,-.18],[4.8,-.18],[5.02,-.42]],s<0?-2.88:1.74,s<0?-1.74:2.88,yelD,[yel,yelD,yel,ink]);
+   carvedForm(m,[[[s*2.67,.1,-3.6],.04,.04],[[s*2.67,.1,1.5],.04,.04],[[s*2.67,.25,2.0],.04,.04],[[s*2.67,.1,2.5],.04,.04]],[ink,metal,ink,ink],6);
+   for(let i=0;i<4;i++)block(m,[s*2.66,.32,-2.6+i*.32],[.03,.12,.14],[trk,trkH,trk]);
+   // Camouflage patches on the hull side.
+   const side=(pts,col)=>m.face(pts.map(([z,y])=>[s*2.635,y,z]),col,[s,0,0]);
+   side([[-4.2,-.1],[-3.1,.4],[-2.1,.1],[-2.6,-.15]],grn);side([[-.6,.5],[.9,.45],[1.5,-.1],[.2,-.12],[-.3,.15]],brn);side([[2.2,.3],[3.5,.1],[3.0,-.14],[2.0,-.1]],grn);
+ }
+ // Lower nose between the tracks, then the superstructure: a long steep glacis, a flat deck and an angled rear plate.
+ prism(m,[[-4.32,-.72],[-4.32,-.1],[4.62,-.1],[4.78,-.72]],-1.86,1.86,ink,ink);
+ prism(m,[[-4.56,-.16],[-4.62,.42],[-4.3,.62],[2.2,.62],[4.9,-.08],[4.9,-.2]],-2.62,2.62,yel,[yelD,yelL,yel,yelL,yelD,ink]);
+ // Glacis patches and fittings: the bow machine gun ball, the driver's periscope, a headlight, spare links across the nose.
+ const glacis=(pts,col)=>m.face(pts.map(([x,z])=>[x,.62-(z-2.2)*.259+.012,z]),col,[0,1,.26]);
+ glacis([[-2.4,2.6],[-.9,2.4],[-.2,3.6],[-1.8,4.2]],grn);glacis([[.8,3.0],[2.4,2.7],[2.5,4.0],[1.2,4.5]],brn);
+ carvedForm(m,[[[.95,.05,4.15],.2,.2],[[.95,.14,4.45],.22,.22],[[.95,.12,4.6],.12,.12]],[yelD,ink,metal],8);tube(m,[.95,.12,4.6],[.95,.1,4.95],.035,ink);
+ block(m,[-1.0,.62,2.45],[.22,.05,.12],[ink,glass,ink]);block(m,[-1.75,.25,3.55],[.1,.1,.08],['e8dcae','e8dcae',ink]);
+ for(let i=0;i<5;i++){const x=-1.6+i*.8;m.face([[x-.32,.04,4.83],[x+.32,.04,4.83],[x+.32,.14,4.62],[x-.32,.14,4.62]],trkH,[0,1,.6]);}
+ // Engine deck: grilles, fan covers, hatches, lifting eyes; two tall exhausts on the rear plate, a jack and tool box.
+ for(const x of [-1.2,1.2])carvedForm(m,[[[x,.62,-3.0],.5,.5],[[x,.68,-3.0],.5,.5]],[yelD,ink,yelD,yelD],12);
+ for(const x of [-1.2,1.2])for(let k=0;k<5;k++)m.face([[x-.42,.685,-3.35+k*.17],[x+.42,.685,-3.35+k*.17],[x+.42,.685,-3.28+k*.17],[x-.42,.685,-3.28+k*.17]],ink);
+ block(m,[0,.66,-1.9],[.55,.04,.45],[yelL,yelD,yelD]);for(let k=0;k<4;k++)m.face([[-1.9,.625,-1.6+k*.2],[-1.4,.625,-1.6+k*.2],[-1.4,.625,-1.5+k*.2],[-1.9,.625,-1.5+k*.2]],ink);
+ for(const s of [-1,1]){tube(m,[s*.8,.05,-4.62],[s*.8,.95,-4.62],.13,ink);block(m,[s*.8,1.0,-4.62],[.16,.05,.16],[metal,ink,ink]);block(m,[s*2.0,.7,-4.0],[.06,.12,.06],[metal,metal,metal]);}
+ block(m,[0,.35,-4.66],[.45,.14,.1],[yelD,metal,yelD]);block(m,[-1.6,.2,-4.62],[.12,.25,.08],[brn,ink,ink]);
+ const hull=m.finish();
+ // Turret: origin on the turret ring at the hull roof.
+ const t=new Mesh();
+ shell(t,[[-3.3,1.1,.92,.3,1.24],[-2.4,1.5,1.18,.0,1.36],[1.0,1.55,1.18,.0,1.36],[1.9,1.2,.92,.05,1.24],[2.25,.78,.58,.22,1.02]],[[yelL,yel,yelD],[yelL,yel,yelD],[yelL,yel,yelD],[yelL,yelD,yel]]);
+ for(const s of [-1,1]){
+   // Patches and three rows of spare track links on each turret side; a pistol port and lifting hooks.
+   const sx=(y)=>s*(1.5-(y)*.24+.02);
+   const tside=(pts,col)=>t.face(pts.map(([z,y])=>[sx(y),y,z]),col,[s,.2,0]);
+   tside([[-2.2,.2],[-1.0,.9],[.2,.6],[-.8,.1]],grn);tside([[.4,1.1],[1.0,.3],[.2,.15],[-.2,.8]],brn);
+   for(let r=0;r<2;r++)for(let k=0;k<5;k++){const z=-1.9+k*.34,y=.35+r*.42;t.face([[sx(y)+s*.03,y,z],[sx(y)+s*.03,y,z+.28],[sx(y+.3)+s*.03,y+.3,z+.28],[sx(y+.3)+s*.03,y+.3,z]],k%2?trk:trkH,[s,.2,0]);}
+   discX(t,sx(.9)+s*.03,.9,-2.6,.09,ink,s,6);
+   block(t,[s*1.0,1.4,.9],[.04,.06,.1],[metal,metal,metal]);block(t,[s*.9,1.4,-2.6],[.04,.06,.1],[metal,metal,metal]);
+ }
+ // Bell mantlet over the gun, a coaxial port, the gunner's sight.
+ carvedForm(t,[[[0,.7,2.15],.62,.55],[[0,.7,2.45],.55,.5],[[0,.7,2.75],.34,.32]],[yelD,yel,yelL],10);
+ block(t,[.32,.82,2.5],[.05,.05,.05],[ink,ink,ink]);block(t,[-.42,.95,2.2],[.06,.07,.06],[ink,glass,ink]);
+ // Commander's cupola with vision blocks on the left rear of the roof, loader's hatch, ventilator, a rear escape hatch.
+ const cx=-.75,cz=-.95;carvedForm(t,[[[cx,1.35,cz],.45,.45],[[cx,1.62,cz],.45,.45],[[cx,1.66,cz],.38,.38]],[yelD,yel,yelL],12);
+ for(let k=0;k<7;k++){const a=k*TAU/7;block(t,[cx+Math.cos(a)*.44,1.52,cz+Math.sin(a)*.44],[.06,.05,.06],[ink,glass,ink]);}
+ carvedForm(t,[[[cx,1.66,cz],.32,.32],[[cx,1.72,cz],.3,.3]],[yel,ink,yel,yel],10);
+ block(t,[.6,1.39,-.2],[.32,.04,.42],[yelL,yelD,yelD]);carvedForm(t,[[[.55,1.36,.75],.16,.16],[[.55,1.44,.75],.16,.16]],[metal,ink,metal,metal],8);
+ discZ(t,0,.85,-3.31,.32,.32,yelD,-1,10);discZ(t,0,.85,-3.32,.1,.1,ink,-1,6);
+ block(t,[-1.05,1.5,-2.4],[.025,1.0,.025],[ink,ink,ink]);
+ const turret=t.finish();
+ // The long gun: a thick base, a step two thirds out, and a double-baffle muzzle brake.
+ const b=new Mesh();
+ b.loft([[-.3,0,0,.26,.26],[.35,0,0,.2,.2],[3.3,0,0,.17,.17],[3.35,0,0,.14,.14],[6.7,0,0,.12,.12],[6.75,0,0,.21,.21],[6.98,0,0,.21,.21],[7.0,0,0,.14,.14],[7.12,0,0,.14,.14],[7.14,0,0,.21,.21],[7.36,0,0,.21,.21],[7.38,0,0,.1,.1]],[yelD,yel,yelD,yel,yel,ink,yelD,yelD,ink,yelD,ink],10);
+ for(const z of [6.78,7.17])for(const s of [-1,1])b.face([[s*.215,-.08,z],[s*.215,.08,z],[s*.215,.08,z+.17],[s*.215,-.08,z+.17]],ink,[s,0,0]);
+ KITS.tank.warden={hull,turret,barrel:b.finish(),mount:[0,.62,-.6],trun:[0,.7,2.4],bore:7.38};
+}
+// F-5 Dusk: a big two-seat swing-wing fighter. A long pointed radome, a tandem canopy, box intakes, a flat "pancake" between
+// two widely spaced engines, wings at mid sweep from the gloves, two canted fins, tailerons, long missiles under the tunnel.
+function buildTomcat(){
+ const m=new Mesh(),g1='c3c7ca',g2='9fa4a9',g3='dfe2e3',gd='767c82',ink='2a2e33',teal='3fa9a0',glass='5d8792',glassHi='a9cdd2',metal='7d8186',red='c75f51';
+  const tube=(a,b,r,c)=>carvedForm(m,[[a,r,r],[b,r,r]],[c,ink,c,c],6);
+  const missile=(x,y,z,len,r,body,tip)=>{m.loft([[z-len*.5,x,y,r,r],[z+len*.42,x,y,r,r],[z+len*.5,x,y,r*.25,r*.25]],[body,tip],6);for(let k=0;k<4;k++){const a=k*Math.PI/2+Math.PI/4,c=Math.cos(a),d=Math.sin(a);m.face([[x+c*r,y+d*r,z-len*.5],[x+c*r*3,y+d*r*3,z-len*.42],[x+c*r*3,y+d*r*3,z-len*.3],[x+c*r,y+d*r,z-len*.22]],body,[c,d,0]);}};
+  // Forward fuselage and radome.
+  m.loft([[-.5,0,.32,.95,.95],[3,0,.3,1.02,1.08],[6.5,0,.15,.92,.98],[9.5,0,0,.64,.66],[11.6,0,-.08,.28,.28],[12.6,0,-.1,.04,.04]],[g1,g3,g1,g2,gd],10);
+  tube([0,-.1,12.5],[0,-.1,13.4],.025,metal);
+  // Tandem canopy with its frame.
+  m.loft([[2.6,0,1.05,.42,.3],[4.4,0,1.5,.6,.58],[6.6,0,1.38,.56,.48],[8.2,0,.9,.28,.2]],[glass,glassHi,glass],10);
+  tube([0,2.06,4.6],[0,1.95,6.4],.035,ink);for(const s of [-1,1])tube([s*.56,1.42,5.5],[s*.5,1.4,5.6],.03,ink);
+  // Flat centre body joining the engines, with a spine down the middle.
+  slab(m,[[-1.5,.45,2.0],[1.5,.45,2.0],[1.4,.45,-9.4],[-1.4,.45,-9.4]],.5,g1,g2,g3);
+  m.loft([[-9.2,0,.95,.3,.2],[-.5,0,1.05,.5,.35],[2.6,0,1.1,.4,.3]],[g2,g1],6);
+  for(const s of [-1,1]){
+    const x=s*2.05;
+    // Box intake with a dark mouth, ducting back into the engine nacelle.
+    m.loft([[4.8,s*1.55,-.05,.5,.72],[1.0,s*1.85,-.05,.62,.8],[-1.0,x,-.05,.72,.82]],[g1,g2],4,Math.PI/4);
+    m.face([[s*1.15,.62,4.82],[s*1.98,.62,4.82],[s*1.98,-.72,4.82],[s*1.15,-.72,4.82]],ink,[0,0,1]);
+    m.loft([[-1.0,x,-.05,.76,.82],[-7.2,x,.0,.78,.8],[-8.2,x,.02,.7,.72],[-8.6,x,.02,.62,.64]],[g2,g1,gd,ink],10);
+    discZ(m,x,.02,-8.8,.6,.6,'9b5e55',-1);discZ(m,x,.02,-8.82,.42,.42,'ffaf72',-1);discZ(m,x,.02,-8.84,.22,.22,'ffe3a2',-1);
+    // Fixed glove, then the wing swept to mid position with a teal leading edge stripe.
+    slab(m,[[s*1.0,.35,5.6],[s*4.4,.25,-.5],[s*4.4,.25,-2.8],[s*1.6,.35,-3.0]],.24,g1,g2,g3);
+    slab(m,[[s*4.3,.22,-.55],[s*11.3,.12,-4.65],[s*11.3,.12,-5.65],[s*4.3,.22,-3.2]],.16,g1,g2,g3);
+    m.face([[s*4.3,.31,-.55],[s*11.3,.21,-4.65],[s*11.2,.21,-4.95],[s*4.3,.31,-.95]],teal,[0,1,0]);
+    // Canted twin fins on the nacelles with dark tips, tailerons below, ventral fins.
+    finPlate(m,[[s*1.85,.75,-5.2],[s*2.35,4.5,-8.1],[s*2.35,4.5,-9.2],[s*1.85,.75,-9.1]],.16,g1,g2);
+    finPlate(m,[[s*2.28,4.0,-7.75],[s*2.35,4.5,-8.1],[s*2.35,4.5,-9.2],[s*2.28,4.0,-9.15]],.18,ink);
+    slab(m,[[s*2.6,.05,-6.8],[s*5.9,-.05,-9.4],[s*5.9,-.05,-10.3],[s*2.6,.05,-9.6]],.14,g1,g2,g3);
+    finPlate(m,[[x,-.75,-6.4],[x,-1.35,-7.4],[x,-1.35,-8.0],[x,-.75,-8.2]],.1,g2);
+    // Glove pylon with a short-range missile on its rail.
+    block(m,[s*3.2,-.05,-1.2],[.06,.18,.75],[g2,ink,ink]);missile(s*3.2,-.45,-1.2,2.6,.11,'e2e2dc',ink);
+  }
+  // Long-range missiles on pallets under the tunnel, the gun port and its vent.
+  for(const [x,z] of [[-.75,1.0],[.75,1.0],[-.75,-4.6],[.75,-4.6]]){block(m,[x,-.2,z],[.12,.1,.7],[g2,ink,ink]);missile(x,-.55,z,3.6,.19,'e8e6dc',g1);}
+  m.face([[-1.06,.0,7.1],[-1.06,.0,7.6],[-1.04,-.25,7.6],[-1.04,-.25,7.1]],ink,[-1,0,0]);
+  block(m,[0,-.8,6.8],[.12,.06,.4],[metal,ink,ink]);
+  KITS.jet.dusk={hull:m.finish(),engines:[[-2.05,.02,-8.84],[2.05,.02,-8.84]],tip:[11.3,.12,-5.15],rails:[[-3.2,-.45,-1.2],[3.2,-.45,-1.2],[-.75,-.55,1.0],[.75,-.55,1.0]]};
+}
+// AH-6 Hornet: a big gunship with a troop cabin. Two stepped bubble cockpits, a chin gun, twin turbines on top with round intakes,
+// stub wings bent down with rocket pods and missiles at the tips, a swept fin carrying the tail rotor, wheels, a five-blade rotor.
+function buildHornet(){
+ const m=new Mesh(),body='cdc7c6',shade='a39d9e',panel='b8b2b2',edge='e3dedd',glass='86bfc0',glassHi='c6e9e7',frame='4b4f55',ink='2c2f34',metal='7c8085',olive='5f6b3d',pod='5a5f63',hole='18191c',red='c0473b',brass='b39a5a';
+ const tube=(a,b,r,c)=>carvedForm(m,[[a,r,r],[b,r,r]],[c,ink,c,c],6);
+ const wheel=(x,y,z,r,w)=>{carvedForm(m,[[[x-w,y,z],r,r],[[x+w,y,z],r,r]],[ink,'3a3d42',ink,ink],10);carvedForm(m,[[[x-w*1.05,y,z],r*.45,r*.45],[[x+w*1.05,y,z],r*.45,r*.45]],[metal,metal,metal,metal],6);};
+ const disc=(c,r,col,n=8,out=[0,0,1])=>m.face(Array.from({length:n},(_,i)=>{const a=i*TAU/n;return out[0]?[c[0],c[1]+Math.cos(a)*r,c[2]+Math.sin(a)*r]:[c[0]+Math.cos(a)*r,c[1]+Math.sin(a)*r,c[2]];}),col,out);
+ // Fuselage: deep and slab-sided, the cabin in the middle, narrowing into the boom.
+ m.loft([[-3.7,0,.58,.55,.62],[-2.7,0,.28,1.0,1.15],[-.2,0,.02,1.12,1.26],[1.5,0,-.1,1.06,1.2],[2.55,0,-.32,.92,1.02]],[shade,body,body,panel],10,Math.PI/10);
+ // Gunner's station in the nose, lower and narrower, under its own bubble.
+ m.loft([[2.45,0,-.36,.9,.94],[3.35,0,-.45,.74,.74],[4.05,0,-.55,.5,.48],[4.42,0,-.6,.16,.16]],[body,panel,shade],10,Math.PI/10);
+ m.loft([[2.75,0,.02,.62,.46],[3.4,0,.1,.58,.44],[3.95,0,-.12,.44,.33],[4.28,0,-.38,.18,.14]],[glass,glass,glassHi],8,Math.PI/8);
+ // Pilot's bubble behind and higher.
+ m.loft([[1.35,0,.72,.78,.52],[2.0,0,.92,.76,.58],[2.6,0,.76,.66,.44],[2.95,0,.38,.5,.26]],[glass,glass,glassHi],8,Math.PI/8);
+ for(const s of [-1,1]){tube([s*.58,.62,1.4],[s*.56,1.25,2.0],.035,frame);tube([s*.5,.05,2.8],[s*.46,.5,3.42],.035,frame);}
+ tube([0,1.44,1.4],[0,1.45,2.3],.035,frame);tube([0,.52,2.8],[0,.52,3.55],.035,frame);
+ // Chin turret with a four-barrel gun, sensor and guidance pods either side, a long probe out front.
+ m.loft([[3.45,0,-1.08,.16,.16],[3.6,0,-1.12,.3,.3],[3.95,0,-1.12,.3,.3],[4.08,0,-1.08,.16,.16]],[metal,shade,metal],8);
+ for(let i=0;i<4;i++){const a=i*TAU/4+Math.PI/4;tube([Math.cos(a)*.06,-1.12+Math.sin(a)*.06,3.9],[Math.cos(a)*.06,-1.12+Math.sin(a)*.06,4.85],.025,ink);}
+ for(const s of [-1,1]){m.loft([[2.9,s*.72,-.88,.13,.13],[3.1,s*.72,-.88,.2,.2],[3.75,s*.72,-.88,.2,.2],[3.95,s*.72,-.88,.1,.1]],[shade,s<0?'4b6a6c':panel,ink],8);}
+ tube([-.42,-.15,3.9],[-.42,-.28,5.55],.03,metal);tube([.42,-.3,3.95],[.42,-.38,4.6],.02,metal);
+ // Troop cabin: three square windows and a split door each side, a step below.
+ for(const s of [-1,1]){
+   for(let j=0;j<3;j++){const z=-.35+j*.6;m.face([[s*1.13,.52,z],[s*1.13,.52,z+.38],[s*1.13,.14,z+.38],[s*1.13,.14,z]],j===1?glassHi:glass,[s,0,0]);m.face([[s*1.135,.47,z+.05],[s*1.135,.47,z+.16],[s*1.135,.19,z+.16],[s*1.135,.19,z+.05]],hole,[s,0,0]);}
+   m.face([[s*1.12,.75,-1.55],[s*1.12,.75,-.7],[s*1.1,-.75,-.7],[s*1.1,-.75,-1.55]],shade,[s,0,0]);
+   m.face([[s*1.125,.06,-1.5],[s*1.125,.06,-.75],[s*1.12,.0,-.75],[s*1.12,.0,-1.5]],ink,[s,0,0]);
+   block(m,[s*1.18,-.95,-1.1],[.08,.03,.3],[metal,ink,ink]);
+   // A red-and-white stencil band ahead of the cabin, and a flare box on the tail cone.
+   m.face([[s*1.08,.9,1.25],[s*1.08,.9,1.45],[s*1.0,-.7,1.45],[s*1.0,-.7,1.25]],red,[s,0,0]);
+   block(m,[s*.55,.55,-3.6],[.12,.18,.32],[shade,ink,ink]);
+ }
+ // Twin turbines on top: round dust-filter intakes at the front, exhausts bent out to the sides at the back.
+ for(const s of [-1,1]){
+   const x=s*.58;
+   m.loft([[-1.55,x,1.38,.4,.42],[-.4,x,1.42,.46,.48],[.9,x,1.38,.46,.48],[1.2,x,1.36,.42,.44]],[shade,body,panel],10,Math.PI/10);
+   m.loft([[1.2,x,1.36,.5,.5],[1.42,x,1.36,.52,.52],[1.48,x,1.36,.44,.44]],[edge,metal],10);
+   disc([x,1.36,1.49],.4,hole,10);disc([x,1.36,1.5],.16,metal,8);
+   carvedForm(m,[[[x,1.36,-1.5],.36,.36],[[s*.85,1.28,-2.05],.32,.32],[[s*1.12,1.12,-2.3],.3,.3]],[shade,ink,'3a3d42'],8);
+   disc([s*1.14,1.11,-2.34],.26,hole,8,[s,0,0]);
+   for(let j=0;j<4;j++)block(m,[x+s*.3,1.4,.6-j*.42],[.02,.16,.06],[hole,hole,hole]);
+ }
+ // Gearbox fairing between the engines, the mast and hub, an oil cooler fan housing behind and an IR jammer on top.
+ block(m,[0,1.62,-.35],[.48,.3,1.0],[panel,shade,shade]);block(m,[0,2.05,-.25],[.13,.25,.13],[metal,ink,ink]);block(m,[0,2.32,-.25],[.36,.07,.36],[ink,frame,frame]);
+ m.loft([[-2.55,0,1.42,.36,.3],[-1.6,0,1.62,.42,.34],[-1.25,0,1.6,.3,.24]],[shade,panel,ink],8);
+ m.loft([[-2.95,0,1.62,.18,.18],[-2.6,0,1.62,.2,.2],[-2.3,0,1.62,.12,.12]],[ink,brass,ink],8);
+ tube([0,1.32,-3.1],[0,1.75,-3.3],.02,metal);
+ // Boom rising to the fin, a swept fin with the tail rotor on top, stabilizers ahead of it, a tail skid.
+ m.loft([[-3.6,0,.62,.52,.6],[-6.4,0,.98,.3,.34],[-8.7,0,1.22,.2,.24]],[body,panel],8);
+ finPlate(m,[[0,1.05,-7.9],[0,3.25,-9.35],[0,3.25,-10.0],[0,1.05,-9.05]],.16,body,shade);
+ finPlate(m,[[0,2.75,-9.3],[0,3.25,-9.6],[0,3.25,-10.0],[0,2.75,-9.85]],.165,red);
+ slab(m,[[-1.55,1.0,-7.45],[1.55,1.0,-7.45],[1.55,.98,-8.15],[-1.55,.98,-8.15]],.08,body,shade,edge);
+ for(const s of [-1,1])m.face([[s*1.56,1.05,-7.5],[s*1.56,1.05,-7.75],[s*1.56,.92,-7.75],[s*1.56,.92,-7.5]],red,[s,0,0]);
+ tube([0,.95,-8.9],[0,.05,-9.35],.045,metal);tube([0,.05,-9.35],[0,.0,-9.6],.06,ink);
+ // Stub wings bent down, two pylons each with a rocket pod, and a missile rail at the tip.
+ for(const s of [-1,1]){
+   slab(m,[[s*1.05,.15,1.05],[s*3.6,-.32,.78],[s*3.6,-.32,-.28],[s*1.05,.15,-.55]],.16,body,shade,edge);
+   for(const [x,y] of [[1.85,-.02],[2.75,-.18]]){
+     block(m,[s*x,y-.2,.3],[.05,.12,.35],[shade,ink,ink]);
+     m.loft([[-.75,s*x,y-.62,.2,.2],[-.55,s*x,y-.62,.32,.32],[1.0,s*x,y-.62,.32,.32],[1.15,s*x,y-.62,.28,.28]],[pod,'6c7175',pod],10,Math.PI/10);
+     disc([s*x,y-.62,1.16],.27,ink,10);
+     for(let i=0;i<7;i++){const a=i*TAU/7,r=i?.15:0;disc([s*x+Math.cos(a)*r,y-.62+Math.sin(a)*r,1.165],.045,hole,6);}
+   }
+   block(m,[s*3.66,-.48,.25],[.06,.3,.55],[shade,ink,ink]);
+   for(const y of [-.16,-.8]){m.loft([[-.55,s*3.8,y,.11,.11],[1.1,s*3.8,y,.11,.11],[1.35,s*3.8,y,.04,.04]],[olive,brass],8);for(let k=0;k<4;k++){const a=k*Math.PI/2;m.face([[s*3.8+Math.cos(a)*.1,y+Math.sin(a)*.1,-.5],[s*3.8+Math.cos(a)*.26,y+Math.sin(a)*.26,-.4],[s*3.8+Math.cos(a)*.26,y+Math.sin(a)*.26,-.2],[s*3.8+Math.cos(a)*.1,y+Math.sin(a)*.1,-.25]],olive,[Math.cos(a),Math.sin(a),0]);}}
+ }
+ // Wheels: a twin nose wheel and two main legs on struts.
+ tube([0,-.9,3.0],[0,-1.4,3.05],.06,metal);wheel(0,-1.45,3.05,.3,.22);
+ for(const s of [-1,1]){tube([s*1.0,-.65,-1.0],[s*1.3,-1.35,-1.2],.07,metal);tube([s*.7,-1.0,-.4],[s*1.3,-1.35,-1.2],.05,metal);wheel(s*1.38,-1.42,-1.2,.42,.14);}
+ KITS.heli.hornet={hull:m.finish(),rotors:[{mesh:rotorMesh(7.3,.24,5,'4f5b33'),at:[0,2.42,-.25],rate:1},{mesh:rotorMesh(1.75,.16,3,'cdc7c6'),at:[-.3,2.95,-9.65],side:true,rate:2.6}],rails:[[-1.85,-.64,1.25],[1.85,-.64,1.25],[-2.75,-.8,1.25],[2.75,-.8,1.25]]};
+}
 function buildHeliKits(){
  buildVesper();
- KITS.heli.hornet={hull:armorModels.playerHeli,rotors:[{mesh:armorModels.rotor,at:[0,1.95,.15],rate:1},{mesh:armorModels.tailRotor,at:[.32,2.1,-8.9],side:true,rate:2.6}],rails:[[-2.45,-.38,1.3],[2.45,-.38,1.3],[-2.45,-.58,1.3],[2.45,-.58,1.3]]};
+ buildHornet();
  const skin='b4aa84',dark='7b8466',tail='c75f51',ink='303640';
   // AH-3 Kestrel: a little black egg of a scout. A glazed nose, open doors, a hump over the turbine, a thin boom to a T tail with
   // end plates, long skids on bowed cross tubes, and a weapons beam through the belly: a 7-tube rocket pod to port and a six-barrel
@@ -8213,40 +8463,111 @@ function buildHeliKits(){
    // Pitot probe and a small blade aerial on the nose.
    tubeTo([.28,.55,1.75],[.34,.6,2.35],.015,metal);
    KITS.heli.kestrel={hull:m.finish(),rotors:[{mesh:rotorMesh(4.4,.13,5,'24272c'),at:[0,2.05,.05],rate:1.25},{mesh:rotorMesh(.8,.08,2,'24272c'),at:[-.2,1.22,-6.25],side:true,rate:3}],rails:[[-2.05,-.78,1.1],[2.02,-.66,1.3],[-2.05,-.78,1.1],[2.02,-.66,1.3]]};}
- // GH-9 Mantis: a heavy gunship with two stacked rotors, twin fins and loaded stub wings.
- {const m=new Mesh();
-  m.loft([[-3.4,0,.2,.7,.8],[-2.2,0,.2,1.5,1.5],[1.6,0,.1,1.6,1.55],[3.4,0,-.3,1.15,1.1],[4.8,0,-.7,.4,.45]],[dark,skin,skin,dark],8,Math.PI/8);
-  m.loft([[.3,0,1.25,.8,.6],[1.5,0,1.2,.85,.62],[2.4,0,.8,.6,.4]],['8d6a52','ffe3a0'],8,Math.PI/8);
-  m.loft([[2.3,0,.68,.75,.55],[3.4,0,.42,.7,.5],[4.3,0,-.05,.35,.3]],['a17c57','ffe3a0'],8,Math.PI/8);
-  m.loft([[-3.0,0,.5,.72,.72],[-8.3,0,.8,.34,.4]],[skin,dark],6);
-  slab(m,[[-2.7,.95,-7.3],[2.7,.95,-7.3],[2.7,.95,-8.5],[-2.7,.95,-8.5]],.14,dark,dark,skin);
-  for(const s of [-1,1]){
-    finPlate(m,[[s*2.7,-.1,-7.2],[s*2.7,2.1,-7.9],[s*2.7,2.1,-8.7],[s*2.7,-.1,-8.6]],.12,tail,skin);
-    m.loft([[-2.3,s*1.35,1.35,.5,.45],[.5,s*1.35,1.35,.52,.47],[.9,s*1.35,1.35,.3,.3]],[dark,ink],8);
-    slab(m,[[s*1.4,-.1,.9],[s*4.5,-.25,.6],[s*4.5,-.25,-.3],[s*1.4,-.1,-.5]],.18,skin,dark,dark);
-    for(const x of [2.4,3.9]){m.loft([[-.9,s*x,-.75,.3,.3],[1.2,s*x,-.75,.3,.3],[1.45,s*x,-.75,.13,.13]],[dark,ink],8);block(m,[s*x,-.4,.2],[.06,.14,.4],[ink,ink,ink]);}
-    block(m,[s*1.3,-1.75,1.6],[.16,.3,.3],[ink,ink,'606872']);block(m,[s*1.3,-1.3,1.6],[.05,.3,.05],[ink,ink,ink]);
-    block(m,[s*1.62,.2,.9],[.02,.3,.6],[tail,tail,tail]);
-  }
-  block(m,[0,-1.25,-5.2],[.12,.28,.28],[ink,ink,'606872']);
-  block(m,[0,2.5,0],[.16,1.0,.16],[ink,ink,ink]);block(m,[0,1.5,-.6],[.9,.25,1.4],[skin,dark,dark]);
-  block(m,[0,-1.3,3.4],[.22,.2,.3],[ink,ink,'606872']);block(m,[0,-1.35,4.1],[.07,.07,.6],[ink,ink,ink]);
-  KITS.heli.mantis={hull:m.finish(),rotors:[{mesh:rotorMesh(7.2,.22,3,'2f343c'),at:[0,2.6,0],rate:1},{mesh:rotorMesh(7.2,.22,3,'2f343c'),at:[0,3.4,0],rate:-1.07}],rails:[[-2.4,-.75,1.5],[2.4,-.75,1.5],[-3.9,-.75,1.5],[3.9,-.75,1.5]]};}
-  // CH-8 Atlas: a long box of a transport under two rotors, engines on the rear pylon, a ramp at the back.
-  {const m=new Mesh();
-   m.loft([[-7.5,0,.9,1.0,1.3],[-6,0,.5,1.5,1.7],[4.5,0,.3,1.6,1.7],[6.6,0,.1,1.35,1.3],[7.8,0,-.3,.6,.6]],[dark,skin,skin,dark],8,Math.PI/8);
-   m.loft([[5.6,0,.75,1.2,.75],[6.9,0,.45,1.05,.6],[7.7,0,0,.5,.35]],['a17c57','ffe3a0'],8,Math.PI/8);
-   block(m,[0,2.3,5.2],[.8,.7,1.3],[skin,dark,dark]);block(m,[0,3.1,5.2],[.18,.5,.18],[ink,ink,ink]);
-   block(m,[0,3.0,-6.2],[.9,1.5,1.5],[skin,dark,dark]);block(m,[0,4.8,-6.2],[.18,.45,.18],[ink,ink,ink]);
-   block(m,[0,-.6,-7.6],[1.1,.5,.4],[dark,dark,dark]);
+ // GH-9 Mantis: a heavy coaxial gunship in green-brown camouflage over a pale blue belly. Two crew side by side under a wide
+ // canopy, a long sensor nose, engines on the shoulders with exhausts turned down, two stacked three-blade rotors, a cannon
+ // along the starboard flank, stub wings with three loaded pylons and wingtip pods, a stabilizer with end fins, wheels.
+  {const m=new Mesh(),green='5d6a3e',brown='7c6243',tan='a59266',belly='9cb3bf',ink='2a2d30',frame='3b3f37',glass='5d8a90',glassHi='9cc7c4',metal='767a7e',hole='17181a',pod='4f5a35',brass='b39a5a',band='c75f51';
+   const tube=(a,b,r,c)=>carvedForm(m,[[a,r,r],[b,r,r]],[c,ink,c,c],6);
+   const disc=(c,r,col,n=8,out=[0,0,1])=>m.face(Array.from({length:n},(_,i)=>{const a=i*TAU/n;return out[0]?[c[0],c[1]+Math.cos(a)*r,c[2]+Math.sin(a)*r]:[c[0]+Math.cos(a)*r,c[1]+Math.sin(a)*r,c[2]];}),col,out);
+   const wheel=(x,y,z,r,w)=>{carvedForm(m,[[[x-w,y,z],r,r],[[x+w,y,z],r,r]],[ink,'3a3d42',ink,ink],10);carvedForm(m,[[[x-w*1.05,y,z],r*.45,r*.45],[[x+w*1.05,y,z],r*.45,r*.45]],[metal,metal,metal,metal],6);};
+   m.loft([[-3.5,0,.32,.68,.8],[-2.4,0,.18,1.12,1.28],[-.6,0,.08,1.18,1.34],[1.2,0,0,1.14,1.28],[2.7,0,-.2,.96,1.06],[4.0,0,-.4,.6,.62],[5.15,0,-.55,.2,.22]],[brown,green,tan,green,brown,green],10,Math.PI/10);
+   m.loft([[-2.4,0,-.55,1.02,.72],[1.2,0,-.65,1.04,.62],[2.9,0,-.75,.78,.42],[3.9,0,-.8,.46,.24]],[belly,belly,belly],10,Math.PI/10);
+   // Wide side-by-side canopy with a heavy frame.
+   m.loft([[1.0,0,.78,.98,.42],[2.1,0,.98,1.0,.56],[3.0,0,.72,.86,.44],[3.65,0,.28,.62,.26]],[glass,glass,glassHi],10,Math.PI/10);
+   tube([0,1.52,1.6],[0,1.22,2.9],.04,frame);tube([0,1.22,2.9],[0,.55,3.7],.04,frame);
+   for(const s of [-1,1]){tube([s*.98,1.1,1.6],[s*.98,.5,1.6],.045,frame);tube([s*.92,1.2,2.55],[s*.86,.42,2.65],.045,frame);tube([s*.98,.5,1.05],[s*.62,.3,3.6],.04,frame);}
+   // Sensor ball under the nose and a radome tip.
+   m.loft([[3.85,0,-.98,.14,.14],[4.0,0,-1.05,.3,.3],[4.45,0,-1.05,.3,.3],[4.58,0,-.98,.14,.14]],[metal,'444a4e',metal],8);
+   disc([0,-1.05,4.59],.12,'3f8d96',8);m.loft([[4.9,0,-.55,.2,.2],[5.4,0,-.58,.05,.05]],[tan,ink],8);
+   // Shoulder engines: round intakes with a dust cone, exhausts bent down and out at the back.
    for(const s of [-1,1]){
-     m.loft([[-7.2,s*1.9,2.2,.5,.5],[-4.6,s*1.9,2.2,.55,.55],[-4.2,s*1.9,2.2,.3,.3]],[dark,ink],8);
-     m.loft([[-4.5,s*1.75,-.9,.5,.55],[3.5,s*1.75,-.9,.55,.6],[4.3,s*1.75,-.9,.3,.3]],[dark,skin],8);
-     for(const z of [3.6,-4.2]){block(m,[s*1.9,-1.8,z],[.22,.4,.4],[ink,ink,'606872']);block(m,[s*1.9,-1.4,z],[.06,.3,.06],[ink,ink,ink]);}
-     for(const z of [-3,-1,1,3])block(m,[s*1.62,.75,z],[.02,.25,.35],['ffe3a0','ffe3a0','ffe3a0']);
-     block(m,[s*1.9,.3,4.2],[.55,.06,.06],[ink,ink,ink]);block(m,[s*.92,3.4,-6.2],[.02,.5,1.2],[tail,tail,tail]);
+     const x=s*.95;
+     m.loft([[-2.4,x,1.12,.42,.44],[-1.0,x,1.18,.5,.52],[.8,x,1.16,.5,.52],[1.15,x,1.14,.44,.46]],[brown,green,tan],10,Math.PI/10);
+     m.loft([[1.15,x,1.14,.52,.54],[1.32,x,1.14,.54,.56]],[ink,metal],10);disc([x,1.14,1.33],.44,hole,10);
+     m.loft([[1.2,x,1.14,.2,.2],[1.55,x,1.14,.04,.04]],[metal,metal],8);
+     carvedForm(m,[[[x,1.12,-2.4],.36,.38],[[s*1.2,.95,-2.85],.33,.35],[[s*1.42,.62,-3.05],.3,.3]],[green,ink,'3a3d42'],8);
+     disc([s*1.44,.58,-3.08],.25,hole,8,[s,0,0]);
+     for(let j=0;j<4;j++)block(m,[x+s*.48,1.15,.4-j*.4],[.02,.18,.06],[hole,hole,hole]);
    }
-   KITS.heli.atlas={hull:m.finish(),rotors:[{mesh:rotorMesh(8.2,.26,3,'2f343c'),at:[0,3.65,5.2],rate:1},{mesh:rotorMesh(8.2,.26,3,'2f343c'),at:[0,5.3,-6.2],rate:-1}],rails:[[-2.2,-.6,3],[2.2,-.6,3],[-2.2,-.95,3],[2.2,-.95,3]]};}
+   // Coaxial mast: a fairing, two hubs, an aerial on top.
+   block(m,[0,1.62,-.35],[.62,.32,1.05],[green,brown,brown]);
+   block(m,[0,2.3,0],[.22,.42,.22],[metal,ink,ink]);block(m,[0,2.62,0],[.44,.08,.44],[ink,frame,frame]);block(m,[0,3.08,0],[.16,.4,.16],[metal,ink,ink]);block(m,[0,3.42,0],[.4,.08,.4],[ink,frame,frame]);
+   block(m,[0,3.68,0],[.06,.22,.06],[metal,metal,metal]);
+   // Cannon on the starboard flank: a mount, an ammunition box and a long barrel with a muzzle brake.
+   block(m,[1.18,-.25,.4],[.16,.2,.9],[green,ink,ink]);block(m,[1.18,-.12,-.6],[.2,.26,.36],[brown,ink,ink]);
+   tube([1.24,-.25,1.2],[1.24,-.25,3.1],.07,ink);m.loft([[3.1,1.24,-.25,.1,.1],[3.35,1.24,-.25,.1,.1]],[metal,ink],8);
+   // Tail boom, stabilizer with end fins, a central fin with a red tip, a tail bumper.
+   m.loft([[-3.3,0,.55,.62,.68],[-6.0,0,.72,.38,.42],[-8.4,0,.85,.24,.28]],[green,brown,green],8);
+   slab(m,[[-2.5,.95,-7.3],[2.5,.95,-7.3],[2.5,.95,-8.3],[-2.5,.95,-8.3]],.12,green,brown,tan);
+   for(const s of [-1,1])finPlate(m,[[s*2.5,.2,-7.25],[s*2.5,1.95,-7.75],[s*2.5,1.95,-8.5],[s*2.5,.2,-8.35]],.1,brown,green);
+   finPlate(m,[[0,.95,-7.0],[0,2.75,-8.0],[0,2.75,-8.6],[0,.85,-8.5]],.14,green,brown);
+   finPlate(m,[[0,2.4,-7.8],[0,2.75,-8.0],[0,2.75,-8.6],[0,2.4,-8.55]],.145,band);
+   tube([0,.7,-8.2],[0,-.1,-8.4],.04,metal);
+   // Stub wings: three pylons each, rocket pods inside and out, a six-round missile pack between, a wingtip jammer.
+   for(const s of [-1,1]){
+     slab(m,[[s*1.1,.0,1.15],[s*3.7,-.22,.85],[s*3.7,-.22,-.25],[s*1.1,.0,-.6]],.15,green,brown,tan);
+     for(const [x,kind] of [[1.75,0],[2.55,1],[3.3,0]]){
+       const y=-.05-(x-1.1)*.085;block(m,[s*x,y-.2,.35],[.05,.12,.38],[brown,ink,ink]);
+       if(kind===0){
+         m.loft([[-.7,s*x,y-.6,.2,.2],[-.5,s*x,y-.6,.3,.3],[1.0,s*x,y-.6,.3,.3],[1.15,s*x,y-.6,.26,.26]],[pod,'667055',pod],10,Math.PI/10);
+         disc([s*x,y-.6,1.16],.25,ink,10);for(let i=0;i<7;i++){const a=i*TAU/7,r=i?.14:0;disc([s*x+Math.cos(a)*r,y-.6+Math.sin(a)*r,1.165],.04,hole,6);}
+       }else{
+         block(m,[s*x,y-.38,.35],[.24,.06,.75],[ink,ink,ink]);
+         for(const [dx,dy] of [[-.16,-.5],[0,-.5],[.16,-.5],[-.16,-.75],[0,-.75],[.16,-.75]])m.loft([[-.55,s*x+dx,y+dy,.075,.075],[1.0,s*x+dx,y+dy,.075,.075],[1.2,s*x+dx,y+dy,.03,.03]],['5b6248',brass],6);
+       }
+     }
+     m.loft([[-.6,s*3.78,-.24,.13,.16],[.9,s*3.78,-.24,.15,.18],[1.15,s*3.78,-.24,.05,.06]],[tan,ink],8);
+   }
+   // Wheels: a nose wheel and two main legs; a step and a flare box each side.
+   tube([0,-.95,3.1],[0,-1.4,3.15],.06,metal);wheel(0,-1.45,3.15,.28,.2);
+   for(const s of [-1,1]){tube([s*.95,-.75,-1.1],[s*1.15,-1.35,-1.2],.07,metal);wheel(s*1.22,-1.42,-1.2,.4,.14);block(m,[s*.6,.5,-3.5],[.12,.16,.3],[brown,ink,ink]);block(m,[s*1.2,-.8,1.4],[.08,.03,.25],[metal,ink,ink]);}
+   KITS.heli.mantis={hull:m.finish(),rotors:[{mesh:rotorMesh(7.2,.22,3,'2f343c'),at:[0,2.68,0],rate:1},{mesh:rotorMesh(7.2,.22,3,'2f343c'),at:[0,3.48,0],rate:-1.07}],rails:[[-1.75,-.71,1.2],[1.75,-.71,1.2],[-3.3,-.84,1.2],[3.3,-.84,1.2]]};}
+  // CH-8 Atlas: a long olive box under two three-blade rotors. A rounded glazed nose with chin windows, a low front pylon, a tall
+  // rear pylon with the engines slung either side, a spine tunnel between, fuel sponsons along the lower flanks, a row of round
+  // windows, a crew door, a loading ramp at the back, twin front wheels and single rear wheels.
+  {const m=new Mesh(),olive='5b623f',dark='464c30',light='717a53',ink='26282a',glass='5f8b8d',glassHi='9cc6c2',frame='34372c',metal='767a7e',hole='161719',yellow='d8b24a';
+   const tube=(a,b,r,c)=>carvedForm(m,[[a,r,r],[b,r,r]],[c,ink,c,c],6);
+   const disc=(c,r,col,n=8,out=[0,0,1])=>m.face(Array.from({length:n},(_,i)=>{const a=i*TAU/n;return out[0]?[c[0],c[1]+Math.cos(a)*r,c[2]+Math.sin(a)*r]:[c[0]+Math.cos(a)*r,c[1]+Math.sin(a)*r,c[2]];}),col,out);
+   const wheel=(x,y,z,r,w)=>{carvedForm(m,[[[x-w,y,z],r,r],[[x+w,y,z],r,r]],[ink,'3a3d42',ink,ink],10);carvedForm(m,[[[x-w*1.05,y,z],r*.45,r*.45],[[x+w*1.05,y,z],r*.45,r*.45]],[metal,metal,metal,metal],6);};
+   m.loft([[-7.7,0,.95,1.05,1.15],[-6.6,0,.4,1.55,1.72],[-2,0,.3,1.6,1.75],[4.6,0,.3,1.6,1.75],[6.0,0,.12,1.45,1.5],[7.1,0,-.28,1.0,1.0],[7.7,0,-.55,.45,.45]],[dark,olive,light,olive,olive,dark],8,Math.PI/8);
+   // Glazed nose: the windscreen, the chin windows and a frame.
+   m.loft([[5.6,0,.95,1.3,.62],[6.6,0,.72,1.18,.56],[7.3,0,.2,.78,.4],[7.6,0,-.2,.4,.22]],[glass,glass,glassHi],8,Math.PI/8);
+   for(const s of [-1,1]){m.face([[s*.55,-.6,7.35],[s*1.0,-.5,7.0],[s*1.05,-1.15,6.85],[s*.6,-1.2,7.25]],glass,[s*.3,-.2,1]);tube([s*.62,1.55,5.6],[s*.5,.6,7.35],.045,frame);tube([s*1.35,1.2,5.6],[s*1.2,.2,6.7],.045,frame);}
+   tube([0,1.62,5.6],[0,1.05,7.0],.045,frame);tube([0,.25,7.55],[0,.3,8.4],.025,metal);
+   // Spine tunnel along the roof joining the two pylons.
+   block(m,[0,1.92,-.4],[.55,.2,5.2],[light,dark,dark]);
+   // Front pylon: a low fairing over the forward gearbox, the mast and hub.
+   m.loft([[3.9,0,1.95,.8,.45],[4.6,0,2.35,.88,.6],[5.9,0,2.25,.82,.5],[6.4,0,1.95,.6,.3]],[olive,light,dark],8,Math.PI/8);
+   block(m,[0,3.1,5.2],[.2,.55,.2],[metal,ink,ink]);block(m,[0,3.55,5.2],[.42,.08,.42],[ink,frame,frame]);
+   // Rear pylon: a tall tapered tower with grilles, the mast and hub on top.
+   m.loft([[-7.9,0,2.2,.85,.6],[-7.4,0,3.1,.9,1.3],[-5.0,0,3.25,.88,1.45],[-4.0,0,2.6,.75,.8],[-3.4,0,2.1,.55,.3]],[dark,olive,light,olive],8,Math.PI/8);
+   for(const s of [-1,1])for(let j=0;j<4;j++)block(m,[s*.88,3.6,-6.9+j*.5],[.02,.3,.12],[hole,hole,hole]);
+   block(m,[0,4.85,-6.2],[.2,.45,.2],[metal,ink,ink]);block(m,[0,5.22,-6.2],[.42,.08,.42],[ink,frame,frame]);
+   // Engines slung either side of the rear pylon: an intake ring at the front, an exhaust at the back.
+   for(const s of [-1,1]){
+     const x=s*1.6;
+     tube([s*.85,3.1,-5.8],[x,2.7,-5.8],.12,dark);tube([s*.85,2.8,-6.9],[x,2.55,-6.9],.1,dark);
+     m.loft([[-7.9,x,2.65,.36,.36],[-7.5,x,2.65,.46,.46],[-5.2,x,2.65,.52,.52],[-4.6,x,2.65,.5,.5],[-4.45,x,2.65,.42,.42]],[ink,olive,light,metal],10,Math.PI/10);
+     disc([x,2.65,-4.44],.36,hole,10);disc([x,2.65,-4.43],.14,metal,8);
+     disc([x,2.65,-7.92],.3,hole,8,[0,0,-1]);
+   }
+   for(const s of [-1,1]){
+     // Fuel sponsons along the lower flanks.
+     m.loft([[-4.4,s*1.72,-1.05,.25,.4],[-3.8,s*1.78,-1.05,.36,.6],[3.2,s*1.78,-1.05,.38,.62],[4.0,s*1.72,-1.05,.22,.38]],[dark,olive,dark],8,Math.PI/8);
+     // Round windows down the cabin, panel seams, a crew door forward on the right.
+     for(const z of [-3.6,-2.2,-.8,.6,2.0,3.4])disc([s*1.62,.75,z],.22,z===.6?glassHi:glass,8,[s,0,0]);
+     for(const z of [-3,-1.5,0,1.5,3])m.face([[s*1.63,1.4,z-.02],[s*1.63,1.4,z+.02],[s*1.63,-.4,z+.02],[s*1.63,-.4,z-.02]],dark,[s,0,0]);
+     if(s>0){m.face([[1.635,1.05,4.6],[1.635,1.05,5.35],[1.635,-.7,5.35],[1.635,-.7,4.6]],ink,[1,0,0]);m.face([[1.64,.75,4.75],[1.64,.75,5.2],[1.64,.35,5.2],[1.64,.35,4.75]],glass,[1,0,0]);}
+     // Wheels: two at the front of each sponson, one at the back.
+     for(const dz of [-.35,.35])wheel(s*1.82,-1.85,3.6+dz,.38,.14);tube([s*1.78,-1.35,3.6],[s*1.82,-1.8,3.6],.07,metal);
+     tube([s*1.7,-1.25,-4.6],[s*1.75,-1.85,-4.6],.07,metal);wheel(s*1.8,-1.9,-4.6,.42,.16);
+   }
+   // Loading ramp under the tail with a yellow edge; a cargo hook under the belly; aerials and a beacon.
+   m.face([[-1.3,-1.0,-6.6],[1.3,-1.0,-6.6],[1.05,.0,-7.75],[-1.05,.0,-7.75]],dark,[0,-1,-1]);
+   m.face([[-1.3,-.95,-6.62],[1.3,-.95,-6.62],[1.28,-.85,-6.75],[-1.28,-.85,-6.75]],yellow,[0,-1,-1]);
+   block(m,[0,-1.5,-.4],[.12,.08,.12],[metal,ink,ink]);
+   block(m,[0,2.25,1.8],[.02,.2,.15],[metal,metal,metal]);block(m,[0,2.25,-2.2],[.02,.16,.12],[metal,metal,metal]);block(m,[0,4.6,-4.9],[.08,.06,.08],['c75f51','c75f51','c75f51']);
+   KITS.heli.atlas={hull:m.finish(),rotors:[{mesh:rotorMesh(8.2,.26,3,'2f343c'),at:[0,3.65,5.2],rate:1},{mesh:rotorMesh(8.2,.26,3,'2f343c'),at:[0,5.3,-6.2],rate:-1}],rails:[[-1.78,-1.05,4.2],[1.78,-1.05,4.2],[-1.78,-1.05,4.2],[1.78,-1.05,4.2]]};}
 }
 function buildBoatKits(){
  KITS.boat.heron={hull:armorModels.playerBoat,turret:turretMesh,barrel:barrelMesh,mount:[0,4.5,11.2],trun:[0,.55,2.38],bore:6.75,bow:24,stern:-20,funnel:[0,13,-3.2],wake:-17,r:11,cam:1};
@@ -8285,120 +8606,255 @@ function buildBoatKits(){
   KITS.boat.bulwark={hull:m.finish(),turret:t.finish(),barrel:b.finish(),mount:[0,5.2,17.5],trun:[0,.95,2.4],bore:7.2,bow:34,stern:-30,funnel:[0,14,-6.8],wake:-27,r:17,cam:1.42};}
 }
 function buildJetKits(){
- KITS.jet.dusk={hull:jetMesh,engines:[[-2.12,.022,-8.84],[2.12,.022,-8.84]],tip:[11.26,.07,-5.17],rails};
- // F-2 Swift: a slim single-engine delta with a nose intake and one tall fin.
- {const m=new Mesh();
-  m.loft([[-11.5,0,.1,1.0,1.0],[-9,0,.15,1.25,1.2],[-2,0,.15,1.3,1.25],[5,0,.1,1.15,1.1],[9.5,0,0,.85,.8],[10.2,0,0,.8,.75]],['pipe','camo','skin','skin','edge'],10);
-  discZ(m,0,0,10.22,.66,.62,'ink',1);m.loft([[9.6,0,0,.42,.4],[12.6,0,-.02,.03,.03]],['radome'],8);
-  m.loft([[-12.3,0,.1,.8,.8],[-11.5,0,.1,.98,.98]],['ink'],10);discZ(m,0,.1,-12.32,.7,.7,'9b5e55',-1);discZ(m,0,.1,-12.34,.5,.5,'ffaf72',-1);discZ(m,0,.1,-12.36,.26,.26,'ffe3a2',-1);
+ buildTomcat();
+ // F-2 Swift: a silver tailed delta. A round nose intake with a red shock cone, a bubble canopy running into a dorsal spine,
+ // a thin delta wing with fences, a tall swept fin, small swept tailplanes, a ventral fin, a belly tank and two missiles a side.
+ {const m=new Mesh(),sv='a8adb3',svD='878c93',svL='c6cacf',ink='2b2f35',red='c8402f',glass='4e9fc4',glassHi='9fd3e8',pipe='5e646b';
+  const tube=(a,b,r,c)=>carvedForm(m,[[a,r,r],[b,r,r]],[c,ink,c,c],6);
+  const missile=(x,y,z,len,r,body,tip)=>{m.loft([[z-len*.5,x,y,r,r],[z+len*.42,x,y,r,r],[z+len*.5,x,y,r*.25,r*.25]],[body,tip],6);for(let k=0;k<4;k++){const a=k*Math.PI/2+Math.PI/4,c=Math.cos(a),d=Math.sin(a);m.face([[x+c*r,y+d*r,z-len*.5],[x+c*r*3,y+d*r*3,z-len*.42],[x+c*r*3,y+d*r*3,z-len*.3],[x+c*r,y+d*r,z-len*.22]],body,[c,d,0]);}};
+  m.loft([[-11.5,0,.1,1.0,1.0],[-9,0,.12,1.2,1.2],[-2,0,.15,1.25,1.25],[5,0,.12,1.06,1.06],[9.4,0,.05,.84,.84],[10.2,0,.05,.8,.8]],[pipe,svD,sv,svL,sv],10);
+  // Nose intake: a dark ring, the red shock cone standing out of it, and the pitot boom above.
+  discZ(m,0,.05,10.22,.7,.7,ink,1);m.loft([[9.6,0,.05,.44,.44],[11.0,0,.05,.22,.22],[11.7,0,.05,.03,.03]],[red,red],8);
+  tube([0,.72,9.6],[0,.72,12.4],.03,svL);
+  // Afterburner nozzle with the glow rings.
+  m.loft([[-12.3,0,.1,.8,.8],[-11.5,0,.1,.98,.98]],[ink],10);discZ(m,0,.1,-12.32,.7,.7,'9b5e55',-1);discZ(m,0,.1,-12.34,.5,.5,'ffaf72',-1);discZ(m,0,.1,-12.36,.26,.26,'ffe3a2',-1);
+  // Bubble canopy and the dorsal spine behind it.
+  m.loft([[2.4,0,.95,.42,.3],[3.8,0,1.25,.56,.5],[5.3,0,1.12,.48,.38],[6.6,0,.72,.2,.15]],[glass,glassHi,glass],10);
+  tube([0,1.55,3.9],[-.0,1.35,5.2],.03,ink);m.loft([[-8.6,0,1.05,.28,.26],[-2,0,1.1,.38,.3],[2.5,0,1.08,.42,.3]],[svD,sv],6);
   for(const s of [-1,1]){
-    slab(m,[[s*1.2,0,5.5],[s*7.4,-.1,-6.2],[s*7.4,-.1,-7.4],[s*1.2,0,-7.6]],.26,'skin','edge','camo');
-    const decal=(pts,col,raise=.012)=>m.face(pts.map(([x,z])=>[s*x,-.0161*(x-1.2)+raise,z]),col);
-    decal([[1.3,4.9],[3.2,1.4],[2.4,.6],[1.3,2.2]],'light');decal([[3.4,-2.2],[6.9,-5.9],[6.9,-7.1],[2.2,-7.2],[2.0,-4.4]],'camo');
-    decal([[6.6,-5.4],[7.38,-6.25],[7.38,-7.35],[6.6,-7.3]],'red',.02);
-    if(s<0){decal([[4.2,-2.6],[4.9,-3.1],[4.6,-3.6],[3.95,-3.1]],'insignia',.02);decal([[4.1,-3.02],[4.55,-3.06],[4.66,-3.2],[4.2,-3.18]],'red',.03);}
-    finPlate(m,[[s*.9,-.9,-6.5],[s*1.5,-1.9,-8.4],[s*1.5,-1.9,-9.3],[s*.9,-.9,-9.6]],.1,'edge','camo');
+    // Delta wing with two fences and a red tip.
+    slab(m,[[s*1.15,-.2,2.2],[s*6.9,-.36,-5.7],[s*6.9,-.36,-6.7],[s*1.15,-.2,-6.9]],.18,sv,svD,svL);
+    for(const [x,z0,z1] of [[3.4,-.6,-5.9],[5.2,-3.3,-6.4]])m.face([[s*x,-.05,z0],[s*x,-.05,z1],[s*x,-.2,z1],[s*x,-.2,z0]],svD,[s,0,0]);
+    m.face([[s*6.3,-.24,-5.0],[s*6.92,-.24,-5.68],[s*6.92,-.24,-6.68],[s*6.3,-.24,-6.68]],red,[0,1,0]);
+    // Swept tailplanes low on the rear fuselage.
+    slab(m,[[s*.95,-.05,-7.7],[s*3.7,-.12,-10.1],[s*3.7,-.12,-10.9],[s*.95,-.05,-10.7]],.12,sv,svD,svL);
+    // Pylons with a missile each, inner and outer.
+    for(const [x,z] of [[3.2,-1.6],[5.0,-3.3]]){const y=-.2-(x-1.15)*.028;block(m,[s*x,y-.22,z],[.05,.13,.7],[svD,ink,ink]);missile(s*x,y-.45,z,3.0,.11,'d9d9d2',ink);}
+    // Side airbrake outline and cooling scoops.
+    m.face([[s*1.22,-.15,4.2],[s*1.22,-.15,2.9],[s*1.2,-.75,2.9],[s*1.2,-.75,4.2]],svD,[s,0,0]);
+    block(m,[s*1.05,.55,-3.5],[.06,.08,.35],[ink,ink,ink]);
   }
-  finPlate(m,[[0,1.1,-2.5],[0,5.2,-8.2],[0,5.2,-9.8],[0,1.1,-10.2]],.2,'edge','skin');
-  finPlate(m,[[0,4.3,-6.95],[0,5.2,-8.2],[0,5.2,-9.8],[0,4.3,-9.85]],.24,'red','redHi');
-  m.loft([[2.2,0,.95,.35,.2],[3.5,0,1.05,.5,.3],[5,0,1.25,.75,.6],[7,0,1.1,.6,.45],[8.4,0,.75,.2,.15]],['skin','glass','gold','glass'],10);
-  m.loft([[-8.5,0,1.0,.3,.3],[2.3,0,1.05,.42,.3]],['spine'],6);
-  KITS.jet.swift={hull:m.finish(),engines:[[0,.1,-12.36]],tip:[7.4,-.1,-6.9],rails:[[-5.6,-.5,-3.9],[5.6,-.5,-3.9],[-3.3,-.42,-1.0],[3.3,-.42,-1.0]]};}
- // A-9 Striker: straight wings, podded engines high on the tail and twin fins.
- {const m=new Mesh();
-  m.loft([[-11,0,.5,.5,.6],[-8,0,.3,1.1,1.15],[0,0,.1,1.35,1.4],[6,0,0,1.25,1.3],[9.5,0,-.2,.9,.95],[11.2,0,-.5,.35,.4]],['edge','camo','skin','skin','radome'],10);
-  m.loft([[10.6,-.25,-.75,.24,.24],[12.6,-.25,-.75,.2,.2]],['black'],7);
-  m.loft([[5.0,0,1.05,.5,.3],[6.6,0,1.45,.8,.65],[8.2,0,1.25,.7,.5],[9.4,0,.75,.25,.2]],['glass','gold','glass'],10);
+  // Tall swept fin with a red tip and a dark antenna cap, a ventral fin, a belly tank and a gun pod.
+  finPlate(m,[[0,1.1,-3.8],[0,5.0,-8.9],[0,5.0,-10.2],[0,1.1,-10.9]],.2,sv,svD);
+  finPlate(m,[[0,4.4,-8.1],[0,5.0,-8.9],[0,5.0,-10.2],[0,4.4,-10.05]],.24,red);
+  finPlate(m,[[0,-.9,-8.6],[0,-1.7,-9.6],[0,-1.7,-10.3],[0,-.95,-10.6]],.14,svD);
+  block(m,[0,-1.0,-.8],[.06,.15,1.0],[svD,ink,ink]);
+  m.loft([[-3.4,0,-1.55,.12,.12],[-2.8,0,-1.55,.4,.4],[1.6,0,-1.55,.42,.42],[2.6,0,-1.55,.1,.1]],[svL,sv,svL],10);
+  block(m,[0,-1.08,3.4],[.18,.1,.9],[svD,ink,ink]);tube([0,-1.1,4.3],[0,-1.1,4.9],.04,ink);
+  KITS.jet.swift={hull:m.finish(),engines:[[0,.1,-12.36]],tip:[6.9,-.36,-6.2],rails:[[-5,-.86,-3.3],[5,-.86,-3.3],[-3.2,-.73,-1.6],[3.2,-.73,-1.6]]};}
+ // A-9 Striker: a grey tank-buster. Straight wings with landing-gear pods, two big fan engines high on the rear body,
+ // twin fins on the tailplane, a bubble canopy over an armoured tub, and a seven-barrel cannon out of the nose. Loaded pylons.
+ {const m=new Mesh(),g1='8d949a',g2='70777d',g3='a8aeb3',ink='2a2e33',glass='5a7d86',glassHi='a2c4c8',olive='5d6745',bomb='6c6f5a',metal='7d8186',red='c75f51';
+  const tube=(a,b,r,c)=>carvedForm(m,[[a,r,r],[b,r,r]],[c,ink,c,c],6);
+  const missile=(x,y,z,len,r,body,tip)=>{m.loft([[z-len*.5,x,y,r,r],[z+len*.42,x,y,r,r],[z+len*.5,x,y,r*.25,r*.25]],[body,tip],6);for(let k=0;k<4;k++){const a=k*Math.PI/2+Math.PI/4,c=Math.cos(a),d=Math.sin(a);m.face([[x+c*r,y+d*r,z-len*.5],[x+c*r*3,y+d*r*3,z-len*.42],[x+c*r*3,y+d*r*3,z-len*.3],[x+c*r,y+d*r,z-len*.22]],body,[c,d,0]);}};
+  m.loft([[-11.2,0,.55,.45,.55],[-8,0,.35,.95,1.05],[0,0,.15,1.2,1.35],[6,0,0,1.1,1.25],[9.6,0,-.25,.82,.88],[11.0,0,-.45,.42,.46]],[g2,g1,g1,g3,g1],10);
+  // Seven-barrel cannon slightly to the left of centre, a muzzle ring at the nose.
+  for(let i=0;i<7;i++){const a=i*TAU/7;tube([-.15+Math.cos(a)*.13,-.62+Math.sin(a)*.13,10.4],[-.15+Math.cos(a)*.13,-.62+Math.sin(a)*.13,12.7],.04,ink);}
+  m.loft([[12.4,-.15,-.62,.22,.22],[12.55,-.15,-.62,.22,.22]],[metal],8);
+  // Bubble canopy on its frame, a refuelling slot ahead of it, pitot probes.
+  m.loft([[5.0,0,1.0,.55,.3],[6.4,0,1.58,.78,.68],[8.0,0,1.42,.68,.52],[9.3,0,.86,.26,.2]],[glass,glassHi,glass],10);
+  tube([0,2.24,6.6],[0,1.95,8.1],.035,ink);for(const s of [-1,1])tube([s*.8,1.15,6.6],[s*.7,1.2,8.0],.035,ink);
+  m.face([[-.12,1.25,9.4],[.12,1.25,9.4],[.12,1.2,10.0],[-.12,1.2,10.0]],ink,[0,1,.3]);
   for(const s of [-1,1]){
-    slab(m,[[s*1.1,-.5,3.2],[s*13,-.1,1.7],[s*13,-.1,-1.3],[s*1.1,-.5,-2.2]],.42,'skin','edge','camo');
-    const decal=(pts,col,raise=.015)=>m.face(pts.map(([x,z])=>[s*x,-.5+.0336*(x-1.1)+raise,z]),col);
-    decal([[2,2.9],[6.5,2.3],[6.5,.9],[2,.6]],'camo');decal([[7.6,2.1],[11.2,1.7],[11.2,-.9],[7.6,-1.4]],'darkCamo');
-    decal([[12.2,1.75],[12.98,1.68],[12.98,-1.28],[12.2,-1.3]],'red',.02);
-    if(s<0){decal([[8.6,.9],[9.4,.3],[9.1,-.3],[8.3,.3]],'insignia',.025);decal([[8.5,.36],[9.05,.32],[9.2,.16],[8.65,.18]],'red',.035);}
-    m.loft([[-1.5,s*4.6,-1.0,.48,.48],[2.6,s*4.6,-1.0,.48,.48],[3.5,s*4.6,-1.0,.15,.15]],['edge','camo'],8);
-    for(const x of [7.4,10.2]){m.loft([[-.6,s*x,-.85,.2,.2],[1.6,s*x,-.85,.2,.2],[2.1,s*x,-.85,.04,.04]],['ink','light'],6);}
-    m.loft([[-7.6,s*2.5,1.9,1.0,1.0],[-7.0,s*2.5,1.9,1.2,1.2],[-3.4,s*2.5,1.9,1.25,1.25],[-2.9,s*2.5,1.9,1.05,1.05]],['pipe','camo','spine'],10);
-    discZ(m,s*2.5,1.9,-2.88,.9,.9,'ink',1);discZ(m,s*2.5,1.9,-2.86,.3,.3,'pipe',1,6);
+    // Straight wing: a level centre panel and an outer panel with dihedral and drooped tips.
+    slab(m,[[s*1.1,-.5,3.0],[s*6.0,-.45,2.8],[s*6.0,-.45,-1.4],[s*1.1,-.5,-2.2]],.42,g1,g2,g3);
+    slab(m,[[s*6.0,-.45,2.8],[s*12.6,.08,2.0],[s*12.6,.08,-.9],[s*6.0,-.45,-1.4]],.3,g1,g2,g3);
+    slab(m,[[s*12.6,.08,2.0],[s*13.2,-.2,1.85],[s*13.2,-.2,-.75],[s*12.6,.08,-.9]],.2,g2,g2,g3);
+    // Landing-gear pod with the wheel half showing, under the wing root.
+    m.loft([[-1.6,s*4.6,-1.05,.45,.48],[2.4,s*4.6,-1.05,.5,.52],[3.3,s*4.6,-1.05,.18,.2]],[g2,g1],8);
+    carvedForm(m,[[[s*4.45,-1.5,1.6],.42,.42],[[s*4.75,-1.5,1.6],.42,.42]],[ink,'3a3d42',ink,ink],10);
+    // Pylons: a bomb inboard, missiles in the middle, rocket pod and a jammer outboard.
+    block(m,[s*2.6,-.85,.4],[.06,.14,.9],[g2,ink,ink]);m.loft([[-1.3,s*2.6,-1.25,.26,.26],[.6,s*2.6,-1.25,.3,.3],[1.3,s*2.6,-1.25,.08,.08]],[bomb,olive],8);
+    for(const x of [7.4,8.8]){const y=-.45+(x-6)*.08;block(m,[s*x,y-.3,.4],[.06,.14,.8],[g2,ink,ink]);missile(s*x,y-.6,.4,2.4,.15,olive,'d8d1b0');}
+    block(m,[s*10.2,-.1,.4],[.06,.14,.8],[g2,ink,ink]);m.loft([[-.8,s*10.2,-.48,.22,.22],[1.1,s*10.2,-.48,.24,.24],[1.25,s*10.2,-.48,.2,.2]],[olive,g2],8);
+    discZ(m,s*10.2,-.48,1.26,.18,.18,ink,1);
+    m.loft([[-.4,s*11.8,-.2,.11,.11],[1.0,s*11.8,-.2,.11,.11],[1.2,s*11.8,-.2,.04,.04]],[g3,ink],6);
+    // The engines: big fan pods on stubby pylons above the rear body.
+    m.loft([[-7.6,s*2.5,1.9,1.0,1.0],[-7.0,s*2.5,1.9,1.18,1.18],[-3.5,s*2.5,1.9,1.25,1.25],[-2.9,s*2.5,1.9,1.12,1.12],[-2.75,s*2.5,1.9,1.02,1.02]],[ink,g1,g3,ink],10);
+    discZ(m,s*2.5,1.9,-2.74,.94,.94,ink,1);discZ(m,s*2.5,1.9,-2.72,.34,.34,metal,1,6);
+    for(let k=0;k<10;k++){const a=k*TAU/10;m.face([[s*2.5+Math.cos(a)*.36,1.9+Math.sin(a)*.36,-2.73],[s*2.5+Math.cos(a+.2)*.9,1.9+Math.sin(a+.2)*.9,-2.73],[s*2.5+Math.cos(a+.4)*.9,1.9+Math.sin(a+.4)*.9,-2.73]],'4a4f55',[0,0,1]);}
     discZ(m,s*2.5,1.9,-7.62,.82,.82,'9b5e55',-1);discZ(m,s*2.5,1.9,-7.64,.58,.58,'ffaf72',-1);discZ(m,s*2.5,1.9,-7.66,.3,.3,'ffe3a2',-1);
-    block(m,[s*1.6,1.35,-5.2],[.6,.22,1.2],['spine','camo','camo']);
-    finPlate(m,[[s*4.2,.2,-9.0],[s*4.2,3.5,-9.9],[s*4.2,3.5,-11.3],[s*4.2,.2,-11.4]],.18,'edge','skin');
-    finPlate(m,[[s*4.2,2.8,-9.7],[s*4.2,3.5,-9.9],[s*4.2,3.5,-11.3],[s*4.2,2.8,-11.33]],.22,'red','redHi');
+    block(m,[s*1.55,1.3,-5.2],[.55,.24,1.3],[g1,g2,g2]);
+    // Twin fins at the tailplane tips.
+    finPlate(m,[[s*4.2,-.2,-9.0],[s*4.2,3.4,-9.6],[s*4.2,3.4,-11.3],[s*4.2,-.4,-11.5]],.18,g1,g2);
+    finPlate(m,[[s*4.2,3.0,-9.55],[s*4.2,3.4,-9.6],[s*4.2,3.4,-11.3],[s*4.2,3.0,-11.35]],.2,red);
+    // Flare dispensers and the boarding step.
+    block(m,[s*1.0,-.65,-6.4],[.08,.1,.4],[ink,ink,ink]);
   }
-  slab(m,[[-4.2,.6,-9.2],[4.2,.6,-9.2],[4.2,.6,-11.3],[-4.2,.6,-11.3]],.22,'spine','edge','camo');
-  for(let z=-6;z<4;z+=.7)m.face([[-.45,1.5-.03*(z+6),z],[.45,1.5-.03*(z+6),z],[.45,1.5-.03*(z+6),z+.14],[-.45,1.5-.03*(z+6),z+.14]],'ink');
-  KITS.jet.striker={hull:m.finish(),engines:[[-2.5,1.9,-7.7],[2.5,1.9,-7.7]],tip:[13,-.1,-.6],rails:[[-7.4,-1.1,.4],[7.4,-1.1,.4],[-10.2,-1.1,.4],[10.2,-1.1,.4]]};}
-  // B-21 Anvil: a four-engined heavy bomber, long swept wings, a tall fin and a gun in the tail.
-  {const m=new Mesh();
-   m.loft([[-17,0,1.0,.5,.7],[-13,0,.6,1.5,1.6],[-2,0,.3,2.0,2.0],[9,0,.2,1.9,1.9],[14,0,0,1.3,1.3],[16.5,0,-.4,.45,.5]],['edge','camo','skin','skin','radome'],10);
-   m.loft([[11.5,0,1.5,.9,.4],[13.2,0,1.75,1.1,.7],[14.8,0,1.3,.9,.45],[15.8,0,.7,.3,.2]],['glass','gold','glass'],10);
-   m.loft([[2,0,2.1,.5,.3],[3,0,2.25,.6,.4],[4,0,2.1,.4,.25]],['glass','gold'],8);
-   m.loft([[-18.8,0,.9,.1,.1],[-17,0,.9,.35,.4]],['black'],7);
+  slab(m,[[-4.2,.55,-9.1],[4.2,.55,-9.1],[4.2,.55,-11.3],[-4.2,.55,-11.3]],.2,g1,g2,g3);
+  m.loft([[-12.0,0,.65,.12,.12],[-11.2,0,.6,.3,.35]],[ink,g2],6);
+  KITS.jet.striker={hull:m.finish(),engines:[[-2.5,1.9,-7.7],[2.5,1.9,-7.7]],tip:[13.2,-.2,-.6],rails:[[-7.4,-1.0,.4],[7.4,-1.0,.4],[-8.8,-.9,.4],[8.8,-.9,.4]]};}
+  // B-21 Anvil: a long dark swing-wing bomber. A needle nose with small vanes, a stepped cockpit, a body blended into the wing
+  // gloves, wings swept back, two paired-engine nacelles under the body, a tall fin with the tailplane halfway up it, bomb bays.
+  {const m=new Mesh(),g1='565c64',g2='42474e',g3='6c727a',ink='24272b',glass='3d5560',glassHi='7d9aa4',metal='6f757c',hot='9b5e55';
+   const tube=(a,b,r,c)=>carvedForm(m,[[a,r,r],[b,r,r]],[c,ink,c,c],6);
+   const missile=(x,y,z,len,r,body,tip)=>{m.loft([[z-len*.5,x,y,r,r],[z+len*.42,x,y,r,r],[z+len*.5,x,y,r*.25,r*.25]],[body,tip],6);for(let k=0;k<4;k++){const a=k*Math.PI/2+Math.PI/4,c=Math.cos(a),d=Math.sin(a);m.face([[x+c*r,y+d*r,z-len*.5],[x+c*r*3,y+d*r*3,z-len*.42],[x+c*r*3,y+d*r*3,z-len*.3],[x+c*r,y+d*r,z-len*.22]],body,[c,d,0]);}};
+   // Fuselage: a long body, flattened and widened into the wing gloves amidships.
+   m.loft([[-18.8,0,.9,.18,.2],[-16.5,0,.85,.9,1.0],[-12,0,.55,1.5,1.55],[-3,0,.3,1.9,1.75],[6,0,.25,1.75,1.7],[11,0,.1,1.35,1.35],[14.5,0,-.2,.85,.82],[17.2,0,-.45,.12,.12]],[g2,g1,g3,g1,g1,g2,ink],10);
+   m.loft([[17.2,0,-.45,.12,.12],[18.6,0,-.5,.02,.02]],[metal],6);
+   // Stepped cockpit glazing and the crew hatches behind it.
+   m.loft([[11.6,0,1.05,.95,.35],[12.8,0,1.3,1.0,.48],[14.0,0,.95,.78,.32],[14.8,0,.45,.4,.16]],[glass,glassHi,glass],10);
+   for(const s of [-1,1]){block(m,[s*.5,1.55,10.6],[.35,.04,.42],[g2,ink,ink]);
+     // Small nose vanes.
+     slab(m,[[s*.75,-.15,13.4],[s*2.0,-.25,12.6],[s*2.0,-.25,12.1],[s*.75,-.15,12.4]],.06,g2,g2,g3);}
    for(const s of [-1,1]){
-     slab(m,[[s*1.8,.9,5],[s*22,1.5,-2.5],[s*22,1.5,-5.2],[s*1.8,.9,-3.5]],.55,'skin','edge','camo');
-     m.face([[s*20.6,1.79,-2.1],[s*21.95,1.8,-2.55],[s*21.95,1.8,-5.1],[s*20.6,1.79,-4.9]],'red');
-     for(const x of [7,13.5]){const z=5-(x-1.8)*.371,y=.25+.03*(x-1.8);
-       m.loft([[z-4.5,s*x,y,.75,.75],[z+1.5,s*x,y,.9,.9],[z+2.4,s*x,y,.7,.7]],['pipe','camo'],10);
-       discZ(m,s*x,y,z+2.42,.6,.6,'ink',1);discZ(m,s*x,y,z-4.52,.62,.62,'9b5e55',-1);discZ(m,s*x,y,z-4.54,.4,.4,'ffaf72',-1);
-       block(m,[s*x,y+.75,z-.8],[.12,.3,1.6],['edge','camo','camo']);}
-     slab(m,[[s*.6,1.2,-13],[s*8,1.4,-15.5],[s*8,1.4,-17.3],[s*.6,1.2,-17]],.3,'spine','edge','camo');
+     // Wing glove blended into the body, then the swept wing with a darker trailing flap line.
+     slab(m,[[s*1.6,.75,8.5],[s*6.2,.95,1.0],[s*6.2,.95,-3.4],[s*1.6,.75,-4.2]],.42,g1,g2,g3);
+     slab(m,[[s*6.0,.95,.8],[s*21.6,1.3,-8.6],[s*21.6,1.3,-10.0],[s*6.0,.95,-3.2]],.24,g1,g2,g3);
+     m.face([[s*7.5,1.08,-2.6],[s*20.8,1.43,-9.3],[s*20.8,1.43,-9.9],[s*7.5,1.08,-3.25]],g2,[0,1,0]);
+     // Two engines side by side in a nacelle under the body, with ramp intakes ahead and four burners behind.
+     const x=s*2.95;
+     m.loft([[-1.8,x,-1.25,1.25,.8],[-7.6,x,-1.2,1.3,.82],[-8.2,x,-1.2,1.15,.72]],[g2,g1,ink],4,Math.PI/4);
+     m.face([[s*1.75,-.55,-1.7],[s*4.15,-.55,-1.7],[s*4.15,-1.9,-1.7],[s*1.75,-1.9,-1.7]],ink,[0,0,1]);
+     m.loft([[-1.8,x,-1.25,1.2,.75],[-.4,x,-1.0,.9,.5]],[g1,g2],4,Math.PI/4);
+     for(const dx of [-.62,.62]){discZ(m,x+dx,-1.2,-8.22,.5,.5,hot,-1);discZ(m,x+dx,-1.2,-8.24,.34,.34,'ffaf72',-1);discZ(m,x+dx,-1.2,-8.26,.18,.18,'ffe3a2',-1);}
+     // Tailplane set partway up the fin, small wing vanes and the aft ECM fairings.
+     slab(m,[[s*.25,3.3,-13.8],[s*6.8,3.1,-16.6],[s*6.8,3.1,-17.6],[s*.25,3.3,-17.0]],.22,g1,g2,g3);
+     block(m,[s*1.3,.45,-13.5],[.18,.18,1.6],[g2,ink,ink]);
    }
-   finPlate(m,[[0,1.6,-11.5],[0,7.2,-15.5],[0,7.2,-17.6],[0,1.6,-17.2]],.3,'edge','skin');
-   finPlate(m,[[0,6.2,-14.8],[0,7.2,-15.5],[0,7.2,-17.6],[0,6.2,-17.5]],.34,'red','redHi');
-   for(let z=-9;z<7;z+=.9)m.face([[-.5,2.3,z],[.5,2.3,z],[.5,2.3,z+.16],[-.5,2.3,z+.16]],'ink');
-   KITS.jet.anvil={hull:m.finish(),engines:[[-7,.4,-1.45],[7,.4,-1.45],[-13.5,.6,-3.85],[13.5,.6,-3.85]],tip:[22,1.5,-3.8],rails:[[-1,-1.8,1],[1,-1.8,1],[-1,-1.8,-2],[1,-1.8,-2]]};}
-  // VF-4 Harrow: a stubby jump jet, great intakes at the shoulders, drooping wings with outriggers, nozzles under the belly.
-  {const m=new Mesh();
-   m.loft([[-9.5,0,.6,.3,.4],[-6,0,.4,.9,1.0],[0,0,.2,1.25,1.3],[4.5,0,.1,1.1,1.15],[7.5,0,-.1,.7,.75],[9.4,0,-.4,.12,.15]],['edge','camo','skin','skin','radome'],10);
-   m.loft([[4.2,0,1.0,.55,.35],[5.6,0,1.35,.75,.6],[7.0,0,1.05,.6,.4],[7.9,0,.6,.2,.15]],['glass','gold','glass'],10);
+   // Tall swept fin with a dark tip, a dorsal fairing running into it, and the tail sting.
+   finPlate(m,[[0,1.4,-10.2],[0,7.0,-15.4],[0,7.0,-17.4],[0,1.3,-17.6]],.3,g1,g2);
+   finPlate(m,[[0,6.2,-14.6],[0,7.0,-15.4],[0,7.0,-17.4],[0,6.2,-17.3]],.32,ink);
+   m.loft([[-10.5,0,1.65,.3,.3],[-2,0,1.95,.45,.4],[6,0,1.75,.4,.3]],[g2,g1],6);
+   // Three bomb bay doors down the belly, an aerial and a refuelling receptacle.
+   for(const z of [6.5,1.5,-3.5])m.face([[-.9,-1.43,z],[.9,-1.43,z],[.9,-1.43,z-3.6],[-.9,-1.43,z-3.6]],g2,[0,-1,0]);
+   for(const z of [6.5,1.5,-3.5])m.face([[-.04,-1.44,z],[.04,-1.44,z],[.04,-1.44,z-3.6],[-.04,-1.44,z-3.6]],ink,[0,-1,0]);
+   block(m,[0,2.05,4.0],[.03,.25,.3],[metal,metal,metal]);block(m,[0,1.35,15.6],[.12,.04,.25],[ink,ink,ink]);
+   KITS.jet.anvil={hull:m.finish(),engines:[[-2.33,-1.2,-8.2],[-3.57,-1.2,-8.2],[2.33,-1.2,-8.2],[3.57,-1.2,-8.2]],tip:[21.6,1.3,-9.3],rails:[[-1,-1.8,1],[1,-1.8,1],[-1,-1.8,-2],[1,-1.8,-2]]};}
+  // VF-4 Harrow: a jump jet. A drooping pointed nose, a raised bubble canopy, huge round-lipped intakes at the shoulders, a
+  // shoulder wing with strong droop and outrigger wheels at the tips, four swivelling nozzles, a gun pod under each side of the
+  // belly, a tall fin, drooped tailplanes and loaded pylons.
+  {const m=new Mesh(),g1='7f898b',g2='626c6f',g3='9ba4a5',green='5f6a4a',ink='272b2e',glass='5b8089',glassHi='a5c8cc',metal='777c81',hole='15171a';
+   const tube=(a,b,r,c)=>carvedForm(m,[[a,r,r],[b,r,r]],[c,ink,c,c],6);
+   const missile=(x,y,z,len,r,body,tip)=>{m.loft([[z-len*.5,x,y,r,r],[z+len*.42,x,y,r,r],[z+len*.5,x,y,r*.25,r*.25]],[body,tip],6);for(let k=0;k<4;k++){const a=k*Math.PI/2+Math.PI/4,c=Math.cos(a),d=Math.sin(a);m.face([[x+c*r,y+d*r,z-len*.5],[x+c*r*3,y+d*r*3,z-len*.42],[x+c*r*3,y+d*r*3,z-len*.3],[x+c*r,y+d*r,z-len*.22]],body,[c,d,0]);}};
+   m.loft([[-9.6,0,.65,.25,.35],[-6,0,.45,.9,1.0],[-1,0,.2,1.3,1.3],[3.2,0,.1,1.15,1.15],[6.0,0,-.15,.75,.78],[8.4,0,-.5,.28,.3],[9.6,0,-.7,.04,.04]],[g2,green,g1,g1,g3,g2],10);
+   tube([0,-.68,9.4],[0,-.72,10.6],.03,metal);
+   // Raised bubble canopy and its hump behind.
+   m.loft([[3.6,0,1.0,.5,.35],[4.9,0,1.42,.68,.6],[6.3,0,1.2,.55,.42],[7.3,0,.62,.2,.15]],[glass,glassHi,glass],10);
+   m.loft([[-5.5,0,1.15,.35,.25],[1.0,0,1.35,.62,.42],[3.7,0,1.15,.5,.3]],[green,g1],8);tube([0,2.02,4.9],[0,1.8,6.0],.035,ink);
    for(const s of [-1,1]){
-     m.loft([[1.2,s*1.55,.2,.75,.95],[4.2,s*1.5,.2,.7,.9]],['camo'],10);discZ(m,s*1.5,.2,4.22,.55,.75,'ink',1);
-     for(const z of [.6,-2.6])block(m,[s*1.6,-.6,z],[.35,.3,.45],['pipe','ink','ink']);
-     slab(m,[[s*1.1,1.25,2.2],[s*7.6,.35,-1.6],[s*7.6,.35,-3.2],[s*1.1,1.25,-3.4]],.3,'skin','edge','camo');
-     block(m,[s*6.9,-.3,-2.3],[.08,.6,.1],['ink','ink','ink']);block(m,[s*6.9,-.95,-2.3],[.12,.2,.2],['ink','ink','ink']);
-     for(const x of [3.4,5.4])m.loft([[-1.4,s*x,.95-.14*x-.5,.16,.16],[.6,s*x,.95-.14*x-.5,.16,.16],[1.1,s*x,.95-.14*x-.5,.04,.04]],['ink','light'],6);
-     slab(m,[[s*.5,.7,-7],[s*3.6,.2,-8.6],[s*3.6,.2,-9.6],[s*.5,.7,-9.3]],.2,'spine','edge','camo');
+     // Big round intakes with dark mouths and a row of auxiliary doors.
+     m.loft([[3.8,s*1.6,.3,.82,1.0],[2.0,s*1.65,.25,.92,1.05],[-1.0,s*1.5,.2,.9,1.0]],[g3,g1,green],10);
+     m.loft([[3.75,s*1.6,.3,.86,1.04],[3.95,s*1.6,.3,.8,.98]],[metal],10);discZ(m,s*1.6,.3,3.96,.66,.84,hole,1);
+     for(let j=0;j<4;j++)m.face([[s*2.48,.75-j*.32,2.6],[s*2.48,.75-j*.32,2.1],[s*2.48,.55-j*.32,2.1],[s*2.48,.55-j*.32,2.6]],ink,[s,0,0]);
+     // Four nozzles: a cold pair forward, a hot pair aft, swivelled to point down and back.
+     for(const z of [.6,-2.6]){carvedForm(m,[[[s*1.55,-.35,z],.38,.38],[[s*1.75,-.7,z-.25],.36,.36],[[s*1.8,-1.05,z-.55],.33,.33]],[g2,ink,z>0?metal:'8a6a5a'],8);}
+     // Shoulder wing with droop, an outrigger leg and wheel at the tip, two pylons with stores.
+     slab(m,[[s*1.0,1.28,2.4],[s*7.6,.3,-1.6],[s*7.6,.3,-3.2],[s*1.0,1.28,-3.5]],.26,g1,g2,green);
+     m.face([[s*3.0,1.12,1.2],[s*6.6,.6,-1.3],[s*6.6,.6,-2.1],[s*3.0,1.12,-.6]],green,[0,1,0]);
+     m.loft([[-3.0,s*7.0,.2,.2,.22],[-1.1,s*7.0,.2,.22,.24],[-.6,s*7.0,.2,.08,.08]],[g2,g1],6);
+     tube([s*7.0,.1,-2.3],[s*7.0,-.75,-2.3],.06,metal);carvedForm(m,[[[s*6.92,-.95,-2.3],.24,.24],[[s*7.08,-.95,-2.3],.24,.24]],[ink,'3a3d42',ink,ink],8);
+     block(m,[s*3.4,.42,-.6],[.06,.16,.7],[g2,ink,ink]);m.loft([[-1.8,s*3.4,.05,.24,.24],[.6,s*3.4,.05,.28,.28],[1.3,s*3.4,.05,.07,.07]],['6c6f5a','5d6745'],8);
+     block(m,[s*5.4,.12,-.6],[.06,.16,.7],[g2,ink,ink]);missile(s*5.4,-.18,-.6,2.4,.11,'e2e2dc',ink);
+     // Gun pods under the belly and drooped tailplanes.
+     m.loft([[-2.4,s*.62,-1.2,.2,.22],[1.6,s*.62,-1.2,.22,.24],[2.4,s*.62,-1.2,.06,.06]],[g2,ink],8);
+     slab(m,[[s*.5,.75,-7],[s*3.6,.05,-8.6],[s*3.6,.05,-9.6],[s*.5,.75,-9.3]],.18,g1,g2,green);
    }
-   finPlate(m,[[0,1.2,-6.2],[0,4.0,-8.6],[0,4.0,-9.8],[0,1.0,-9.4]],.2,'edge','skin');
-   finPlate(m,[[0,3.3,-8.0],[0,4.0,-8.6],[0,4.0,-9.8],[0,3.3,-9.7]],.24,'red','redHi');
-   KITS.jet.harrow={hull:m.finish(),engines:[[-1.6,-.7,-3],[1.6,-.7,-3]],tip:[7.6,.35,-2.4],rails:[[-3.4,-.05,-.4],[3.4,-.05,-.4],[-5.4,-.33,-.4],[5.4,-.33,-.4]]};}
+   // Nose leg door, the main wheel bay, a ventral strake, a tall fin with a dark tip.
+   block(m,[0,-1.1,3.0],[.25,.04,.7],[g2,ink,ink]);block(m,[0,-1.25,-1.0],[.4,.04,1.0],[g2,ink,ink]);
+   finPlate(m,[[0,1.2,-5.9],[0,4.0,-8.6],[0,4.0,-9.8],[0,1.0,-9.4]],.2,g1,green);
+   finPlate(m,[[0,3.35,-8.0],[0,4.0,-8.6],[0,4.0,-9.8],[0,3.35,-9.7]],.24,ink);
+   finPlate(m,[[0,-.35,-6.4],[0,-.95,-7.4],[0,-.95,-8.0],[0,-.35,-8.4]],.1,g2);
+   KITS.jet.harrow={hull:m.finish(),engines:[[-1.8,-1.05,-3.15],[1.8,-1.05,-3.15]],tip:[7.6,.3,-2.4],rails:[[-3.4,.05,-.4],[3.4,.05,-.4],[-5.4,-.18,-.6],[5.4,-.18,-.6]]};}
 }
 // The four secret vehicles, and the jet the carrier launches.
 function buildSecretKits(){
- // ML-20 Hydra: an eight-wheeled truck with an armoured cab and a twelve-tube launcher on a turntable.
- {const m=new Mesh();
-  for(const s of [-1,1]){
-   for(const z of [-3.6,-2.0,1.3,3.0]){wheelX(m,s<0?-2.3:1.5,s<0?-1.5:2.3,z,-.75,.8,'track','trackHi');discX(m,s*2.31,-.75,z,.44,'hub',s,8);discX(m,s*2.32,-.75,z,.17,'ink',s,6);}
-   block(m,[s*1.9,.1,-2.8],[.42,.05,1.75],['edge','camo','camo']);block(m,[s*1.9,.1,2.15],[.42,.05,1.75],['edge','camo','camo']);
-   block(m,[s*1.75,-.5,-.35],[.16,.5,.16],['pipe','ink','pipe']);
-   m.face([[s*1.46,.5,2.3],[s*1.46,1.5,2.3],[s*1.46,1.5,3.3],[s*1.46,.5,3.3]],'glass',[s,0,0]);
-  }
-  prism(m,[[-4.6,-.9],[-4.6,.15],[4.7,.15],[4.9,-.3],[4.6,-.9]],-1.5,1.5,'darkCamo',['ink','edge','spine','ink','ink']);
-  prism(m,[[2.0,.15],[2.0,1.75],[3.5,1.75],[4.6,1.0],[4.7,.15]],-1.45,1.45,'camo',['edge','skin','glass','light','ink']);
-  block(m,[0,.36,-1.3],[1.45,.2,3.2],['spine','camo','camo']);block(m,[0,1.82,2.7],[.9,.06,.6],['edge','camo','camo']);
-  block(m,[-1.2,1.5,-4.3],[.03,1.3,.03],['ink','ink','ink']);block(m,[0,.75,-4.3],[1.2,.3,.25],['darkCamo','camo','edge']);
-  const t=new Mesh();
-  t.loft([[-.95,0,.14,1.0,.14],[.95,0,.14,1.0,.14]],['edge'],8,Math.PI/8);
-  block(t,[0,.34,-.2],[1.2,.14,.85],['darkCamo','camo','camo']);
-  for(const s of [-1,1])block(t,[s*1.28,.8,-.2],[.12,.62,.7],['spine','camo','edge']);
-  const b=new Mesh();
-  block(b,[0,.15,-.1],[1.08,.62,2.5],['skin','edge','camo']);block(b,[0,.79,-.9],[1.1,.03,.3],['red','red','red']);
-  for(let r=0;r<3;r++)for(let c=0;c<4;c++){const x=-.78+c*.52,y=-.25+r*.4;discZ(b,x,y,2.41,.2,.2,'black',1,8);discZ(b,x,y,-2.61,.2,.2,'ink',-1,8);}
-  KITS.tank.hydra={hull:m.finish(),turret:t.finish(),barrel:b.finish(),mount:[0,.52,-1.6],trun:[0,.95,.1],bore:2.6};}
- // SH-0 Wraith: flat facets, a canted V tail, a shrouded tail fan and no shine anywhere.
- {const m=new Mesh(),sk='454b58',dk='2e323c',hi='5b6274',amber='d99a58';
-  m.loft([[-3.2,0,.25,.5,.6],[-1.8,0,.2,1.25,1.0],[1.2,0,.1,1.35,1.05],[3.0,0,-.2,1.0,.8],[4.9,0,-.55,.12,.18]],[dk,sk,hi,dk],6,0);
-  m.loft([[1.3,0,.95,.7,.42],[2.3,0,.82,.62,.36],[3.3,0,.42,.3,.2]],[amber,'f2c27a'],6,0);
-  m.loft([[-3.0,0,.45,.55,.55],[-8.6,0,.75,.2,.3]],[sk,dk],4,Math.PI/4);
-  for(const s of [-1,1]){
-    const fin=[[0,.9,-7.6],[s*1.7,2.4,-8.6],[s*1.7,2.4,-9.4],[0,.8,-8.9]];m.face(fin,hi,[s,1,0]);m.face(fin.map(p=>[p[0]-s*.07,p[1]-.07,p[2]]),dk,[-s,-1,0]);
-    slab(m,[[s*1.2,-.1,1.0],[s*3.1,-.3,.2],[s*3.1,-.3,-.9],[s*1.2,-.1,-1.5]],.16,sk,dk,hi);
-    block(m,[s*2.15,-.55,-.1],[.5,.18,1.05],[dk,'20232a',dk]);
-    block(m,[s*1.0,-1.25,.4],[.07,.3,.07],[dk,dk,dk]);block(m,[s*1.0,-1.6,.4],[.09,.09,1.5],[dk,dk,dk]);
-  }
-  wheelX(m,-.24,.24,-8.95,.75,.82,dk,sk);discX(m,.25,.75,-8.95,.55,'20232a',1,8);discX(m,-.25,.75,-8.95,.55,'20232a',-1,8);
-  block(m,[0,1.35,-.4],[.55,.28,1.15],[sk,dk,dk]);block(m,[0,1.85,-.2],[.1,.25,.1],[dk,dk,dk]);
-  block(m,[0,-.95,3.3],[.14,.12,.3],[dk,dk,'606872']);
-  KITS.heli.wraith={hull:m.finish(),rotors:[{mesh:rotorMesh(5.9,.2,5,'23262d'),at:[0,2.15,-.2],rate:1.1}],rails:[[-2.15,-.75,1.1],[2.15,-.75,1.1],[-2.15,-.75,1.1],[2.15,-.75,1.1]]};}
+  // ML-20 Hydra: a six-wheeled missile truck. A flat-fronted cab over the front axle with a big windscreen, a grille, lamps,
+  // mirrors and a light bar, an equipment module behind it with cabinet doors and vents, two rear axles under a flat bed, stowed
+  // stabilizer jacks, and a twelve-canister launcher on a turntable that lifts to fire.
+  {const m=new Mesh(),ol='4f5638',olD='3f452c',olL='626a49',ink='22241d',tyre='2c2c2a',lug='3b3a37',hub='565e40',metal='6d6e66',glass='7f9ea3',glassHi='b5d2d2',lamp='e8dcae',red='c8402f',amber='e0a040';
+   const tube=(mesh,a,b,r,c)=>carvedForm(mesh,[[a,r,r],[b,r,r]],[c,ink,c,c],6);
+   for(const s of [-1,1]){
+    for(const z of [-3.55,-1.85,3.0]){
+      // Big lugged tyres with a hub and a ring of bolts.
+      wheelX(m,s<0?-2.3:1.5,s<0?-1.5:2.3,z,-.73,.82,tyre,lug,14);
+      for(let k=0;k<14;k++){const a=k*TAU/14+.22,c=Math.cos(a),d=Math.sin(a);block(m,[s*1.9+(k%2?.18:-.18)*s,-.73+d*.84,z+c*.84],[.17,.06,.06],[lug,tyre,tyre]);}
+      discX(m,s*2.31,-.73,z,.46,hub,s,10);discX(m,s*2.32,-.73,z,.15,ink,s,6);
+      for(let k=0;k<8;k++){const a=k*TAU/8;block(m,[s*2.32,-.73+Math.sin(a)*.3,z+Math.cos(a)*.3],[.02,.03,.03],[metal,metal,metal]);}
+    }
+    // Mudguards over the front wheels and over the rear pair.
+    prism(m,[[1.85,.0],[2.25,.32],[3.75,.32],[4.15,.0]],s<0?-2.35:1.45,s<0?-1.45:2.35,olD,[ol,olD,ol,ink]);
+    prism(m,[[-4.6,.0],[-4.4,.32],[-1.0,.32],[-.8,.0]],s<0?-2.35:1.45,s<0?-1.45:2.35,olD,[ol,olD,ol,ink]);
+    // Fuel tank and battery box between the axles, a step under the door, stowed stabilizer jacks.
+    tube(m,[s*1.7,-.3,-.6],[s*1.7,-.3,1.1],.32,olL);block(m,[s*1.65,-.35,1.55],[.25,.3,.3],[olD,ink,ink]);
+    block(m,[s*1.55,-.35,2.45],[.18,.04,.25],[metal,ink,ink]);
+    for(const z of [-4.45,-.85]){tube(m,[s*1.85,.25,z],[s*1.85,-.95,z],.12,metal);block(m,[s*1.85,-1.0,z],[.22,.05,.22],[olD,ink,ink]);}
+    // Cab: side windows, door seams and a handle, a mirror on an arm.
+    m.face([[s*1.46,1.0,3.0],[s*1.46,1.75,3.0],[s*1.46,1.75,4.05],[s*1.46,1.0,4.25]],glass,[s,0,0]);
+    m.face([[s*1.465,.2,2.85],[s*1.465,1.85,2.85],[s*1.465,1.85,2.9],[s*1.465,.2,2.9]],ink,[s,0,0]);
+    block(m,[s*1.48,.85,3.2],[.02,.03,.12],[metal,metal,metal]);
+    tube(m,[s*1.45,1.6,4.3],[s*1.85,1.65,4.55],.025,ink);block(m,[s*1.9,1.55,4.55],[.05,.22,.12],[ink,glassHi,ink]);
+    // Headlights and indicators in the bumper.
+    block(m,[s*1.05,.15,4.86],[.22,.12,.05],[lamp,lamp,olD]);block(m,[s*1.38,.15,4.86],[.06,.08,.05],[amber,amber,ink]);
+    block(m,[s*1.2,.3,-4.65],[.14,.08,.04],[red,red,ink]);
+   }
+   // Chassis rails, rear bed and the cab: tall, square, with a short sloped nose.
+   prism(m,[[-4.7,-.6],[-4.7,.05],[4.85,.05],[4.85,-.6]],-.9,.9,olD,ink);
+   prism(m,[[-4.7,.05],[-4.7,.35],[.3,.35],[.3,.05]],-1.5,1.5,ol,[olD,olL,olD,ink]);
+   prism(m,[[2.1,.05],[2.1,2.0],[4.25,2.0],[4.75,1.35],[4.8,.05]],-1.45,1.45,ol,[olD,olL,glass,ol,ink]);
+   // Windscreen in two panes, wipers, the grille and bumper, the light bar and an exhaust stack behind the cab.
+   for(const s of [-1,1])m.face([[s*.05,1.4,4.62],[s*1.3,1.4,4.62],[s*1.3,1.9,4.29],[s*.05,1.9,4.29]],glassHi,[0,.4,1]);
+   for(const x of [-.7,.7])tube(m,[x,1.38,4.65],[x+.3,1.75,4.42],.015,ink);
+   for(let k=0;k<6;k++)m.face([[-.8,.45+k*.12,4.81],[.8,.45+k*.12,4.81],[.8,.5+k*.12,4.81],[-.8,.5+k*.12,4.81]],ink,[0,0,1]);
+   block(m,[0,-.05,4.95],[1.5,.14,.12],[olD,ink,olD]);for(const x of [-1.0,1.0])block(m,[x,-.25,5.05],[.12,.08,.1],[metal,ink,ink]);
+   block(m,[0,2.05,3.9],[1.0,.05,.12],[ink,ink,ink]);for(let k=-3;k<=3;k++)block(m,[k*.28,2.12,3.9],[.08,.05,.06],[amber,lamp,ink]);
+   tube(m,[1.3,.4,1.95],[1.3,2.4,1.95],.1,ink);block(m,[1.3,2.42,1.95],[.12,.04,.12],[metal,ink,ink]);
+   // Equipment module behind the cab: cabinet doors, louvres, a generator box and a folded aerial mast.
+   prism(m,[[.35,.35],[.35,2.15],[2.0,2.15],[2.0,.35]],-1.4,1.4,olL,[olD,olL,ol,ink]);
+   for(const s of [-1,1]){for(const z of [.55,1.2])m.face([[s*1.405,.5,z],[s*1.405,1.95,z],[s*1.405,1.95,z+.6],[s*1.405,.5,z+.6]],ol,[s,0,0]);
+     for(const z of [.55,1.2])block(m,[s*1.41,1.2,z+.5],[.02,.04,.03],[metal,metal,metal]);
+     for(let k=0;k<4;k++)m.face([[s*1.41,1.6+k*.08,.62],[s*1.41,1.6+k*.08,1.08],[s*1.41,1.64+k*.08,1.08],[s*1.41,1.64+k*.08,.62]],ink,[s,0,0]);}
+   block(m,[0,2.3,1.2],[.6,.15,.5],[olD,ink,ink]);tube(m,[-1.1,2.15,.5],[-1.1,2.15,-2.6],.05,metal);
+   // Rear: a spare wheel and tool chest under the bed, a towing hitch.
+   wheelX(m,-.45,.45,-4.25,-.45,.42,tyre,lug,10);block(m,[0,-.45,-4.25],[.47,.12,.12],[hub,hub,hub]);
+   block(m,[1.0,-.2,-4.3],[.4,.22,.25],[olD,ink,ink]);block(m,[0,-.35,-4.85],[.12,.1,.15],[metal,ink,ink]);
+   const t=new Mesh();
+   // Turntable: a ring, a deck and two tall trunnion brackets holding the launcher.
+   t.loft([[-.95,0,.14,1.0,.14],[.95,0,.14,1.0,.14]],[olD],10,Math.PI/10);
+   block(t,[0,.34,-.2],[1.2,.14,.85],[ol,olD,olD]);
+   for(const s of [-1,1]){block(t,[s*1.28,.8,-.2],[.12,.62,.7],[olL,ol,olD]);tube(t,[s*1.15,.35,.5],[s*1.15,.9,.0],.07,metal);}
+   const b=new Mesh();
+   // Launcher: twelve square canisters in a frame, three straps around them, end covers, a warning band.
+   block(b,[0,.15,-.1],[1.1,.64,2.52],[olD,olD,olD]);
+   for(let r=0;r<3;r++)for(let c=0;c<4;c++){const x=-.78+c*.52,y=-.27+r*.42;block(b,[x,y,-.1],[.24,.19,2.55],[olL,ol,ol]);
+     b.face([[x-.2,y-.16,2.46],[x+.2,y-.16,2.46],[x+.2,y+.16,2.46],[x-.2,y+.16,2.46]],ink,[0,0,1]);discZ(b,x,y,2.47,.12,.12,'4a4f3a',1,8);
+     b.face([[x+.2,y-.16,-2.66],[x-.2,y-.16,-2.66],[x-.2,y+.16,-2.66],[x+.2,y+.16,-2.66]],olD,[0,0,-1]);}
+   for(const z of [-1.8,-.1,1.6])block(b,[0,.15,z],[1.14,.68,.08],[olD,ink,ink]);
+   block(b,[0,.84,-.9],[1.1,.02,.3],[red,red,red]);block(b,[1.12,.15,2.0],[.02,.5,.12],[amber,amber,amber]);
+   KITS.tank.hydra={hull:m.finish(),turret:t.finish(),barrel:b.finish(),mount:[0,.52,-1.6],trun:[0,.95,.1],bore:2.6};}
+  // SH-0 Wraith: a faceted grey dart. A long knife nose, a tandem canopy in blue glass, flat chines along the sides, flush
+  // intakes, a hub fairing, four swept scimitar blades, a slotted exhaust where the tail would be, weapons bay doors underneath.
+  {const m=new Mesh(),grey='6c7382',dk='4b515c',lt='8990a0',ink='262a31',glass='5aa7bd',glassHi='a6dde8',metal='6a707a',hole='15171b',amber='d99a58';
+   const tube=(a,b,r,c)=>carvedForm(m,[[a,r,r],[b,r,r]],[c,ink,c,c],6);
+   // Faceted body: six flat sides from the knife nose to the tail point.
+   m.loft([[-7.9,0,.6,.05,.04],[-5.6,0,.55,.38,.24],[-2.6,0,.4,1.0,.55],[-.2,0,.28,1.32,.78],[2.0,0,.08,1.16,.7],[4.1,0,-.14,.56,.36],[5.7,0,-.24,.04,.04]],[dk,grey,lt,grey,dk,grey],6,0);
+   // Flat chines along both sides, the hard edge that hides it from radar.
+   for(const s of [-1,1]){
+     slab(m,[[s*.5,.12,4.6],[s*1.55,.12,1.6],[s*1.62,.18,-2.2],[s*.45,.45,-6.6]],.05,grey,dk,lt);
+     // Flush intake slots on the shoulders and a row of panel lines.
+     m.face([[s*.82,.78,-.2],[s*.98,.62,-.2],[s*.98,.62,-1.6],[s*.82,.78,-1.6]],hole,[s,1,0]);
+     for(const z of [2.6,.9,-2.4,-4.2])m.face([[s*1.05,.5,z],[s*1.05,.5,z-.04],[s*1.1,-.2,z-.04],[s*1.1,-.2,z]],ink,[s,0,0]);
+     block(m,[s*1.0,.15,3.1],[.02,.05,.25],[amber,amber,amber]);
+   }
+   // Tandem canopy: two bays of blue glass on a faceted frame.
+   m.loft([[.4,0,.88,.46,.28],[1.4,0,1.06,.52,.4],[2.6,0,.98,.5,.36],[3.7,0,.52,.32,.18],[4.2,0,.24,.12,.06]],[glass,glassHi,glass,glassHi],6,0);
+   tube([0,1.46,1.4],[0,1.38,2.6],.035,ink);tube([-.5,1.2,2.0],[.5,1.2,2.0],.03,ink);tube([0,1.08,3.3],[0,.6,4.05],.03,ink);
+   // Rotor hub fairing: a low faceted drum over the mast.
+   carvedForm(m,[[[0,.95,-.2],.78,.78],[[0,1.35,-.2],.82,.82],[[0,1.62,-.2],.62,.62]],[grey,dk,lt],8);
+   block(m,[0,1.82,-.2],[.16,.22,.16],[metal,ink,ink]);
+   // Slotted exhaust on the back, louvres across a dark plate.
+   m.face([[-.55,.86,-4.6],[.55,.86,-4.6],[.36,.8,-6.0],[-.36,.8,-6.0]],ink,[0,1,0]);
+   for(let j=0;j<6;j++){const z=-4.75-j*.22,w=.52-j*.03;block(m,[0,.89,z],[w,.02,.03],[metal,metal,metal]);}
+   // Sensor window under the nose and weapons bay doors on the belly.
+   m.face([[-.2,-.28,3.9],[.2,-.28,3.9],[.15,-.24,4.35],[-.15,-.24,4.35]],'2f6f7e',[0,-1,.3]);
+   for(const s of [-1,1]){m.face([[s*.06,-.52,1.6],[s*.75,-.44,1.6],[s*.75,-.44,-1.8],[s*.06,-.52,-1.8]],dk,[0,-1,0]);m.face([[s*.07,-.525,1.55],[s*.12,-.525,1.55],[s*.12,-.525,-1.75],[s*.07,-.525,-1.75]],ink,[0,-1,0]);}
+   // Four swept blades, each curving back from the hub in short segments.
+   const blades=new Mesh();
+   for(let b=0;b<4;b++){
+     const seg=8,base=b*TAU/4,at=(r,o)=>{const a=base-.42*Math.pow(r/5.9,1.6);return [Math.cos(a)*r-Math.sin(a)*o,0,Math.sin(a)*r+Math.cos(a)*o];};
+     for(let i=0;i<seg;i++){const r0=.6+i*(5.3/seg),r1=.6+(i+1)*(5.3/seg),w=.26;blades.face([at(r0,-w),at(r1,-w),at(r1,w),at(r0,w)],i===seg-1?'d9a16a':'23262d');}
+   }
+   KITS.heli.wraith={hull:m.finish(),rotors:[{mesh:blades.finish(),at:[0,1.95,-.2],rate:1.1}],rails:[[-.45,-.6,1.1],[.45,-.6,1.1],[-.45,-.6,1.1],[.45,-.6,1.1]]};}
  // CV-1 Citadel: a flat top with an angled deck, a starboard island and a point-defence gun on the port bow.
  {const m=new Mesh(),grey=['7f8791','8c949d','7a828c','8c949d','6c747e'],deck='4c525b',paintLine='e9e3cf',isl=['a7adb3','858c94','767d86'],iron=['8c949d','767d86','5d646d'];
   m.loft([[-58,0,2.4,11,4.6],[-50,0,2.4,14,5.6],[30,0,2.4,14,5.6],[52,0,3.0,8,5.0],[62,0,4.2,1.2,3.4]],grey,8,Math.PI/8);
@@ -8417,23 +8873,44 @@ function buildSecretKits(){
   const b=new Mesh();
   b.loft([[-.2,0,0,.22,.22],[.5,0,0,.16,.16],[3.6,0,0,.12,.12],[4.0,0,0,.16,.16]],['5d646d','4c525b','2b2f38'],8);
   KITS.boat.citadel={hull:m.finish(),turret:t.finish(),barrel:b.finish(),mount:[-9,8.6,50],trun:[0,.8,.9],bore:4,bow:63,stern:-58,funnel:[11.6,21.6,-15.6],wake:-56,r:30,cam:2.4,cat:[4,11.2,36],park:[-5,9.45,-18]};}
- // AG-13 Vigil: four turboprops on a high wing, a tall fin, and a battery firing out of the port side.
- {const m=new Mesh(),sk='7d8791',dk='5c646e',lt='98a2ab',ink='2b2f38';
-  m.loft([[-15,0,1.6,.5,.7],[-9,0,.6,1.9,2.0],[-2,0,.2,2.3,2.3],[8,0,.2,2.3,2.3],[12,0,0,1.9,1.9],[14.8,0,-.5,.6,.7]],[dk,sk,sk,lt,ink],10);
-  m.loft([[10.2,0,1.3,1.2,.7],[11.8,0,1.2,1.5,.8],[13.2,0,.5,1.0,.5]],['d1be9e','58696d'],8);
+ // AG-13 Vigil: a four-turboprop gunship. A rounded nose with a stepped cockpit, sensor turrets under the chin, a high wing with
+ // fuel tanks between the engines, gear sponsons, an upswept tail over a cargo ramp, and a battery out of the port side:
+ // two six-barrel cannons forward, a heavy autocannon and a howitzer aft.
+ {const m=new Mesh(),sk='7d8791',dk='5c646e',lt='98a2ab',ink='2b2f38',glass='58737e',metal='6f757c',hole='17191c';
+  const tube=(a,b,r,c)=>carvedForm(m,[[a,r,r],[b,r,r]],[c,ink,c,c],6);
+  m.loft([[-15,0,1.6,.5,.7],[-11.5,0,1.05,1.4,1.5],[-9,0,.6,1.9,2.0],[-2,0,.2,2.3,2.3],[8,0,.2,2.3,2.3],[11.5,0,.05,2.05,2.0],[13.6,0,-.25,1.45,1.35],[14.9,0,-.5,.55,.6]],[dk,sk,sk,sk,lt,sk,ink],10);
+  // Stepped cockpit: a row of windscreen panes, eyebrow windows over them, small chin windows below.
+  m.loft([[10.6,0,1.35,1.3,.75],[11.9,0,1.25,1.55,.8],[13.1,0,.6,1.12,.5]],[glass,'82a0a8'],8);
+  for(const s of [-1,1]){m.face([[s*.5,1.9,11.1],[s*1.1,1.8,11.1],[s*1.1,1.68,11.6],[s*.5,1.78,11.6]],glass,[0,1,.4]);m.face([[s*.7,-1.2,13.2],[s*1.25,-1.0,12.9],[s*1.3,-1.5,12.6],[s*.75,-1.7,12.9]],glass,[s*.3,-.3,1]);}
+  // Sensor turrets: a gimballed ball under the chin, a second one aft on the port side, a searchlight pod.
+  carvedForm(m,[[[-1.2,-2.0,11.2],.4,.4],[[-1.2,-2.4,11.2],.42,.42],[[-1.2,-2.7,11.2],.25,.25]],[metal,ink,metal],8);
+  m.face([[-1.42,-2.5,11.45],[-1.0,-2.5,11.45],[-1.0,-2.25,11.5],[-1.42,-2.25,11.5]],'3f8d96',[0,0,1]);
+  carvedForm(m,[[[-2.1,-.9,-7.8],.32,.32],[[-2.5,-.9,-7.8],.34,.34],[[-2.7,-.9,-7.8],.2,.2]],[metal,ink,metal],8);
+  m.loft([[-6.2,-1.8,-2.05,.3,.3],[-4.8,-1.8,-2.05,.32,.32],[-4.6,-1.8,-2.05,.26,.26]],[dk,'e8e0b8'],8);
+  // The port battery, all barrels pointing out of the left side.
+  const gun=(z,y,r,len,n)=>{block(m,[-2.25,y,z],[.12,r*2.6,r*2.6+.1],[ink,ink,ink]);if(n>1)for(let i=0;i<n;i++){const a=i*TAU/n;tube([-2.2,y+Math.cos(a)*r,z+Math.sin(a)*r],[-2.2-len,y+Math.cos(a)*r,z+Math.sin(a)*r],.035,ink);}else{tube([-2.2,y,z],[-2.2-len,y,z],r,ink);block(m,[-2.25-len,y,z],[.12,r*1.6,r*1.6],[metal,ink,ink]);}};
+  gun(7.2,-.35,.11,1.1,6);gun(5.6,-.35,.11,1.1,6);gun(-1.6,-.6,.12,1.5,1);gun(-4.4,-.75,.2,1.9,1);
   for(const s of [-1,1]){
+    // High wing with outboard flaps, tanks between the engines, and the four turboprops.
     slab(m,[[s*2,2.5,4.2],[s*20,2.7,2.2],[s*20,2.7,-.6],[s*2,2.5,-1.6]],.5,sk,dk,lt);
+    m.face([[s*14,2.72,1.6],[s*19.9,2.72,1.8],[s*19.9,2.72,-.4],[s*14,2.72,-.8]],dk);
+    m.loft([[-2.6,s*9.4,1.6,.42,.42],[2.4,s*9.4,1.6,.46,.46],[3.4,s*9.4,1.6,.1,.1]],[lt,sk],8);
     for(const x of [6.2,12.6]){
-      m.loft([[-1.2,s*x,2.0,.75,.8],[3.6,s*x,2.0,.85,.9],[5.0,s*x,2.0,.35,.4]],[dk,sk],8);
+      m.loft([[-1.6,s*x,2.0,.62,.7],[1.6,s*x,2.0,.85,.9],[3.6,s*x,2.0,.85,.9],[4.6,s*x,2.0,.55,.6],[5.0,s*x,2.0,.3,.35]],[dk,sk,lt,ink],8);
+      block(m,[s*x,1.2,3.0],[.25,.22,.6],[dk,ink,ink]);block(m,[s*(x+.6),2.3,-1.2],[.12,.12,.25],[hole,hole,hole]);
       for(let k=0;k<4;k++){const a=k*TAU/4+.5;m.face([[s*x+Math.cos(a)*.2,2+Math.sin(a)*.2,5.05],[s*x+Math.cos(a+.16)*2.5,2+Math.sin(a+.16)*2.5,5.05],[s*x+Math.cos(a-.16)*2.5,2+Math.sin(a-.16)*2.5,5.05]],ink,[0,0,1]);}
     }
+    // Tailplane, gear sponsons with wheel arches, a row of small windows and the crew door.
     slab(m,[[s*.8,2.1,-11.2],[s*7.2,2.2,-12.6],[s*7.2,2.2,-14.4],[s*.8,2.1,-14.6]],.3,sk,dk,lt);
-    block(m,[s*2.5,-1.3,1.5],[.7,.6,2.6],[dk,sk,dk]);
-    m.face([[s*14,2.72,1.6],[s*19.9,2.72,1.8],[s*19.9,2.72,-.4],[s*14,2.72,-.8]],dk);
+    m.loft([[-1.4,s*2.35,-1.45,.55,.65],[-.8,s*2.45,-1.45,.7,.8],[4.0,s*2.45,-1.45,.7,.8],[4.6,s*2.35,-1.45,.55,.65]],[dk,sk,dk],8);
+    for(const z of [-.2,2.6])carvedForm(m,[[[s*2.55,-2.1,z],.5,.5],[[s*2.95,-2.1,z],.5,.5]],[ink,'3a3d42',ink,ink],10);
+    for(const z of [9.4,3.8,-.8,-6.2])m.face([[s*2.28,.95,z],[s*2.28,.95,z+.4],[s*2.28,.6,z+.4],[s*2.28,.6,z]],glass,[s,0,0]);
   }
+  m.face([[2.28,.9,8.6],[2.28,.9,9.4],[2.28,-1.2,9.4],[2.28,-1.2,8.6]],ink,[1,0,0]);
+  // The cargo ramp under the upswept tail, its hinge line and a yellow edge.
+  m.face([[-1.4,-.8,-9.2],[1.4,-.8,-9.2],[.9,.9,-14.0],[-.9,.9,-14.0]],dk,[0,-1,-.4]);m.face([[-1.4,-.76,-9.25],[1.4,-.76,-9.25],[1.36,-.6,-9.7],[-1.36,-.6,-9.7]],'d8b24a',[0,-1,-.4]);
   finPlate(m,[[0,2.2,-9.2],[0,8.6,-13.2],[0,8.6,-15.2],[0,2.0,-15]],.3,sk,dk);finPlate(m,[[0,7.6,-12.6],[0,8.6,-13.2],[0,8.6,-15.2],[0,7.6,-15.15]],.34,'red','redHi');
-  wheelX(m,-4.7,-2.1,-3.2,-.3,.26,ink,ink,6);wheelX(m,-3.7,-2.1,1.0,-.2,.16,ink,ink,6);wheelX(m,-3.3,-2.1,5.2,-.2,.12,ink,ink,6);
-  block(m,[-2.28,-.3,-3.2],[.1,.6,.65],[ink,ink,ink]);block(m,[0,2.8,9.2],[.5,.3,.7],[lt,lt,dk]);
+  block(m,[0,2.8,9.2],[.5,.3,.7],[lt,lt,dk]);block(m,[0,2.75,4.2],[.04,.22,.25],[metal,metal,metal]);tube([0,.2,14.8],[0,.2,15.6],.03,metal);
   KITS.jet.vigil={hull:m.finish(),engines:[],tip:[20,2.5,.6],rails:[[-9,1.6,1],[9,1.6,1],[-15,1.7,.6],[15,1.7,.6]]};}
  // Berkut: forward-swept wings, close-coupled canards and a white radome.
  {const m=new Mesh(),black='202632',slate='37404b',grey='555e68';
@@ -12924,9 +13401,9 @@ function stepCollisions(dt,prev){
 // Three models per vehicle class. armor multiplies damage taken; stats feed the hangar bars (speed, protection, firepower).
 const VARIANTS={
  tank:[
-  {id:'lynx',name:'LT-7 LYNX',role:'Wheeled scout car',scale:1,barrel:1,size:.85,mass:.55,speed:1.35,armor:1.35,fire:.7,reload:3.6,tint:[1.12,1.05,.84],stats:[.95,.35,.45]},
+  {id:'lynx',name:'LT-7 LYNX',role:'Wheeled scout car',scale:1,barrel:1,size:.85,mass:.55,speed:1.35,armor:1.35,fire:.7,reload:3.6,tint:[1,1,1],stats:[.95,.35,.45]},
   {id:'warden',name:'MT-4 WARDEN',role:'Medium tank',scale:1,barrel:1,size:1,mass:1,speed:1,armor:1,fire:1,reload:5.25,tint:[1,1,1],stats:[.65,.6,.65]},
-  {id:'bastion',name:'HT-9 BASTION',role:'Heavy breakthrough',scale:1,barrel:1,size:1.2,mass:1.7,speed:.7,armor:.6,fire:1.6,reload:7,tint:[.84,.93,.84],stats:[.35,.95,.95]},
+  {id:'bastion',name:'HT-9 BASTION',role:'Heavy breakthrough',scale:1,barrel:1,size:1.2,mass:1.7,speed:.7,armor:.6,fire:1.6,reload:7,tint:[1,1,1],stats:[.35,.95,.95]},
   {id:'hydra',name:'ML-20 HYDRA',role:'Rocket truck  /  nuclear',kind:'mlrs',secret:true,scale:1,barrel:1,size:1.1,mass:1.1,speed:1.05,armor:1.2,fire:1,reload:9,tint:[1,1,1],stats:[.6,.3,1]},
   // Listed after the secret one so saved picks keep pointing at the same models. auto: the gun keeps firing while the trigger is held.
   {id:'jackal',name:'RC-4 JACKAL',role:'Fast recon car  /  autocannon',auto:true,scale:1,barrel:1,size:.9,mass:.5,speed:1.6,armor:1.45,fire:.3,reload:1.3,tint:[1,1.04,.9],stats:[1,.3,.6]},
@@ -12935,7 +13412,7 @@ const VARIANTS={
  heli:[
   {id:'kestrel',name:'AH-3 KESTREL',role:'Bubble scout',scale:1,barrel:1,size:.8,mass:.6,speed:1.3,armor:1.35,fire:.75,reload:3.2,tint:[1,1,1],stats:[.95,.35,.5]},
   {id:'hornet',name:'AH-6 HORNET',role:'Attack helicopter',scale:1,barrel:1,size:1,mass:1,speed:1,armor:1,fire:1,reload:4.2,tint:[1,1,1],stats:[.7,.6,.7]},
-  {id:'mantis',name:'GH-9 MANTIS',role:'Coaxial gunship',scale:1,barrel:1,size:1.25,mass:1.5,speed:.78,armor:.65,fire:1.45,reload:5,tint:[.86,.92,.86],stats:[.45,.9,.95]},
+  {id:'mantis',name:'GH-9 MANTIS',role:'Coaxial gunship',scale:1,barrel:1,size:1.25,mass:1.5,speed:.78,armor:.65,fire:1.45,reload:5,tint:[1,1,1],stats:[.45,.9,.95]},
   {id:'wraith',name:'SH-0 WRAITH',role:'Stealth  /  blink dash',kind:'stealth',secret:true,scale:1,barrel:1,size:1,mass:.9,speed:1.15,armor:1.1,fire:1.1,reload:3.6,tint:[1,1,1],stats:[.85,.45,.75]},
   // lift: a flying lorry. Slow and very tough; supplies it delivers last twice as long and it picks crates up from further off.
   {id:'atlas',name:'CH-8 ATLAS',role:'Heavy lift  /  carries allies',lift:true,scale:1,barrel:1,size:1.7,mass:2.6,speed:.72,armor:.5,fire:.9,reload:5,tint:[1,1,1],stats:[.3,1,.6]},
@@ -12946,9 +13423,9 @@ const VARIANTS={
   {id:'bulwark',name:'K-7 BULWARK',role:'Corvette',scale:1,barrel:1,size:1.5,mass:2,speed:.75,armor:.6,fire:1.5,reload:6.5,tint:[.86,.9,.94],stats:[.35,.95,.95]},
   {id:'citadel',name:'CV-1 CITADEL',role:'Carrier  /  naval jet',kind:'carrier',secret:true,scale:1,barrel:1,size:2.6,mass:4,speed:.6,armor:.45,fire:.8,reload:3,tint:[1,1,1],stats:[.3,1,.8]}],
  jet:[
-  {id:'swift',name:'F-2 SWIFT',role:'Delta interceptor',scale:1,barrel:1,size:.9,mass:.8,speed:1.15,armor:1.25,fire:.85,reload:4.6,tint:[1.06,1.06,1.12],stats:[1,.4,.6]},
+  {id:'swift',name:'F-2 SWIFT',role:'Delta interceptor',scale:1,barrel:1,size:.9,mass:.8,speed:1.15,armor:1.25,fire:.85,reload:4.6,tint:[1,1,1],stats:[1,.4,.6]},
   {id:'dusk',name:'F-5 DUSK',role:'Multirole fighter',scale:1,barrel:1,size:1,mass:1,speed:1,armor:1,fire:1,reload:5.25,tint:[1,1,1],stats:[.75,.6,.7]},
-  {id:'striker',name:'A-9 STRIKER',role:'Twin-pod strike jet',scale:1,barrel:1,size:1.1,mass:1.3,speed:.88,armor:.7,fire:1.5,reload:6,tint:[.9,.87,.8],stats:[.5,.85,1]},
+  {id:'striker',name:'A-9 STRIKER',role:'Twin-pod strike jet',scale:1,barrel:1,size:1.1,mass:1.3,speed:.88,armor:.7,fire:1.5,reload:6,tint:[1,1,1],stats:[.5,.85,1]},
   {id:'vigil',name:'AG-13 VIGIL',role:'Orbiting gunship',kind:'gunship',secret:true,scale:1,barrel:1,size:1.8,mass:2.5,speed:.7,armor:.45,fire:1.6,reload:5.5,tint:[1,1,1],stats:[.3,.85,1]},
   {id:'su47',name:'SU-47 BERKUT',role:'Forward-swept fighter',scale:1,barrel:1,size:1,mass:1,speed:1.35,armor:.42,fire:1.7,reload:3,tint:[1,1,1],stats:[1,1,1]},
   // bomber: no missiles, every trigger drops a stick of three bombs; a tail gun keeps fighters off by itself.
