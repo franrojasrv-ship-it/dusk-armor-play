@@ -12605,8 +12605,14 @@ function strikeBuilding(b,p,dmg){
  if(!b.hp)collapse(b,p);
 }
 function crushBuilding(b,impact=aircraft.p){collapse(b,impact);}
+// A building is known on the network by where it stands: the same map lays it out in the same place in every player's game.
+function bKey(b){return [nR1(b.p[0]),nR1(b.p[2])];}
+function bByKey(k){if(!Array.isArray(k))return null;const x=nNum(k[0]),z=nNum(k[1]);let best=null,bd=1.5;for(const b of bNear(x,z)){const d=Math.hypot(b.p[0]-x,b.p[2]-z);if(d<bd){bd=d;best=b;}}return best;}
+// Buildings brought down in another player's game, waiting for this one's map to be ready.
+function netApplyDown(){if(!net.down||!net.down.length)return;const left=[];net.applying=true;try{for(const d of net.down){const b=bByKey(d.k);if(!b){left.push(d);continue;}if(b.fallAt===null)collapse(b,d.p);}}finally{net.applying=false;}net.down=left.slice(-200);}
 function collapse(b,impact){
  if(b.fallAt!==null)return;
+ if(net.on&&!net.applying)netSend({t:'bd',k:bKey(b),p:impact?[nR1(impact[0]),nR1(impact[1]),nR1(impact[2])]:null});
  b.hp=0;b.fallAt=clock;
  const local=impact?bLocal(b,impact[0],impact[2]):[0,0];
  const [x,z]=Math.hypot(...local)>.01?local:[Math.cos(b.seed),Math.sin(b.seed)],span=Math.hypot(x,z);
@@ -13297,7 +13303,7 @@ async function netHostGame(){
  peer.on('connection',c=>{
    c.on('open',()=>{
      if(net.conns.length>=NET_MAX-1){try{c.send({t:'full'});}catch{}setTimeout(()=>c.close(),400);return;}
-     c.pid=++net.next;net.conns.push(c);c.send({t:'hi',id:c.pid,started:net.started});if(net.world)c.send(net.world);netUI();netFeed('P'+c.pid+' JOINED');
+     c.pid=++net.next;net.conns.push(c);c.send({t:'hi',id:c.pid,started:net.started});if(net.world)c.send(net.world);{const list=buildings.filter(b=>b.fallAt!==null).map(bKey);if(list.length)c.send({t:'bd',list:list.slice(-400)});}netUI();netFeed('P'+c.pid+' JOINED');
    });
    c.on('data',m=>{try{netMsg(m,c);}catch(e){console.warn('net',e);}});
    c.on('close',()=>{const i=net.conns.indexOf(c);if(i<0)return;net.conns.splice(i,1);net.lobby.delete(c.pid);netDrop(c.pid);netSend({t:'bye',id:c.pid});netUI();});
@@ -13338,7 +13344,7 @@ function netMsg(m,c){
  if(!m||typeof m!=='object')return;
  if(net.host){
    m.id=c.pid;
-   if(m.t==='st'||m.t==='fx'||m.t==='cm'){netSend(m,c);netGot(m);}
+   if(m.t==='st'||m.t==='fx'||m.t==='cm'||m.t==='bd'){netSend(m,c);netGot(m);}
    else if(m.t==='pd'||m.t==='kd'||m.t==='lk'){m.by=c.pid;m.to=nNum(m.to,1,NET_MAX);netTo(m);}
    else if(m.t==='hit')netHit(m);
    else if(m.t==='lb')net.lobby.set(c.pid,{side:m.side==='empire'?'empire':'rebel',hero:String(m.hero||'').slice(0,28),veh:String(m.veh||'').slice(0,24),ready:!!m.ready});
@@ -13357,6 +13363,8 @@ function netGot(m){
      for(const s of shots)if(s.target===U)s.target=null;decoyFx(U.p,!!U.air);}break;}
    case 'lk':if(engaged&&raid.hp&&clock>(combat.decoyUntil||0)){const s=m.s===2?2:1;combat.lockedBy={s,by:nNum(m.by,1,NET_MAX),until:clock+1};
      if(clock>(combat.lkBeep||0)){combat.lkBeep=clock+(s===2?.3:.65);try{tone(s===2?1180:740,.08,.05,'square');}catch{}}}break;
+   // A building came down in another player's game, or the whole list of fallen ones for a player who has just joined.
+   case 'bd':{net.down=net.down||[];if(Array.isArray(m.list))m.list.slice(0,400).forEach(k=>{if(Array.isArray(k)&&k.length===2)net.down.push({k,p:null});});else if(Array.isArray(m.k))net.down.push({k:m.k,p:nVec(m.p)});if(ready)netApplyDown();break;}
    case 'kd':{const P=net.players.get(m.by);notifyCombat((P&&P.unit?P.unit.name:'PLAYER')+' DOWN');combat.defeats++;say('kill','ground',.35);break;}
    case 'hi':if(!net.host){net.on=true;net.id=nNum(m.id,2,NET_MAX);net.players.clear();net.started=!!m.started;net.go=engaged;net.ready=false;netUI();}break;
    case 'ls':if(!net.host&&Array.isArray(m.list)){net.roster=m.list.slice(0,NET_MAX).map(r=>({id:nNum(r&&r.id,1,NET_MAX),side:r&&r.side==='empire'?'empire':'rebel',hero:String(r&&r.hero||'').slice(0,28),veh:String(r&&r.veh||'').slice(0,24),ready:!!(r&&r.ready)}));net.started=!!m.started;net.hostMap=Object.hasOwn(MAPS,m.map)?m.map:null;}break;
@@ -13422,7 +13430,7 @@ async function netSetup(){
 }
 // The host's field seen from this player's side: their own base is always base 0.
 function netApplyWorld(){
- const W=net.world;if(!W||!battle.on||W.map!==MAP)return;
+ const W=net.world;if(!W||!battle.on||W.map!==MAP)return;netApplyDown();
  // In Tel Aviv the landing craft and the hangar belong to a side: lay them out again for this player's.
  if(MAP==='city'&&!W.sea&&battle.side!==SIDE){initBattle();return;}
  const same=SIDE===W.side,ord=a=>same?[a[0],a[1]]:[a[1],a[0]],base=W.base.map(b=>[nNum(b[0]),nNum(b[1])]),baseP=W.baseP.map(nVec);
