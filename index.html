@@ -7592,7 +7592,7 @@ function softParticles(){
 }
 function softwareRender(){softWorld();softTrees();softClouds();drawEnemies();drawPlane();drawFX();soft.g.putImageData(soft.frame,0,0);}
 
-let jetMesh,missileMesh;
+let jetMesh,missileMesh,tankRoll;
 const paint={skin:'b4aa84',light:'d2c79f',spine:'a29e80',camo:'7b8466',darkCamo:'636c56',edge:'929278',track:'4a4950',trackHi:'66636a',wheel:'6f6c6b',hub:'b3ac96',ink:'3c4a56',black:'303640',radome:'474850',red:'c75f51',redHi:'ee9172',insignia:'e8d4a4',gold:'deb36a',glass:'a17c57',glassHi:'ffe3a0',pipe:'606872',hot:'ffba75',white:'fff0c4'};
 const paintCache={};
 function color(name){return paintCache[name]||(paintCache[name]=hex(paint[name]||name));}
@@ -7618,16 +7618,36 @@ function prism(m,profile,x0,x1,side,rim,sideOut=side){
  for(let i=0;i<profile.length;i++){const [z0,y0]=profile[i],[z1,y1]=profile[(i+1)%profile.length];
    m.face([[x0,y0,z0],[x1,y0,z0],[x1,y1,z1],[x0,y1,z1]],Array.isArray(rim)?rim[i%rim.length]:rim,[0,(y0+y1)/2-cy,(z0+z1)/2-cz]);}
 }
+// Wheels and tracks that move. The hull is built twice: whole, for distant views, and without its wheels, which are kept as
+// separate parts turning about their axles (the front ones also steer on wheeled vehicles); the track plates are a band that slides.
+const shiftMesh=(m,o)=>({face:(pts,col,n)=>m.face(pts.map(q=>add(q,o)),col,n)});
+function teeMesh(){
+ const full=new Mesh(),body=new Mesh(),rollers=[];
+ return {face:(...a)=>{full.face(...a);body.face(...a);},loft:(...a)=>{full.loft(...a);body.loft(...a);},
+  roll(draw,s,y,z,r,steer=0){draw(shiftMesh(full,[0,y,z]),s);rollers.push({draw,s,y,z,r,steer});},
+  done(tread=null){const memo=new Map();
+    const spin=rollers.map(({draw,s,y,z,r,steer})=>{const key=memo.get(draw)||{};memo.set(draw,key);if(!key[s]){const w=new Mesh();draw(w,s);key[s]=w.finish();}return {mesh:key[s],at:[0,y,z],r,steer};});
+    return {hull:full.finish(),body:body.finish(),spin,tread};}};
+}
+// Plates across the bottom run of both tracks and up its outer face, spaced one link apart.
+function treadKit(x,zA,zB,y,h,step,col,w){
+ const m=new Mesh();
+ for(const s of [-1,1])for(let z=zA+step;z<=zB-step;z+=step){
+   m.face([[s*(x+.008),y,z],[s*(x+.008),y,z+.08],[s*(x+.008),y+h,z+.08],[s*(x+.008),y+h,z]],col,[s,0,0]);
+   m.face([[s*(x-w),y-.008,z],[s*x,y-.008,z],[s*x,y-.008,z+.08],[s*(x-w),y-.008,z+.08]],col,[0,-1,0]);
+ }
+ return {low:m.finish(),step};
+}
 function initMesh(){
  // Hull frame: origin 1.55 above the ground, x right, y up, z forward.
- const m=new Mesh();
+ const m=teeMesh();
+ const oldRoad=(w,s)=>{const disc=(r,col,dx)=>w.face(Array.from({length:10},(_,k)=>[s*(2.78+dx),r*Math.sin(k*TAU/10),r*Math.cos(k*TAU/10)]),col,[s,0,0]);disc(.48,'wheel',.04);disc(.2,'hub',.08);for(let k=0;k<4;k++){const a=k*TAU/4+.4;block(w,[s*2.83,Math.sin(a)*.32,Math.cos(a)*.32],[.01,.04,.04],['ink','ink','ink']);}};
+ const oldIdler=(w,s)=>{w.face(Array.from({length:10},(_,k)=>[s*2.82,.36*Math.sin(k*TAU/10),.36*Math.cos(k*TAU/10)]),'wheel',[s,0,0]);for(let k=0;k<3;k++){const a=k*TAU/3;block(w,[s*2.83,Math.sin(a)*.2,Math.cos(a)*.2],[.01,.04,.04],['ink','ink','ink']);}};
  for(const s of [-1,1]){
    const x0=s<0?-2.78:1.86,x1=s<0?-1.86:2.78;
    prism(m,[[-4.78,-.72],[-4.08,-1.55],[4.08,-1.55],[4.88,-.68],[4.58,-.33],[-4.52,-.33]],x0,x1,'track',['trackHi','track','trackHi','track','trackHi','track']);
-   for(let i=0;i<7;i++){const z=-3.45+i*1.15;
-     const disc=(r,col,dx)=>m.face(Array.from({length:10},(_,k)=>[s*(2.78+dx),-1.04+r*Math.sin(k*TAU/10),z+r*Math.cos(k*TAU/10)]),col,[s,0,0]);
-     disc(.48,'wheel',.04);disc(.2,'hub',.08);}
-   for(const [z,y] of [[4.3,-.72],[-4.25,-.76]]){m.face(Array.from({length:10},(_,k)=>[s*2.82,y+.36*Math.sin(k*TAU/10),z+.36*Math.cos(k*TAU/10)]),'wheel',[s,0,0]);}
+   for(let i=0;i<7;i++)m.roll(oldRoad,s,-1.04,-3.45+i*1.15,.48);
+   for(const [z,y] of [[4.3,-.72],[-4.25,-.76]])m.roll(oldIdler,s,y,z,.36);
    prism(m,[[-4.66,-.37],[-4.66,-.12],[4.8,-.12],[5.02,-.42]],s<0?-2.88:1.74,s<0?-1.74:2.88,'camo',['edge','camo','edge','ink']);
    block(m,[s*2.28,.12,-2.55],[.36,.24,.95],['darkCamo','camo','spine']);
    block(m,[s*2.25,.04,4.72],[.2,.12,.1],['glassHi','glassHi','edge']);
@@ -7642,7 +7662,7 @@ function initMesh(){
  for(let i=0;i<6;i++){const z=-3.65+i*.36;m.face([[-1.35,.615,z],[1.35,.615,z],[1.35,.615,z+.15],[-1.35,.615,z+.15]],'ink');}
  block(m,[-.95,.62,2.75],[.48,.06,.42],['edge','camo','camo']);
  block(m,[-.95,.7,3.05],[.28,.05,.06],['glass','glass','ink']);
- tankMesh=m.finish();
+ tankRoll=m.done(treadKit(2.78,-4.0,4.0,-1.55,.33,.34,'trackHi',.92));tankMesh=tankRoll.hull;
  // Turret frame: origin on the turret ring at the hull roof.
  const t=new Mesh();
  t.loft([[-2.55,0,.5,1.35,.4],[-2.25,0,.55,1.72,.56],[1.0,0,.55,1.86,.58],[2.12,0,.5,1.36,.46],[2.32,0,.46,.92,.36]],['edge','skin','skin','light'],8,Math.PI/8);
@@ -7953,16 +7973,15 @@ function buildTankKits(){
  // LT-7 Lynx: an eight-wheeled tank destroyer in olive green. A long wedge hull with a sloped glacis and a grid of dark
  // panels, fenders flared over eight big lugged tyres, a wide angular turret with smoke launchers, two hatches, sights and
  // aerials, and a long gun with a fume extractor and a thermal sleeve.
- {const m=new Mesh(),g1='56613f',g2='454e33',g3='6c7752',ink='23261f',tyre='2c2c2a',lug='3b3a37',hub='5b6545',mud='5d4b38',glass='9fc2b8',metal='6f726b',lamp='e8dcae',red='c8402f';
+ {const m=teeMesh(),g1='56613f',g2='454e33',g3='6c7752',ink='23261f',tyre='2c2c2a',lug='3b3a37',hub='5b6545',mud='5d4b38',glass='9fc2b8',metal='6f726b',lamp='e8dcae',red='c8402f';
   const tube=(mesh,a,b,r,c)=>carvedForm(mesh,[[a,r,r],[b,r,r]],[c,ink,c,c],6);
   for(const s of [-1,1]){
-   for(const z of [-3.05,-1.15,1.0,2.9]){
-     // A big tyre with chunky lugs round the tread, a dished hub with a ring of bolts.
-     wheelX(m,s<0?-2.35:1.55,s<0?-1.55:2.35,z,-.77,.78,tyre,lug,14);
-     for(let k=0;k<14;k++){const a=k*TAU/14+.22,c=Math.cos(a),d=Math.sin(a);block(m,[s*1.95+(k%2?.2:-.2)*s,-.77+d*.8,z+c*.8],[.17,.06,.06],[lug,tyre,tyre]);}
-     discX(m,s*2.36,-.77,z,.5,mud,s,12);discX(m,s*2.37,-.77,z,.42,hub,s,10);discX(m,s*2.38,-.77,z,.14,ink,s,6);
-     for(let k=0;k<8;k++){const a=k*TAU/8;block(m,[s*2.38,-.77+Math.sin(a)*.28,z+Math.cos(a)*.28],[.02,.03,.03],[metal,metal,metal]);}
-   }
+   const tyreW=(w,s)=>{wheelX(w,s<0?-2.35:1.55,s<0?-1.55:2.35,0,0,.78,tyre,lug,14);
+     for(let k=0;k<14;k++){const a=k*TAU/14+.22,c=Math.cos(a),d=Math.sin(a);block(w,[s*1.95+(k%2?.2:-.2)*s,d*.8,c*.8],[.17,.06,.06],[lug,tyre,tyre]);}
+     discX(w,s*2.36,0,0,.5,mud,s,12);discX(w,s*2.37,0,0,.42,hub,s,10);discX(w,s*2.38,0,0,.14,ink,s,6);
+     for(let k=0;k<8;k++){const a=k*TAU/8;block(w,[s*2.38,Math.sin(a)*.28,Math.cos(a)*.28],[.02,.03,.03],[metal,metal,metal]);}};
+   // Eight big lugged tyres; the two front axles steer.
+   for(const z of [-3.05,-1.15,1.0,2.9])m.roll(tyreW,s,-.77,z,.78,z>2?1:z>0?.55:0);
    // Flared fenders over the wheels and a mud-brown lower skirt.
    prism(m,[[-4.0,-.05],[-3.85,.28],[3.6,.28],[3.95,-.05]],s<0?-2.15:1.45,s<0?-1.45:2.15,g2,[g1,g1,g1,g2]);
    m.face([[s*1.5,-.08,-3.9],[s*1.5,-.08,3.9],[s*1.5,-.9,3.4],[s*1.5,-.9,-3.6]],mud,[s,0,0]);
@@ -8004,13 +8023,13 @@ function buildTankKits(){
   // The gun: a thick breech collar, a thermal sleeve with straps, a fume extractor halfway, a slotted muzzle brake.
   b.loft([[-.25,0,0,.22,.22],[.3,0,0,.15,.15],[1.4,0,0,.13,.13],[1.45,0,0,.15,.15],[2.1,0,0,.15,.15],[2.15,0,0,.12,.12],[2.6,0,0,.12,.12],[2.65,0,0,.18,.18],[3.4,0,0,.18,.18],[3.45,0,0,.11,.11],[5.0,0,0,.1,.1],[5.05,0,0,.16,.16],[5.5,0,0,.16,.16],[5.52,0,0,.08,.08]],[g2,g1,g2,'55503f',g1,g2,g1,g1,g2,g1,g1,ink,ink],10);
   for(const z of [5.15,5.3])for(const s of [-1,1])b.face([[s*.165,-.06,z],[s*.165,.06,z],[s*.165,.06,z+.08],[s*.165,-.06,z+.08]],ink,[s,0,0]);
-  KITS.tank.lynx={hull:m.finish(),turret:t.finish(),barrel:b.finish(),mount:[0,.66,-.6],trun:[0,.55,1.75],bore:5.5};}
+  KITS.tank.lynx={...m.done(),turret:t.finish(),barrel:b.finish(),mount:[0,.66,-.6],trun:[0,.55,1.75],bore:5.5};}
  // RC-4 Jackal: a tall four-wheeled recon car with a glazed cab, a light bar on the bumper, a small autocannon turret and a remote gun on its roof.
- {const m=new Mesh();
+ {const m=teeMesh();
+  const jackW=(w,s)=>{wheelX(w,s<0?-2.3:1.45,s<0?-1.45:2.3,0,0,.98,'track','trackHi',12);discX(w,s*2.31,0,0,.55,'hub',s,8);discX(w,s*2.32,0,0,.2,'ink',s,6);for(let k=0;k<5;k++){const a=k*TAU/5;block(w,[s*2.33,Math.sin(a)*.36,Math.cos(a)*.36],[.01,.04,.04],['ink','ink','ink']);}};
   for(const s of [-1,1]){
    for(const z of [-2.05,2.05]){
-     wheelX(m,s<0?-2.3:1.45,s<0?-1.45:2.3,z,-.62,.98,'track','trackHi',12);
-     discX(m,s*2.31,-.62,z,.55,'hub',s,8);discX(m,s*2.32,-.62,z,.2,'ink',s,6);
+     m.roll(jackW,s,-.62,z,.98,z>0?1:0);
      // Angular mudguard over each wheel.
      prism(m,[[z-1.25,.05],[z-.85,.5],[z+.85,.5],[z+1.25,.05]],s<0?-2.3:1.45,s<0?-1.45:2.3,'camo',['edge','camo','edge','ink']);
    }
@@ -8038,23 +8057,25 @@ function buildTankKits(){
   for(const s of [-1,1])for(let k=0;k<2;k++)block(t,[s*1.0,.58,.2+k*.26],[.08,.08,.08],['pipe','pipe','ink']);
   const b=new Mesh();
   b.loft([[-.2,0,0,.17,.17],[.3,0,0,.11,.11],[2.7,0,0,.08,.08],[2.75,0,0,.14,.14],[3.2,0,0,.14,.14],[3.25,0,0,.08,.08],[3.5,0,0,.08,.08]],['edge','skin','ink','pipe','ink','black'],8);
-  KITS.tank.jackal={hull:m.finish(),turret:t.finish(),barrel:b.finish(),mount:[0,1.02,-.9],trun:[0,.4,1.1],bore:3.5};}
+  KITS.tank.jackal={...m.done(),turret:t.finish(),barrel:b.finish(),mount:[0,1.02,-.9],trun:[0,.4,1.1],bore:3.5};}
  // HT-9 Bastion: a front-engined heavy tank in sand grey. A long low glacis over the engine, heavy side skirts over six big road
  // wheels, a wedge turret with a sharp nose, add-on armour studded with bolts, a chain curtain under the bustle, a rear basket,
  // a cupola with a machine gun, a mortar and smoke launchers, and a long gun in a thermal sleeve.
- {const m=new Mesh(),sg='958f76',sgD='7a755f',sgL='aaa58a',ink='252622',trk='3a3834',trkH='55524c',rub='2e2c29',metal='6d6c64',glass='9fb8b0',lamp='e8dcae',red='c8402f';
+ {const m=teeMesh(),sg='958f76',sgD='7a755f',sgL='aaa58a',ink='252622',trk='3a3834',trkH='55524c',rub='2e2c29',metal='6d6c64',glass='9fb8b0',lamp='e8dcae',red='c8402f';
   const tube=(mesh,a,b,r,c)=>carvedForm(mesh,[[a,r,r],[b,r,r]],[c,ink,c,c],6);
   const shell=(mesh,secs,cols)=>{const q=([z,wb,wt,yb,yt])=>[[-wb,yb,z],[wb,yb,z],[wt,yt,z],[-wt,yt,z]];
     for(let i=0;i+1<secs.length;i++){const a=q(secs[i]),b=q(secs[i+1]),c=cols[i%cols.length];
       mesh.face([a[3],a[2],b[2],b[3]],c[0]);mesh.face([a[1],b[1],b[2],a[2]],c[1],[1,0,0]);mesh.face([a[0],a[3],b[3],b[0]],c[1],[-1,0,0]);mesh.face([a[0],b[0],b[1],a[1]],ink,[0,-1,0]);}
     const f=q(secs[0]),l=q(secs[secs.length-1]);mesh.face(f,cols[0][2],[0,0,-1]);mesh.face([l[1],l[0],l[3],l[2]],cols[cols.length-1][2],[0,0,1]);};
+  const bWheel=(w,s)=>{discX(w,s*3.37,0,0,.62,rub,s,12);discX(w,s*3.38,0,0,.52,sgD,s,12);discX(w,s*3.39,0,0,.18,metal,s,8);for(let k=0;k<6;k++){const a=k*TAU/6;block(w,[s*3.395,Math.sin(a)*.33,Math.cos(a)*.33],[.01,.03,.03],[ink,ink,ink]);}};
+  const bSprocket=(w,s)=>{discX(w,s*3.38,0,0,.48,sgD,s,12);for(let k=0;k<12;k++){const a=k*TAU/12;block(w,[s*3.34,Math.sin(a)*.5,Math.cos(a)*.5],[.05,.05,.05],[metal,metal,metal]);}discX(w,s*3.39,0,0,.15,metal,s,8);};
+  const bIdler=(w,s)=>{discX(w,s*3.38,0,0,.44,sgD,s,10);for(let k=0;k<5;k++){const a=k*TAU/5;block(w,[s*3.39,Math.sin(a)*.26,Math.cos(a)*.26],[.01,.03,.03],[ink,ink,ink]);}};
   const bolts=(mesh,x,s,z0,z1,y0,y1,step)=>{for(let z=z0;z<=z1;z+=step)for(let y=y0;y<=y1;y+=step)mesh.face([[x,y,z],[x,y,z+.05],[x,y+.05,z+.05],[x,y+.05,z]],sgD,[s,0,0]);};
   for(const s of [-1,1]){
    prism(m,[[-5.55,-.7],[-4.7,-1.55],[4.7,-1.55],[5.65,-.62],[5.3,-.22],[-5.25,-.22]],s<0?-3.35:2.1,s<0?-2.1:3.35,trk,[trkH,trk,trkH,trk,trkH,trk]);
    // Six big road wheels low behind the skirts, a sprocket at the back and an idler in front.
-   for(let i=0;i<6;i++){const z=-4.0+i*1.6;discX(m,s*3.37,-.95,z,.62,rub,s,12);discX(m,s*3.38,-.95,z,.52,sgD,s,12);discX(m,s*3.39,-.95,z,.18,metal,s,8);}
-   discX(m,s*3.38,-.68,-5.0,.48,sgD,s,12);for(let k=0;k<12;k++){const a=k*TAU/12;block(m,[s*3.34,-.68+Math.sin(a)*.5,-5.0+Math.cos(a)*.5],[.05,.05,.05],[metal,metal,metal]);}
-   discX(m,s*3.38,-.66,5.05,.44,sgD,s,10);
+   for(let i=0;i<6;i++)m.roll(bWheel,s,-.95,-4.0+i*1.6,.62);
+   m.roll(bSprocket,s,-.68,-5.0,.5);m.roll(bIdler,s,-.66,5.05,.44);
    // Skirts: a row of heavy panels with bolt heads, the front ones deeper, and a lower lip.
    for(let k=0;k<5;k++){const z=-4.6+k*2.05;block(m,[s*3.47,-.15,z],[.08,.5,1.0],[sgL,sgD,sg]);bolts(m,s*3.56,s,z-.85,z+.85,-.5,.2,.3);}
    block(m,[s*3.47,-.05,5.1],[.08,.42,.42],[sgL,sgD,sg]);
@@ -8106,7 +8127,7 @@ function buildTankKits(){
   // The gun: a thermal sleeve in sections, a fume extractor a third of the way out, a muzzle reference sensor on top.
   b.loft([[-.3,0,0,.36,.36],[.45,0,0,.26,.26],[1.6,0,0,.24,.24],[1.65,0,0,.27,.27],[2.3,0,0,.27,.27],[2.35,0,0,.36,.36],[3.4,0,0,.36,.36],[3.45,0,0,.25,.25],[5.0,0,0,.23,.23],[5.05,0,0,.26,.26],[6.6,0,0,.21,.21],[6.65,0,0,.24,.24],[8.25,0,0,.2,.2],[8.3,0,0,.12,.12]],[sgD,sg,sgD,sg,sgD,sgL,sgD,sg,sgD,sg,sgD,sg,ink],10);
   block(b,[0,.3,8.1],[.06,.06,.1],[ink,ink,ink]);
-  KITS.tank.bastion={hull:m.finish(),turret:t.finish(),barrel:b.finish(),mount:[0,.98,-.9],trun:[0,.6,3.2],bore:8.3};}
+  KITS.tank.bastion={...m.done(treadKit(3.35,-4.6,4.6,-1.55,.35,.36,trkH,1.25)),turret:t.finish(),barrel:b.finish(),mount:[0,.98,-.9],trun:[0,.6,3.2],bore:8.3};}
  // FK-35 Falke: a self-propelled anti-aircraft gun on the Warden's hull. A tall box turret with the search radar folded up on a mast at the back,
  // the round tracking radar on its face, and a 35 mm cannon in an armoured housing on each cheek; the housings rise with the guns.
  {const t=new Mesh();
@@ -8133,7 +8154,7 @@ function buildTankKits(){
   // The search dish turns on its mast all the time: drawn on its own, origin on the mast head.
   const d=new Mesh();block(d,[0,.02,0],[.2,.08,.2],['pipe','ink','ink']);
   prism(d,[[.13,-.05],[-.11,.32],[-.15,.85],[.03,1.12],[.15,1.1],[-.01,.84],[.03,.34],[.25,-.03]],-1.05,1.05,'darkCamo',['edge','camo','spine','edge','darkCamo','camo','darkCamo','ink'],'camo');
-  KITS.tank.falke={hull:tankMesh,turret:t.finish(),barrel:b.finish(),radar:d.finish(),mount:[0,.55,-.4],trun:[0,1.0,.35],bore:4.75};}}
+  KITS.tank.falke={hull:tankMesh,body:tankRoll.body,spin:tankRoll.spin,tread:tankRoll.tread,turret:t.finish(),barrel:b.finish(),radar:d.finish(),mount:[0,.55,-.4],trun:[0,1.0,.35],bore:4.75};}}
 // Vesper: two hinged spars per side, with a pleated fan behind the wrist.
 function buildVesper(){
  const m=new Mesh(),ink='23232c',coal='393740',slate='55515a',rim='95816c',gold='dda561',glass='61828b';
@@ -8218,20 +8239,18 @@ function buildTiger(){
    for(let i=0;i+1<secs.length;i++){const a=q(secs[i]),b=q(secs[i+1]),c=cols[i%cols.length];
      mesh.face([a[3],a[2],b[2],b[3]],c[0]);mesh.face([a[1],b[1],b[2],a[2]],c[1],[1,0,0]);mesh.face([a[0],a[3],b[3],b[0]],c[1],[-1,0,0]);mesh.face([a[0],b[0],b[1],a[1]],ink,[0,-1,0]);}
    const f=q(secs[0]),l=q(secs[secs.length-1]);mesh.face(f,cols[0][2],[0,0,-1]);mesh.face([l[1],l[0],l[3],l[2]],cols[cols.length-1][2],[0,0,1]);};
- const m=new Mesh();
+ const m=teeMesh();
+ const tigerOuter=(w,s)=>{const dx=.06;discX(w,s*(2.78+dx),0,0,.52,rub,s,12);discX(w,s*(2.785+dx),0,0,.52*.86,whl,s,12);discX(w,s*(2.79+dx),0,0,.18,metal,s,8);for(let k=0;k<6;k++){const a=k*TAU/6;block(w,[s*(2.795+dx),Math.sin(a)*.3,Math.cos(a)*.3],[.01,.03,.03],[ink,ink,ink]);}};
+ const tigerInner=(w,s)=>{const dx=.02;discX(w,s*(2.78+dx),0,0,.52,rub,s,12);discX(w,s*(2.785+dx),0,0,.52*.86,yelD,s,12);discX(w,s*(2.79+dx),0,0,.18,metal,s,8);for(let k=0;k<3;k++){const a=k*TAU/3;block(w,[s*(2.795+dx),Math.sin(a)*.3,Math.cos(a)*.3],[.01,.03,.03],[ink,ink,ink]);}};
+ const tigerSprocket=(w,s)=>{discX(w,s*2.84,0,0,.45,yelD,s,12);discX(w,s*2.85,0,0,.2,metal,s,8);for(let k=0;k<12;k++){const a=k*TAU/12;block(w,[s*2.8,Math.sin(a)*.47,Math.cos(a)*.47],[.05,.05,.05],[metal,metal,metal]);}};
+ const tigerIdler=(w,s)=>{discX(w,s*2.84,0,0,.42,yelD,s,12);discX(w,s*2.85,0,0,.16,metal,s,8);for(let k=0;k<5;k++){const a=k*TAU/5;block(w,[s*2.86,Math.sin(a)*.28,Math.cos(a)*.28],[.01,.03,.03],[ink,ink,ink]);}};
  for(const s of [-1,1]){
    const x0=s<0?-2.78:1.86,x1=s<0?-1.86:2.78;
-   // Track run with link plates showing on the outer face.
+   // Track run; its link plates are a separate band that slides as the tank moves.
    prism(m,[[-4.78,-.72],[-4.08,-1.55],[4.08,-1.55],[4.88,-.68],[4.58,-.33],[-4.52,-.33]],x0,x1,trk,[trkH,trk,trkH,trk,trkH,trk]);
-   for(let i=0;i<24;i++){const z=-3.95+i*.34;m.face([[s*2.785,-1.55,z],[s*2.785,-1.55,z+.06],[s*2.785,-1.2,z+.06],[s*2.785,-1.2,z]],trkH,[s,0,0]);}
-   // Nine interleaved road wheels: an outer row and an inner row half hidden behind it.
-   for(let i=0;i<9;i++){const z=-3.55+i*.88,outer=i%2===0,dx=outer?.06:.02,r=.52;
-     discX(m,s*(2.78+dx),-1.0,z,r,rub,s,12);discX(m,s*(2.785+dx),-1.0,z,r*.86,outer?whl:yelD,s,12);discX(m,s*(2.79+dx),-1.0,z,.18,metal,s,8);
-     if(outer)for(let k=0;k<6;k++){const a=k*TAU/6;block(m,[s*(2.795+dx),-1.0+Math.sin(a)*.3,z+Math.cos(a)*.3],[.01,.03,.03],[ink,ink,ink]);}}
-   // Drive sprocket at the front with teeth, idler at the back.
-   discX(m,s*2.84,-.72,4.3,.45,yelD,s,12);discX(m,s*2.85,-.72,4.3,.2,metal,s,8);
-   for(let k=0;k<12;k++){const a=k*TAU/12;block(m,[s*2.8,-.72+Math.sin(a)*.47,4.3+Math.cos(a)*.47],[.06,.05,.05],[metal,metal,metal]);}
-   discX(m,s*2.84,-.76,-4.25,.42,yelD,s,12);discX(m,s*2.85,-.76,-4.25,.16,metal,s,8);
+   // Nine interleaved road wheels, an outer row and an inner row half hidden behind it; a toothed sprocket in front, an idler behind.
+   for(let i=0;i<9;i++)m.roll(i%2===0?tigerOuter:tigerInner,s,-1.0,-3.55+i*.88,.52);
+   m.roll(tigerSprocket,s,-.72,4.3,.47);m.roll(tigerIdler,s,-.76,-4.25,.42);
    // Track guards over the top run, a tow cable along the side, spare track links on the hull flank.
    prism(m,[[-4.66,-.37],[-4.66,-.18],[4.8,-.18],[5.02,-.42]],s<0?-2.88:1.74,s<0?-1.74:2.88,yelD,[yel,yelD,yel,ink]);
    carvedForm(m,[[[s*2.67,.1,-3.6],.04,.04],[[s*2.67,.1,1.5],.04,.04],[[s*2.67,.25,2.0],.04,.04],[[s*2.67,.1,2.5],.04,.04]],[ink,metal,ink,ink],6);
@@ -8255,7 +8274,7 @@ function buildTiger(){
  block(m,[0,.66,-1.9],[.55,.04,.45],[yelL,yelD,yelD]);for(let k=0;k<4;k++)m.face([[-1.9,.625,-1.6+k*.2],[-1.4,.625,-1.6+k*.2],[-1.4,.625,-1.5+k*.2],[-1.9,.625,-1.5+k*.2]],ink);
  for(const s of [-1,1]){tube(m,[s*.8,.05,-4.62],[s*.8,.95,-4.62],.13,ink);block(m,[s*.8,1.0,-4.62],[.16,.05,.16],[metal,ink,ink]);block(m,[s*2.0,.7,-4.0],[.06,.12,.06],[metal,metal,metal]);}
  block(m,[0,.35,-4.66],[.45,.14,.1],[yelD,metal,yelD]);block(m,[-1.6,.2,-4.62],[.12,.25,.08],[brn,ink,ink]);
- const hull=m.finish();
+ const rolled=m.done(treadKit(2.78,-4.0,4.0,-1.55,.35,.34,trkH,.92));
  // Turret: origin on the turret ring at the hull roof.
  const t=new Mesh();
  shell(t,[[-3.3,1.1,.92,.3,1.24],[-2.4,1.5,1.18,.0,1.36],[1.0,1.55,1.18,.0,1.36],[1.9,1.2,.92,.05,1.24],[2.25,.78,.58,.22,1.02]],[[yelL,yel,yelD],[yelL,yel,yelD],[yelL,yel,yelD],[yelL,yelD,yel]]);
@@ -8283,7 +8302,7 @@ function buildTiger(){
  const b=new Mesh();
  b.loft([[-.3,0,0,.26,.26],[.35,0,0,.2,.2],[3.3,0,0,.17,.17],[3.35,0,0,.14,.14],[6.7,0,0,.12,.12],[6.75,0,0,.21,.21],[6.98,0,0,.21,.21],[7.0,0,0,.14,.14],[7.12,0,0,.14,.14],[7.14,0,0,.21,.21],[7.36,0,0,.21,.21],[7.38,0,0,.1,.1]],[yelD,yel,yelD,yel,yel,ink,yelD,yelD,ink,yelD,ink],10);
  for(const z of [6.78,7.17])for(const s of [-1,1])b.face([[s*.215,-.08,z],[s*.215,.08,z],[s*.215,.08,z+.17],[s*.215,-.08,z+.17]],ink,[s,0,0]);
- KITS.tank.warden={hull,turret,barrel:b.finish(),mount:[0,.62,-.6],trun:[0,.7,2.4],bore:7.38};
+ KITS.tank.warden={...rolled,turret,barrel:b.finish(),mount:[0,.62,-.6],trun:[0,.7,2.4],bore:7.38};
 }
 // F-5 Dusk: a big two-seat swing-wing fighter. A long pointed radome, a tandem canopy, box intakes, a flat "pancake" between
 // two widely spaced engines, wings at mid sweep from the gloves, two canted fins, tailerons, long missiles under the tunnel.
@@ -8762,16 +8781,15 @@ function buildSecretKits(){
   // ML-20 Hydra: a six-wheeled missile truck. A flat-fronted cab over the front axle with a big windscreen, a grille, lamps,
   // mirrors and a light bar, an equipment module behind it with cabinet doors and vents, two rear axles under a flat bed, stowed
   // stabilizer jacks, and a twelve-canister launcher on a turntable that lifts to fire.
-  {const m=new Mesh(),ol='4f5638',olD='3f452c',olL='626a49',ink='22241d',tyre='2c2c2a',lug='3b3a37',hub='565e40',metal='6d6e66',glass='7f9ea3',glassHi='b5d2d2',lamp='e8dcae',red='c8402f',amber='e0a040';
+  {const m=teeMesh(),ol='4f5638',olD='3f452c',olL='626a49',ink='22241d',tyre='2c2c2a',lug='3b3a37',hub='565e40',metal='6d6e66',glass='7f9ea3',glassHi='b5d2d2',lamp='e8dcae',red='c8402f',amber='e0a040';
    const tube=(mesh,a,b,r,c)=>carvedForm(mesh,[[a,r,r],[b,r,r]],[c,ink,c,c],6);
    for(const s of [-1,1]){
-    for(const z of [-3.55,-1.85,3.0]){
-      // Big lugged tyres with a hub and a ring of bolts.
-      wheelX(m,s<0?-2.3:1.5,s<0?-1.5:2.3,z,-.73,.82,tyre,lug,14);
-      for(let k=0;k<14;k++){const a=k*TAU/14+.22,c=Math.cos(a),d=Math.sin(a);block(m,[s*1.9+(k%2?.18:-.18)*s,-.73+d*.84,z+c*.84],[.17,.06,.06],[lug,tyre,tyre]);}
-      discX(m,s*2.31,-.73,z,.46,hub,s,10);discX(m,s*2.32,-.73,z,.15,ink,s,6);
-      for(let k=0;k<8;k++){const a=k*TAU/8;block(m,[s*2.32,-.73+Math.sin(a)*.3,z+Math.cos(a)*.3],[.02,.03,.03],[metal,metal,metal]);}
-    }
+    const hw=(w,s)=>{wheelX(w,s<0?-2.3:1.5,s<0?-1.5:2.3,0,0,.82,tyre,lug,14);
+      for(let k=0;k<14;k++){const a=k*TAU/14+.22,c=Math.cos(a),d=Math.sin(a);block(w,[s*1.9+(k%2?.18:-.18)*s,d*.84,c*.84],[.17,.06,.06],[lug,tyre,tyre]);}
+      discX(w,s*2.31,0,0,.46,hub,s,10);discX(w,s*2.32,0,0,.15,ink,s,6);
+      for(let k=0;k<8;k++){const a=k*TAU/8;block(w,[s*2.32,Math.sin(a)*.3,Math.cos(a)*.3],[.02,.03,.03],[metal,metal,metal]);}};
+    // Big lugged tyres on three axles; the front one steers.
+    for(const z of [-3.55,-1.85,3.0])m.roll(hw,s,-.73,z,.82,z>0?1:0);
     // Mudguards over the front wheels and over the rear pair.
     prism(m,[[1.85,.0],[2.25,.32],[3.75,.32],[4.15,.0]],s<0?-2.35:1.45,s<0?-1.45:2.35,olD,[ol,olD,ol,ink]);
     prism(m,[[-4.6,.0],[-4.4,.32],[-1.0,.32],[-.8,.0]],s<0?-2.35:1.45,s<0?-1.45:2.35,olD,[ol,olD,ol,ink]);
@@ -8821,7 +8839,7 @@ function buildSecretKits(){
      b.face([[x+.2,y-.16,-2.66],[x-.2,y-.16,-2.66],[x-.2,y+.16,-2.66],[x+.2,y+.16,-2.66]],olD,[0,0,-1]);}
    for(const z of [-1.8,-.1,1.6])block(b,[0,.15,z],[1.14,.68,.08],[olD,ink,ink]);
    block(b,[0,.84,-.9],[1.1,.02,.3],[red,red,red]);block(b,[1.12,.15,2.0],[.02,.5,.12],[amber,amber,amber]);
-   KITS.tank.hydra={hull:m.finish(),turret:t.finish(),barrel:b.finish(),mount:[0,.52,-1.6],trun:[0,.95,.1],bore:2.6};}
+   KITS.tank.hydra={...m.done(),turret:t.finish(),barrel:b.finish(),mount:[0,.52,-1.6],trun:[0,.95,.1],bore:2.6};}
   // SH-0 Wraith: a faceted grey dart. A long knife nose, a tandem canopy in blue glass, flat chines along the sides, flush
   // intakes, a hub fairing, four swept scimitar blades, a slotted exhaust where the tail would be, weapons bay doors underneath.
   {const m=new Mesh(),grey='6c7382',dk='4b515c',lt='8990a0',ink='262a31',glass='5aa7bd',glassHi='a6dde8',metal='6a707a',hole='15171b',amber='d99a58';
@@ -8962,6 +8980,7 @@ function kitOf(cls,v,look=0){
  const key=cls+v.id+look;if(kitCache[key])return kitCache[key];
  const base=KITS[cls][v.id],paintJob=typeof look==='string'?(m,k)=>skinMesh(m,SKINS[look],k):look===1?m=>recolor(m,hostileInk):look===2?m=>recolor(m,scorched):m=>tinted(m,v.tint),out={...base};
  for(const k of ['hull','turret','barrel'])if(base[k])out[k]=paintJob(base[k],k);
+ if(base.body){const memo=new Map(),paint=x=>memo.get(x)||(memo.set(x,paintJob(x,'hull')),memo.get(x));out.body=paint(base.body);out.spin=base.spin.map(w=>({...w,mesh:paint(w.mesh)}));if(base.tread)out.tread={...base.tread,low:paint(base.tread.low)};}
  if(base.wings)out.wings=base.wings.map(w=>({...w,arm:paintJob(w.arm,'arm'),fan:paintJob(w.fan,'fan')}));
  return kitCache[key]=out;
 }
@@ -9028,10 +9047,10 @@ function drawPlane(){
  else if(dead){
    // The turret is blown off its ring and comes down beside the hull.
    const t=Math.min(1.15,clock-raid.deathAt),at=add(madv(turretPivot,body.r,2.8*t),[0,11*t-10*t*t,0]);
-   parts=[[M.hull,a.p,body],[M.turret,at,rotF(rotR(turretB,3.1*t),1.3*t)]];
+   parts=[...rollParts(a,a.p,body,M,true),[M.turret,at,rotF(rotR(turretB,3.1*t),1.3*t)]];
  }else{
    const droop=M.levels&&M.levels.gun===2?rotR(gunB,-.24):gunB;
-   parts=[[M.hull,a.p,body],[M.turret,turretPivot,turretB],[M.barrel,madv(gunPivot,gunB.f,-.8*a.recoil),droop]];
+   parts=[...rollParts(a,a.p,body,M),[M.turret,turretPivot,turretB],[M.barrel,madv(gunPivot,gunB.f,-.8*a.recoil),droop]];
    if(TANK&&VEH().flak){const s=clock*2.6,c=Math.cos(s),n=Math.sin(s),B=turretB;parts.push([KITS.tank.falke.radar,modelPoint([0,2.5,-1.75],turretPivot,B),{r:add(mul(B.r,c),mul(B.f,-n)),u:B.u,f:add(mul(B.f,c),mul(B.r,n))}]);}
  }
  for(const part of parts)part[0]=goldCopy(part[0]);
@@ -9046,6 +9065,20 @@ function drawPlane(){
 // Spin a basis about its own up axis (main rotor) or build a disc facing sideways (tail rotor).
 const spinUp=(B,t)=>{const c=Math.cos(t),s=Math.sin(t);return {r:add(mul(B.r,c),mul(B.f,-s)),u:B.u,f:add(mul(B.f,c),mul(B.r,s))};};
 const spinSide=(B,t)=>{const c=Math.cos(t),s=Math.sin(t);return {r:add(mul(B.f,c),mul(B.u,s)),u:B.r,f:add(mul(B.u,c),mul(B.f,-s))};};
+// A ground vehicle seen close: the hull without its wheels, each wheel turned by the distance driven, the steering wheels
+// turned by the rate of turn, and the track plates sliding back under the hull as it moves.
+function rollParts(unit,p,B,K,still){
+ if(!K.body)return [[K.hull,p,B]];
+ const yaw=Math.atan2(B.f[0],B.f[2]),o=unit.wheelRoll||(unit.wheelRoll={d:0,p:p.slice(),yaw,st:0,t:clock});
+ if(!still){const dp=sub(p,o.p),dt=clock-o.t;
+   if(length(dp)<8){const f=dot(dp,B.f);o.d+=f;
+     if(dt>1e-4&&dt<.5){const sp=f/dt,want=Math.abs(sp)>.6?clamp(angle(yaw-o.yaw)/dt*Math.sign(sp)*.9,-.5,.5):o.st*.9;o.st+=(want-o.st)*Math.min(1,dt*7);}}
+   o.p=p.slice();o.yaw=yaw;o.t=clock;}
+ const parts=[[K.body,p,B]];
+ for(const w of K.spin){const b=w.steer?spinUp(B,o.st*w.steer):B;parts.push([w.mesh,modelPoint(w.at,p,B),rotR(b,-o.d/w.r)]);}
+ if(K.tread){const s=mod(o.d,K.tread.step);parts.push([K.tread.low,madv(p,B.f,-s),B]);}
+ return parts;
+}
 function heliParts(p,B,rotor,kit,unit){
  if(kit.wings){
    if(unit===aircraft)return vesperParts(p,B,kit,rotor,unit.fold??0,unit.beat??1);
@@ -11245,7 +11278,7 @@ function drawEnemies(){
      if(e.kind==='heli')parts=heliParts(e.p,B,e.rotor||0,K,e);
      else if(e.kind==='jet')parts=[[K.hull,e.p,B]];
      else{const F=armorFrames(e.p,B,e.yaw,e.turret,e.hp?e.elev||0:-.08,K.mount,K.trun);
-       parts=[[K.hull,e.p,B],[K.turret,F.tP,F.tB]];if(e.hp)parts.push([K.barrel,F.gP,K.levels&&K.levels.gun===2?rotR(F.gB,-.24):F.gB]);}
+       parts=[...(depth<200?rollParts(e,e.p,B,K,!e.hp):[[K.hull,e.p,B]]),[K.turret,F.tP,F.tB]];if(e.hp)parts.push([K.barrel,F.gP,K.levels&&K.levels.gun===2?rotR(F.gB,-.24):F.gB]);}
      if(depth<365){if(gl)gl.depthMask(false);for(const offset of [[1,0],[-1,0],[0,1],[0,-1]])for(const p of parts)objectDraw(...p,1,1,offset);if(gl)gl.depthMask(true);}
      for(const p of parts)objectDraw(...p);
      aiShade(e,B,depth);
@@ -13544,8 +13577,8 @@ function wornKit(cls,v,look,m){
  let any=false;const levels={};for(const id of MODULE_LIST[cls]){levels[id]=wearLevel(m[id]);if(levels[id])any=true;}
  if(!any)return K;
  const out={...K,levels};
- for(const part of ['hull','turret','barrel']){
-   const R=REGION[cls][part];if(!R||!K[part])continue;
+ for(const part of ['hull','turret','barrel','body']){
+   const R=REGION[cls][part==='body'?'hull':part];if(!R||!K[part])continue;
    const code=R.ids.map(id=>levels[id]).join('');if(!+code)continue;
    const key=cls+v.id+look+part+code;
    out[part]=wornCache[key]||(wornCache[key]=wornMesh(K[part],(x,y,z)=>R.test(x,y,z,K),levels));
