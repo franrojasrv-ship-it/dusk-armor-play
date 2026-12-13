@@ -9376,11 +9376,11 @@ function buildTitan(){
    for(let j=0;j<3;j++)block(hull,[s*(.96+j*.19),.04,3.34],[.072,.075,.04],['ffd592','ffbd65','c4834a']);
    block(hull,[s*1.21,.06,-3.73],[.26,.09,.055],['ffa355','ff643b','ae463c']);
    // Paired exhausts with an open, soot-black lip.
-   const ex=1.27,z=-2.98+s*.45;
+   const ex=s*1.52,z=-3;
    block(hull,[ex,.81,z],[.44,.36,.41],iron);
-   block(hull,[ex,1.54,z],[.19,.54,.19],iron);
-   for(const y of [1.25,2.05])block(hull,[ex,y,z],[.24,.08,.24],edge);
-   block(hull,[ex,2.14,z],[.17,.02,.17],['201f24','211f24','29262a']);
+   block(hull,[ex,1.76,z],[.24,.72,.24],iron);
+   for(const y of [1.25,2.47])block(hull,[ex,y,z],[.3,.09,.3],edge);
+   block(hull,[ex,2.56,z],[.22,.02,.22],['201f24','211f24','29262a']);
    block(shoe,[s*.34,-.16,0],[.32,.14,.83],iron);
    block(shoe,[s*.34,.02,0],[.26,.12,.68],plate);
    block(shin,[s*.39,0,.49],[.09,.18,.4],iron);
@@ -9398,8 +9398,23 @@ function buildTitan(){
  gun.loft([[-.44,0,0,.52,.52],[.56,0,0,.49,.49],[1,0,0,.28,.28],[2.1,0,0,.25,.25],[2.28,0,0,.19,.19],[5.05,0,0,.16,.16],[5.14,0,0,.24,.24],[5.94,0,0,.24,.24]],['71665b','bcae93','988977','645c52','817464','544942','958774'],10);
  gun.loft([[5.94,0,0,.16,.16],[5.96,0,0,.16,.16]],'282529');
  for(let i=0;i<3;i++)block(gun,[0,0,5.28+i*.23],[.245,.085,.062],iron);
+ // Suspended pallet. Local zero is the sole of the two skids.
+ const rack=new Mesh(),olive=['9c9b70','717550','484e3c'];
+ block(rack,[0,.24,0],[1.68,.12,.78],iron);
+ for(const side of [-1,1]){
+   block(rack,[side*1.16,.08,0],[.2,.08,.81],iron);
+   block(rack,[side*1.6,.48,0],[.08,.22,.78],edge);
+   block(rack,[side*1.45,.27,-.8],[.13,.06,.03],['ffbf63','f97b36','963e2b']);
+ }
+ for(let i=-1;i<=1;i++){
+   const x=i*.99,h=i?.76:1.04,c=i?olive:edge;
+   block(rack,[x,.36+h/2,0],[.46,h/2,.61],c);
+   block(rack,[x,.36+h,0],[.48,.065,.63],c);
+   for(const side of [-1,1])block(rack,[x+side*.31,.4+h/2,0],[.046,h/2+.05,.65],iron);
+   block(rack,[x,.22+h,-.63],[.14,.055,.04],plate);
+ }
  KITS.tank.titan={hull:hull.finish(),turret:deck.finish(),barrel:gun.finish(),trun:[0,.16,2.71],bore:5.96,mount:[0,.66,0],walker:true,
-   thigh:thigh.finish(),shin:shin.finish(),shoe:shoe.finish(),joint:joint.finish(),ram:ram.finish()};
+   rack:rack.finish(),thigh:thigh.finish(),shin:shin.finish(),shoe:shoe.finish(),joint:joint.finish(),ram:ram.finish()};
 }
 const titanStance=()=>VEH().id==='titan'&&aircraft.braced&&aircraft.kneel===1;
 const titanFeet=[[-1,1],[1,-1],[1,1],[-1,-1]];
@@ -9408,10 +9423,12 @@ function walkTitan(a,dt,floor){
  const B=basis(a.yaw,0,0),pace=Math.abs(a.speed)+4*Math.abs(a.turn);
  const home=(i,t)=>{
    const [s,z]=titanFeet[i],frame=basis(a.yaw+a.turn*t,0,0);
-   const p=modelPoint([s*(3.36+.5*a.kneel),0,z*4.52],madv(a.p,B.f,a.speed*t),frame);
+   const p=modelPoint([s*(3.36+1.54*a.kneel),0,z*(4.52+.37*a.kneel)],madv(a.p,B.f,a.speed*t),frame);
    p[1]=clamp(floor(p[0],p[2])+.3,a.p[1]-4.05,a.p[1]-.52);return p;
  };
  const g=a.gait||(a.gait={feet:titanFeet.map((_,i)=>home(i,0)),pair:0,time:0,duration:0});
+ const rear=madv(a.p,B.f,-4.47);
+ g.support=floor(rear[0],rear[2]);
  if(!g.duration){
    const drift=i=>length(sub(home(i,0),g.feet[i]));
    if(pace<.35&&drift(g.pair)<.23&&drift(g.pair+1)<.23){
@@ -9445,12 +9462,19 @@ function titanParts(actor,p,B,K,still){
  function link(mesh,a,b){
    const f=sub(b,a),r=unit(cross(B.f,f)),u=unit(cross(f,r));parts.push([mesh,a,{r,u,f}]);
  }
+ const low=actor?.kneel||0,base=modelPoint([0,-1.47,-4.47],p,standing);
+ if(!flat){
+   const groundY=(mine?actor.gait:actor.titanWalk?.gait)?.support??floorAt(base[0],base[2]);
+   base[1]=Math.max(groundY,mix(base[1],Math.max(groundY,p[1]-2.8),smooth(0,1,low)));
+ }
+ parts.push([K.rack,base,standing]);
+ for(const s of [-1,1])link(K.ram,modelPoint([s*1.4,-.14,-3.38],p,B),modelPoint([s*1.55,.38,.16],base,standing));
  for(let i=0;i<4;i++){
    const [s,z]=titanFeet[i],hip=modelPoint([s*2.15,0,z*2.08],p,B);
    let foot=!flat&&!still&&(mine?actor.gait:actor.titanWalk?.gait)?.feet[i];
    if(!foot){
      const phase=clock*10+(i<2?0:Math.PI),move=flat||still||far?0:sat(length(actor.to?.v||[0,0,0])/4);
-     foot=modelPoint([s*(3.36+.5*(actor?.kneel||0)),-2.15,z*4.52+move*Math.cos(phase)],p,standing);
+     foot=modelPoint([s*(3.36+1.54*low),-2.15,z*(4.52+.37*low)+move*Math.cos(phase)],p,standing);
      if(!flat)foot[1]=clamp(floorAt(foot[0],foot[2])+.3,p[1]-4,p[1]-.6)+move*Math.max(0,Math.sin(phase))*.65;
    }
    // Analytic two-link IK. Project an outward pole onto the plane normal to the hip-to-foot axis.
@@ -16131,7 +16155,7 @@ function simulateTank(dt){
  for(let i=0;i<2;i++)a.rpm[i]=approach(a.rpm[i],34+Math.abs(a.speed)*1.7+22*a.boost+8*Math.abs(drive)+.82*Math.sin(clock*(1.6+i*.2)+i),2.4,dt);
  aimTurret(dt);
  if(walker&&engaged&&raid.hp&&motes.length<600&&clock%(drive?.26:.48)<dt){
-   for(const s of [-1,1])motes.push({p:modelPoint([1.27,2.19,-2.98+s*.45],a.p,body),v:madv([0,2.4,0],body.f,-1.1),age:0,life:.45,r:.14,kind:'smoke',seed:clock*13+s});
+   for(const s of [-1,1])motes.push({p:modelPoint([s*1.52,2.62,-3],a.p,body),v:madv([0,2.4,0],body.f,-1.1),age:0,life:.45,r:.14,kind:'smoke',seed:clock*13+s});
  }
  if(SK()==='mlrs')stepSalvo();
  cameraStep(dt);stepCombat(dt,previous);raidStep(dt,previous);stepEffects(dt,groundY);updateStores();updateAudio();
