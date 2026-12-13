@@ -9351,7 +9351,119 @@ function buildSecretKits(){
   }
   KITS.jet.talon={hull:m.finish(),engines:[[0,.25,-10.58]],tip:[6.9,0,-4.6],rails:[[-4.6,-.45,-2.6],[4.6,-.45,-2.6],[-3,-.4,-.9],[3,-.4,-.9]]};}
 }
-function initKits(){buildTankKits();buildHeliKits();buildBoatKits();buildJetKits();buildSecretKits();}
+// AT-9. All four legs share the same rigid meshes. Local Z runs from joint to joint.
+function buildTitan(){
+ const hull=new Mesh(),thigh=new Mesh(),shin=new Mesh(),shoe=new Mesh(),joint=new Mesh(),ram=new Mesh();
+ const deck=new Mesh(),gun=new Mesh(),plate=['d5c6a9','a69780','807262'],iron=['69645e','494544','302e33'],edge=['b6a384','816f5d','574d45'];
+ hull.loft([[-3.72,0,.03,1.58,.59],[-2.65,0,0,2.38,.95],[1.68,0,0,2.43,.97],[3.32,0,.04,1.66,.68]],['897969','ac9f87','c2b397'],8,Math.PI/8);
+ block(hull,[0,-.62,0],[1.48,.42,2.64],iron);
+ block(hull,[0,-.46,3.17],[1.3,.24,.14],edge);
+ deck.loft([[-2.08,0,.33,1.16,.41],[-.8,0,.34,1.85,.62],[1.64,0,.33,1.7,.58],[2.98,0,.1,.84,.38]],['887969','b9aa90','a3947d'],8,Math.PI/8);
+ block(deck,[0,.92,-.42],[.79,.11,.73],iron);
+ block(deck,[0,1.05,-.42],[.69,.06,.65],plate);
+ block(deck,[0,1.16,.02],[.36,.1,.22],iron);
+ block(deck,[0,1.16,.25],[.26,.05,.02],['8ac2ba','5c8986','406767']);
+ for(const s of [-1,1]){
+   const x=s*2.15;
+   prism(hull,[[-2.65,.18],[-1.42,.97],[1.32,.97],[2.5,.22],[1.15,-.82],[-1.5,-.82]],Math.min(x,x*1.14),Math.max(x,x*1.14),'968570',plate);
+   block(hull,[x*1.15,.06,.27],[.05,.64,1],plate);
+   for(const z of [-2.08,2.08]){
+     block(hull,[x,0,z],[.6,.48,.68],iron);
+     wheelX(hull,x-.68,x+.68,z,0,.46,'857967','393636');
+     wheelX(hull,x-.71,x+.71,z,0,.27,'c6b59b','494340');
+   }
+   for(let j=0;j<6;j++)block(hull,[s*1.77,.92,-1.69+j*.18],[.36,.055,.054],iron);
+   for(let j=0;j<3;j++)block(hull,[s*(.96+j*.19),.04,3.34],[.072,.075,.04],['ffd592','ffbd65','c4834a']);
+   block(hull,[s*1.21,.06,-3.73],[.26,.09,.055],['ffa355','ff643b','ae463c']);
+   // Paired exhausts with an open, soot-black lip.
+   const ex=s*1.18;
+   block(hull,[ex,.81,-3],[.44,.36,.48],iron);
+   block(hull,[ex,1.54,-3],[.19,.54,.19],iron);
+   for(const y of [1.25,2.05])block(hull,[ex,y,-3],[.24,.08,.24],edge);
+   block(hull,[ex,2.14,-3],[.17,.02,.17],['201f24','211f24','29262a']);
+   block(shoe,[s*.34,-.16,0],[.32,.14,.83],iron);
+   block(shoe,[s*.34,.02,0],[.26,.12,.68],plate);
+   block(shin,[s*.39,0,.49],[.09,.18,.4],iron);
+ }
+ thigh.loft([[0,0,0,.57,.53],[.3,0,0,.79,.64],[.83,0,0,.73,.57],[1,0,0,.51,.47]],['6c6056','b4a58c','8d806c'],8,Math.PI/8);
+ block(thigh,[0,.51,.55],[.39,.09,.29],plate);
+ block(shin,[0,0,.5],[.36,.33,.5],edge);
+ block(shin,[0,0,.76],[.46,.39,.14],plate);
+ block(ram,[0,0,.5],[.1,.1,.5],['eee6cb','adb4b5','747d83']);
+ block(ram,[0,0,.24],[.17,.17,.24],iron);
+ wheelX(joint,-.61,.61,0,0,.56,'574d48','403b39');
+ wheelX(joint,-.65,.65,0,0,.39,'c4b499','847764');
+ wheelX(joint,-.67,.67,0,0,.2,'736654','433f3a');
+ block(shoe,[0,.16,0],[.48,.25,.44],edge);
+ gun.loft([[-.44,0,0,.52,.52],[.56,0,0,.49,.49],[1,0,0,.28,.28],[2.1,0,0,.25,.25],[2.28,0,0,.19,.19],[5.05,0,0,.16,.16],[5.14,0,0,.24,.24],[5.94,0,0,.24,.24]],['71665b','bcae93','988977','645c52','817464','544942','958774'],10);
+ gun.loft([[5.94,0,0,.16,.16],[5.96,0,0,.16,.16]],'282529');
+ for(let i=0;i<3;i++)block(gun,[0,0,5.28+i*.23],[.245,.085,.062],iron);
+ KITS.tank.titan={hull:hull.finish(),turret:deck.finish(),barrel:gun.finish(),trun:[0,.16,2.71],bore:5.96,mount:[0,.66,0],walker:true,
+   thigh:thigh.finish(),shin:shin.finish(),shoe:shoe.finish(),joint:joint.finish(),ram:ram.finish()};
+}
+const titanStance=()=>VEH().id==='titan'&&aircraft.braced&&aircraft.kneel===1;
+const titanFeet=[[-1,1],[1,-1],[1,1],[-1,-1]];
+// Hold the planted diagonal in world space. Predict the next footholds from travel and yaw.
+function walkTitan(a,dt,floor){
+ const B=basis(a.yaw,0,0),pace=Math.abs(a.speed)+4*Math.abs(a.turn);
+ const home=(i,t)=>{
+   const [s,z]=titanFeet[i],frame=basis(a.yaw+a.turn*t,0,0);
+   const p=modelPoint([s*(3.36+.5*a.kneel),0,z*4.52],madv(a.p,B.f,a.speed*t),frame);
+   p[1]=clamp(floor(p[0],p[2])+.3,a.p[1]-4.05,a.p[1]-.52);return p;
+ };
+ const g=a.gait||(a.gait={feet:titanFeet.map((_,i)=>home(i,0)),pair:0,time:0,duration:0});
+ if(!g.duration){
+   const drift=i=>length(sub(home(i,0),g.feet[i]));
+   if(pace<.35&&drift(g.pair)<.23&&drift(g.pair+1)<.23){
+     g.pair=2-g.pair;if(drift(g.pair)<.23&&drift(g.pair+1)<.23)return 0;
+   }
+   g.duration=clamp(2.55/Math.max(1,pace),.13,.34);g.time=0;
+   g.from=g.feet.slice();g.to=[home(g.pair,g.duration*1.5),home(g.pair+1,g.duration*1.5)];
+ }
+ g.time+=dt;const t=sat(g.time/g.duration),arc=Math.sin(Math.PI*t);
+ for(let j=0;j<2;j++){
+   const i=g.pair+j,q=lerpV(g.from[i],g.to[j],smooth(0,1,t));
+   const limp=a===aircraft&&playerMods.tracks<.9&&i===playerMods.badLeg;
+   q[1]+=arc*(limp?.18:.72)*(1-.55*a.kneel);g.feet[i]=q;
+ }
+ if(t===1){
+   const p=g.feet[g.pair];g.duration=0;g.pair=2-g.pair;
+   if(a===aircraft&&engaged&&pace>.35){
+     mechanism('spring',p);mechanism('plate',p);
+     if(!reliefMotion.matches)kick(.095,.13,.2);
+     if(motes.length<640)for(const q of g.to)if(q[1]>.35)dustCloud(q,2,.6);
+   }
+ }
+ return arc*sat(pace/3);
+}
+function titanParts(actor,p,B,K,still){
+ const parts=[[K.hull,p,B]],mine=actor===aircraft,flat=!actor||MAP==='garage',far=!flat&&length(sub(p,cam.p))>95;
+ const standing=basis(Math.atan2(B.f[0],B.f[2]),0,0);
+ function link(mesh,a,b){
+   const f=sub(b,a),r=unit(cross(B.f,f)),u=unit(cross(f,r));parts.push([mesh,a,{r,u,f}]);
+ }
+ for(let i=0;i<4;i++){
+   const [s,z]=titanFeet[i],hip=modelPoint([s*2.15,0,z*2.08],p,B);
+   let foot=!flat&&!still&&(mine?actor.gait:actor.titanWalk?.gait)?.feet[i];
+   if(!foot){
+     const phase=clock*10+(i<2?0:Math.PI),move=flat||still||far?0:sat(length(actor.to?.v||[0,0,0])/4);
+     foot=modelPoint([s*(3.36+.5*(actor?.kneel||0)),-2.15,z*4.52+move*Math.cos(phase)],p,standing);
+     if(!flat)foot[1]=clamp(floorAt(foot[0],foot[2])+.3,p[1]-4,p[1]-.6)+move*Math.max(0,Math.sin(phase))*.65;
+   }
+   // Analytic two-link IK. Project an outward pole onto the plane normal to the hip-to-foot axis.
+   const delta=sub(foot,hip),d=Math.max(.001,length(delta)),axis=unit(delta);
+   const pole=add(mul(B.r,s),mul(B.f,z*.48)),bend=unit(madv(pole,axis,-dot(pole,axis)));
+   const upper=2.05,lower=2.34,along=clamp((d*d+upper*upper-lower*lower)/(2*d),-upper,upper);
+   const knee=madv(madv(hip,axis,along),bend,Math.sqrt(Math.max(0,upper*upper-along*along)));
+   link(K.thigh,hip,knee);link(K.shin,knee,foot);parts.push([K.shoe,foot,standing]);
+   if(!far){
+     parts.push([K.joint,knee,standing]);
+     link(K.ram,madv(hip,B.u,-.39),madv(lerpV(knee,foot,.54),B.f,z*.32));
+   }
+ }
+ return parts;
+}
+function initKits(){buildTankKits();buildTitan();buildHeliKits();buildBoatKits();buildJetKits();buildSecretKits();}
 // A kit dressed for a side: 0 our colours (with the model's tint), 1 hostile slate, 2 a scorched wreck.
 const kitCache={};
 function kitOf(cls,v,look=0){
@@ -9471,6 +9583,7 @@ function suspension(o,p,B,K,dt){
  return h;
 }
 function rollParts(unit,p,B,K,still){
+ if(K.walker)return titanParts(unit,p,B,K,still);
  if(!K.body)return [[K.hull,p,B]];
  const yaw=Math.atan2(B.f[0],B.f[2]),o=unit.wheelRoll||(unit.wheelRoll={d:0,p:p.slice(),yaw,st:0,t:clock});
  const h=!still&&!(unit===aircraft&&agartha.drop?.deck)&&engaged&&MAP!=='garage'&&(unit===aircraft||length(sub(cam.p,p))<86)?suspension(o,p,B,K,o.travel?clamp(clock-o.t,0,.1):.1):null;
@@ -9515,6 +9628,7 @@ function armorFrames(p,B,yaw,turret,elev,mount=[0,.55,-.4],trun=[0,.55,2.38]){
 function tankFrames(){
  const a=aircraft;body=basis(a.yaw,a.pitch,a.bank);
  const K=KITS[playerClass()][VEH().id],F=armorFrames(a.p,body,a.yaw,a.turret,a.elev,K.mount,K.trun);turretB=F.tB;turretPivot=F.tP;gunB=F.gB;gunPivot=F.gP;
+ if(K.walker)gunB=basis(a.yaw,a.pitch+a.elev,a.bank);
  a.aimYaw=Math.atan2(gunB.f[0],gunB.f[2]);a.aimPitch=Math.asin(clamp(gunB.f[1],-1,1));
 }
 
@@ -11686,8 +11800,8 @@ function drawEnemies(){
      const cls=kindClass[e.kind],K=wornKit(cls,e.variant||VARIANTS[cls][1],!e.hp?2:e.skin?e.skin:e.team===0?0:1,depth<700?e.mods:null),B=rocked(e);let parts;
      if(e.kind==='heli')parts=heliParts(e.p,B,e.rotor||0,K,e);
      else if(e.kind==='jet')parts=[[K.hull,e.p,B]];
-     else{const F=armorFrames(e.p,B,e.yaw,e.turret,e.hp?e.elev||0:-.08,K.mount,K.trun);
-       parts=[...(depth<200?rollParts(e,e.p,B,K,!e.hp):[[K.hull,e.p,B]]),[K.turret,F.tP,F.tB]];if(e.hp)parts.push([K.barrel,F.gP,K.levels&&K.levels.gun===2?rotR(F.gB,-.24):F.gB]);}
+     else{const F=armorFrames(e.p,B,e.yaw,K.walker?e.yaw:e.turret,e.hp?e.elev||0:-.08,K.mount,K.trun);
+       parts=[...(depth<200||K.walker?rollParts(e,e.p,B,K,!e.hp):[[K.hull,e.p,B]]),[K.turret,F.tP,F.tB]];if(e.hp)parts.push([K.barrel,F.gP,K.levels&&K.levels.gun===2?rotR(F.gB,-.24):F.gB]);}
      if(depth<365){if(gl)gl.depthMask(false);for(const offset of [[1,0],[-1,0],[0,1],[0,-1]])for(const p of parts)objectDraw(...p,1,1,offset);if(gl)gl.depthMask(true);}
      for(const p of parts)objectDraw(...p);
      aiShade(e,B,depth);
@@ -13850,7 +13964,8 @@ const VARIANTS={
   // Listed after the secret one so saved picks keep pointing at the same models. auto: the gun keeps firing while the trigger is held.
   {id:'jackal',name:'RC-4 JACKAL',role:'Fast recon car  /  autocannon',auto:true,scale:1,barrel:1,size:.9,mass:.5,speed:1.6,armor:1.45,fire:.3,reload:1.3,tint:[1,1,1],stats:[1,.3,.6]},
   // flak: no cannon; both triggers fire the twin 35 mm guns, which run cool for longer and barely scratch armour.
-  {id:'falke',name:'FK-35 FALKE',role:'Anti-aircraft  /  twin 35 mm',flak:true,auto:true,scale:1,barrel:1,size:1,mass:1,speed:.95,armor:.95,fire:.3,reload:1,tint:[1,1,1],stats:[.6,.55,.7]}],
+  {id:'falke',name:'FK-35 FALKE',role:'Anti-aircraft  /  twin 35 mm',flak:true,auto:true,scale:1,barrel:1,size:1,mass:1,speed:.95,armor:.95,fire:.3,reload:1,tint:[1,1,1],stats:[.6,.55,.7]},
+  {id:'titan',name:'AT-9 TITAN',role:'Quadruped / crouch for +50% damage',scale:1,barrel:1,size:1.18,mass:1.8,speed:.65,armor:.75,fire:1.25,reload:6,tint:[1,1,1],stats:[.36,.81,.82]}],
  heli:[
   {id:'kestrel',name:'AH-3 KESTREL',role:'Bubble scout',scale:1,barrel:1,size:.8,mass:.6,speed:1.3,armor:1.35,fire:.75,reload:3.2,tint:[1,1,1],stats:[.95,.35,.5]},
   {id:'hornet',name:'AH-6 HORNET',role:'Attack helicopter',scale:1,barrel:1,size:1,mass:1,speed:1,armor:1,fire:1,reload:4.2,tint:[1,1,1],stats:[.7,.6,.7]},
@@ -13953,6 +14068,10 @@ function playerHit(point,damage,attacker){
  const burning=playerMods.fire,r=moduleHit(playerMods,l,damage/18,VEH().id==='vesper');
  if(r.kill){hurt(999,attacker);return r.text;}
  hurt(damage,attacker);
+ if(r.id==='tracks'&&VEH().id==='titan'){
+   playerMods.badLeg=titanFeet.findIndex(([s,z])=>s*l[0]>=0&&z*l[2]>=0);
+   return playerMods.tracks?'LEG DAMAGED':'LEGS DISABLED';
+ }
  if(r.id==='tracks'&&TANK&&!BOAT){aircraft.speed*=.25;playerMods.haltEnd=clock+2.5;}
  if(!burning&&playerMods.fire){playerMods.fireSource=attacker;say('fireOn',null,.3,true);return 'ENGINE ON FIRE  X EXTINGUISH';}
  if(r.id==='tracks'&&playerMods.tracks>=.5)return r.text+'  /  HALTED';
@@ -14104,7 +14223,7 @@ function simulateWreck(dt){
 function redeploy(){
  const a=aircraft,bx=a.p[0]-Math.sin(a.turret)*260,bz=a.p[2]-Math.cos(a.turret)*260,high=a.p[1];
  if(battle.on){spawnVehicle();const [x,z]=battle.base[0];if(JET){const [jx,jz]=jetStart(0);a.p=[jx,Math.max(415,floorAt(jx,jz)+280),jz];a.yaw=a.turret=a.aimYaw=battle.dir;body=gunB=turretB=basis(a.yaw,a.pitch,a.bank);chaseYaw=a.yaw;}else if(HELI){const [hx,hz]=heliHome(0);a.p=[hx,floorAt(hx,hz)+(MAP==='city'?70:38),hz];if(agRebel(0)){const S=AG_SHIPS[0];a.p=[S[0]+110,S[1]-70,S[2]+60];}a.yaw=a.turret=battle.dir;}else if(BOAT)a.p=[x,.1,z];else if(!(TANK&&(landingPlayer()||hangarPlayer()||agDropPlayer()))){const s=battle.assault&&(battle.assault.def===0?agAssaultSite(4):battle.assault.stage>1&&agAsForward(4))||armorSite(x,z);if(s)a.p=s;}if(TANK)tankFrames();return;}
- Object.assign(a,{struts:null,wheelRoll:null,driveTone:null,lag:null,cobra:null,poweredVelocity:null,rearView:false,cameraRear:0,pitch:0,bank:0,speed:JET?83:0,boost:0,roll:0,spin:-1,turn:0,vs:0,climb:0,recoil:0,orbit:null,cloak:false,salvo:0});
+ Object.assign(a,{gait:null,lookYaw:undefined,kneel:0,braced:false,struts:null,wheelRoll:null,driveTone:null,lag:null,cobra:null,poweredVelocity:null,rearView:false,cameraRear:0,pitch:0,bank:0,speed:JET?83:0,boost:0,roll:0,spin:-1,turn:0,vs:0,climb:0,recoil:0,orbit:null,cloak:false,salvo:0});
  if(JET){a.p=[bx,Math.max(floorAt(bx,bz)+280,Math.min(high+160,700)),bz];body=gunB=turretB=basis(a.yaw,0,0);}
  else if(HELI){if(VEH().id==='vesper')Object.assign(a,{fold:0,beat:1,sweep:false,strafe:0});a.p=[bx,floorAt(bx,bz)+45,bz];body=basis(a.yaw,0,0);}
  else if(BOAT){const w=waterSite(bx,bz);if(w)a.p=[w[0],.1,w[1]];else spawnVehicle();}
@@ -14534,10 +14653,19 @@ let NET_HAND=0;
 function netPose(e,time){
  const dt=e.nt==null?0:clamp(time-e.nt,0,.1);e.nt=time;const T=e.to;if(!T)return;
  if(!NET_HAND){const b=basis(0,0,0);NET_HAND=dot(nX(b.u,b.f),b.r)>0?1:-1;}
- const k=e.snap?1:1-Math.exp(-dt*11);e.snap=false;
+ const k=e.snap?1:1-Math.exp(-dt*11),lastYaw=e.yaw;e.snap=false;
  e.p=lerpV(e.p,madv(T.p,T.v,Math.min(.3,clock-T.at)),k);e.yaw+=angle(T.yaw-e.yaw)*k;e.turret+=angle(T.turret-e.turret)*k;e.elev=(e.elev||0)+(T.elev-(e.elev||0))*k;
  const f=unit(lerpV(e.B.f,T.f,k)),r=mul(unit(nX(lerpV(e.B.u,T.u,k),f)),NET_HAND);e.B={r,u:mul(nX(f,r),NET_HAND),f};
  if(e.kind==='heli')e.rotor=(e.rotor||0)+dt*27;
+ if(e.variant?.id==='titan'){
+   e.turret=e.yaw;
+   if(k===1||length(sub(e.p,aircraft.p))>95){e.titanWalk=null;return;}
+   if(dt>0){
+     const w=e.titanWalk??={};
+     Object.assign(w,{p:e.p,yaw:e.yaw,speed:dot(T.v,f),turn:angle(e.yaw-lastYaw)/dt,kneel:e.kneel||0});
+     walkTitan(w,dt,floorAt);
+   }
+ }
 }
 // Kill a networked vehicle here the way the game does, without it counting twice.
 function netKill(e){const q=battle.queue.length;net.applying=true;try{damageContact(e,contactPoint(e),999,2);}finally{net.applying=false;}e.hp=0;battle.queue.length=Math.min(q,battle.queue.length);}
@@ -14565,13 +14693,14 @@ function netPlayer(m){
    P.k=m.k;P.v=vid;P.unit=netUnit(m.k,vid,team,'',{pid:id});P.unit.name='P'+id+' '+P.unit.variant.name.split(' ').pop();P.unit.hp=0;
  }
  const e=P.unit,hp=nNum(m.hp,0,100);netAim(e,m.a,0);netShotsIn(P,m);
+ if(vid==='titan')e.kneel=nNum(m.kneel,0,1);
  if(vid==='vesper'&&Array.isArray(m.wing))e.to.wing=[nNum(m.wing[0],0,1),nNum(m.wing[1],0,1)];
  // The player's paint, commander and second vehicle: drawn here as they are in that player's game.
  const sk=String(m.sk||'').slice(0,32),cls=kindClass[e.kind],H=HEROES[String(m.h||'')];e.skin=SKINS[sk]&&sk.endsWith('.'+cls)?sk:null;e.rides=nNum(m.rd,0,NET_MAX);P.hero=H?H.name:'';
  e.name=(H?H.name:'P'+id)+'  /  '+e.variant.name.split(' ').pop();e.tag=H?H.name:'P'+id;
  const tw=nVec(m.tw);
  if(tw&&hp>0){if(!P.twin||!(team?enemies:allies).includes(P.twin)||P.twin.kind!==e.kind||P.twin.variant!==e.variant||P.twin.team!==team){if(P.twin){const l=P.twin.team?enemies:allies,i=l.indexOf(P.twin);if(i>=0)l.splice(i,1);}P.twin=netUnit(m.k,vid,team,e.name,{pid:id,twin:true});}
-   const T=P.twin;T.skin=e.skin;T.name=e.name;T.tag=e.tag;T.rides=e.rides;T.deadAt=0;T.to={...e.to,p:add(e.to.p,tw)};if(!T.hp){T.snap=true;T.fall=null;T.mods=makeMods(cls);}T.hp=Math.max(.05,e.hp||.05);}
+   const T=P.twin;T.skin=e.skin;T.kneel=e.kneel;T.name=e.name;T.tag=e.tag;T.rides=e.rides;T.deadAt=0;T.to={...e.to,p:add(e.to.p,tw)};if(!T.hp){T.snap=true;T.fall=null;T.mods=makeMods(cls);}T.hp=Math.max(.05,e.hp||.05);}
  else if(P.twin){const T=P.twin;if(T.hp){netPose(T,clock);netKill(T);T.deadAt=clock;}if(clock-T.deadAt>6){const l=T.team?enemies:allies,i=l.indexOf(T);if(i>=0)l.splice(i,1);P.twin=null;}}
  // A flamethrower in use: the same flames as in the firing player's game, from the gun's muzzle.
  if(m.fl&&hp>0&&length(sub(e.p,cam.p))<900){const f=basis(e.turret||e.yaw,e.elev||0,0).f,mz=madv(contactPoint(e),f,e.radius*.9);
@@ -14656,7 +14785,7 @@ function netStep(){
    for(const s of raid.shots){if(s.nsent)continue;s.nsent=1;if(nb.length<14)nb.push([...s.p.map(nR1),...s.dir.map(nR3)]);}
    for(const s of shots){if(s.dead)continue;if(!s.nid)s.nid=++net.mid;if(nm.length<16)nm.push([s.nid,(s.shell?1:0)|(s.rocket?2:0)|(s.bomb?4:0),Math.round(s.v||0),...s.p.map(nR1),...s.dir.map(nR3)]);}
    const tw=twinOn()&&raid.hp>0?twinShift().map(nR1):0,fl=ARM()==='flame'&&raid.hp&&(clock<aircraft.flameUntil||heldKeys.has('Cannon')||armHeld)?1:0;
-   netSend({t:'st',b:nb,m:nm,wear:packWear(playerMods),wing:VEH().id==='vesper'?[nR3(a.fold),nR3(a.beat)]:undefined,id:net.id,side:SIDE,sk:skinLook()||'',h:heroId,tw,fl,rd:ride.pid||0,k:BOAT?'gunboat':TANK?'armor':HELI?'heli':'jet',v:VEH().id,hp:raid.hp&&clock>=raid.respawn?raid.hp:0,
+   netSend({t:'st',b:nb,m:nm,wear:packWear(playerMods),kneel:VEH().id==='titan'?nR3(a.kneel):undefined,wing:VEH().id==='vesper'?[nR3(a.fold),nR3(a.beat)]:undefined,id:net.id,side:SIDE,sk:skinLook()||'',h:heroId,tw,fl,rd:ride.pid||0,k:BOAT?'gunboat':TANK?'armor':HELI?'heli':'jet',v:VEH().id,hp:raid.hp&&clock>=raid.respawn?raid.hp:0,
      a:[...a.p.map(nR1),...body.f.map(nR3),...body.u.map(nR3),nR3(a.yaw),nR3(TANK||BOAT?a.turret:a.yaw),nR3(TANK?a.elev||0:0)]});}
  if(net.host&&now>=net.snapAt){net.snapAt=now+100;netSnapOut();}
 }
@@ -15455,7 +15584,7 @@ function gunShot(){
  // The flak guns lay themselves ahead of an aircraft near the sight, where it will be when the rounds get there; on the ground they shoot where they point.
  const k=SK(),hg=ARM()==='heavygun',p=muzzle(),target=flak?flakTarget():TANK||k==='gunship'?null:combat.lock&&combat.lock.hp?combat.lock:null,aim=target?unit(sub(flak?flakLead(target,p):contactPoint(target),p)):gunB.f;
  if(k==='stealth')aircraft.revealUntil=clock+1.6;
- raid.shots.push({p,dir:unit(lerpV(gunB.f,aim,.95)),life:1.65,dmg:k==='gunship'?.34:hg?.95:flak?.28:0,flak});raid.heat=Math.min(1,raid.heat+(hg?.13:flak?.008:.066)*HERO().heat);
+ raid.shots.push({p,dir:unit(lerpV(gunB.f,aim,.95)),life:1.65,dmg:k==='gunship'?.34:hg?.95:flak?.28:titanStance()?.24:0,flak});raid.heat=Math.min(1,raid.heat+(hg?.13:flak?.008:.066)*HERO().heat);
  raid.gunFlash=clock;raid.next=clock+(hg?.42:flak?.03:.095);if(raid.heat>.99){raid.cool=clock+3;notifyCombat('GUN OVERHEATED');}
  playGunBurst();
 }
@@ -15936,7 +16065,9 @@ function simulateTank(dt){
  if(boosting&&!burnWas)qaStats.boosts++;burnWas=boosting;
  a.boost=approach(a.boost,boosting?1:0,boosting?3.3:2.9,dt);
  // A hit on the running gear halts the tank; a thrown track keeps it there until repaired.
- const mobile=raid.hp>0&&!repairEnd&&playerMods.tracks>=.5&&clock>=(playerMods.haltEnd||0);
+ const walker=VEH().id==='titan';
+ if(walker)a.kneel=clamp(a.kneel+(a.braced?1:-1)*dt*1.6,0,1);
+ const mobile=raid.hp>0&&!repairEnd&&(walker?playerMods.tracks>0:playerMods.tracks>=.5)&&clock>=(playerMods.haltEnd||0);
  const drive=mobile?Number(held('Forward'))-Number(held('Reverse')):0,steerHull=mobile?Number(held('Right'))-Number(held('Left')):0;
  // Hull: tank steering pivots in place, reverse is slow, turbo adds top speed.
  const f2=[Math.sin(a.yaw),Math.cos(a.yaw)],r2=[Math.cos(a.yaw),-Math.sin(a.yaw)];
@@ -15946,11 +16077,21 @@ function simulateTank(dt){
  const grade=(hF-hB)/8.6*Math.sign(a.speed||drive||1);
  let target=(drive>0?17+13*a.boost*modF(playerMods,'engine',.5,0):drive<0?-7:0)*VEH().speed*HERO().speed*modF(playerMods,'engine',.6,.15);
  target*=clamp(1-Math.max(0,grade)*1.35,.28,1);
+ if(walker)target*=(1-.77*a.kneel)*(.42+.58*playerMods.tracks);
  const inertia=Math.sqrt(VEH().mass);
  a.speed=approach(a.speed,target,(drive?(Math.sign(drive)!==Math.sign(a.speed)&&Math.abs(a.speed)>1?2.6:1.15):2.1)/inertia,dt);
  const pull=playerMods.tracks<.5&&playerMods.tracks>0?.3*sat(Math.abs(a.speed)/7)*Math.sign(a.speed):0;
- a.turn=approach(a.turn,steerHull*(1.05-.42*sat(Math.abs(a.speed)/30))*(a.speed< -.5?-1:1)+pull,6/inertia,dt);
- a.yaw=angle(a.yaw+a.turn*dt);
+ if(walker){
+   // The mouse sets a heading. Manual steering takes priority and releases at the new heading.
+   const traverse=Number(held('TurretRight'))-Number(held('TurretLeft'));
+   const manual=steerHull||traverse,rate=1.14-.35*a.kneel;
+   let goal=a.lookYaw??a.yaw;
+   if(view===0)goal=Math.hypot(steering.x,steering.y)>.06?Math.atan2(steering.x*size.w/size.h,-steering.y):a.yaw;
+   const turn=manual?manual*rate:clamp(angle(goal-a.yaw)*3,-rate,rate);
+   a.turn=mobile?approach(a.turn,turn+pull,9,dt):0;
+   if(manual||!mobile){a.lookYaw=angle(a.yaw+a.turn*dt);a.lookPitch??=a.aimPitch||0;}
+ }else a.turn=approach(a.turn,steerHull*(1.05-.42*sat(Math.abs(a.speed)/30))*(a.speed< -.5?-1:1)+pull,6/inertia,dt);
+ a.yaw=angle(a.yaw+a.turn*dt);if(walker)a.turret=a.yaw;
  // Move, unless the next step is deep water, a cliff or an outpost wall.
  const nx=a.p[0]+Math.sin(a.yaw)*a.speed*dt,nz=a.p[2]+Math.cos(a.yaw)*a.speed*dt;
  const probe=Math.sign(a.speed)*4.6,px=nx+Math.sin(a.yaw)*probe,pz=nz+Math.cos(a.yaw)*probe;
@@ -15976,17 +16117,25 @@ function simulateTank(dt){
  a.guard=blocked;
  // Settle the hull onto four terrain samples.
  const rest=(hF+hB+hL+hR)/4+1.55,under=hAt(a.p[0],a.p[2]);
- chassis(a,dt,rest,under,Math.atan2(hF-hB,8.6),Math.atan2(hL-hR,4.6));
+ if(walker){
+   const lift=walkTitan(a,dt,hAt),limp=(1-playerMods.tracks)*(playerMods.tracksSide||1);
+   chassis(a,dt,rest+.9-1.04*smooth(0,1,a.kneel)+lift*.12,under,
+     .48*Math.atan2(hF-hB,8.6),.48*Math.atan2(hL-hR,4.6)+limp*(.05+.08*lift));
+ }else chassis(a,dt,rest,under,Math.atan2(hF-hB,8.6),Math.atan2(hL-hR,4.6));
  const groundY=under;
  a.agl=a.p[1]-Math.max(0,groundY);a.vs=approach(a.vs,(a.p[1]-wasY)/dt,3.2,dt);
  a.slip=approach(a.slip,clamp(a.turn*Math.abs(a.speed)*.02,-.44,.44),2.9,dt);
  a.g=approach(a.g,1+Math.abs(a.turn*a.speed)/9.81,3,dt);
  for(let i=0;i<2;i++)a.rpm[i]=approach(a.rpm[i],34+Math.abs(a.speed)*1.7+22*a.boost+8*Math.abs(drive)+.82*Math.sin(clock*(1.6+i*.2)+i),2.4,dt);
- aimTurret(dt);if(SK()==='mlrs')stepSalvo();
+ aimTurret(dt);
+ if(walker&&engaged&&raid.hp&&motes.length<600&&clock%(drive?.14:.29)<dt){
+   for(const s of [-1,1])motes.push({p:modelPoint([s*1.18,2.19,-3],a.p,body),v:madv([0,2.4,0],body.f,-1.1),age:0,life:.67,r:.22,kind:'smoke',seed:clock*13+s});
+ }
+ if(SK()==='mlrs')stepSalvo();
  cameraStep(dt);stepCombat(dt,previous);raidStep(dt,previous);stepEffects(dt,groundY);updateStores();updateAudio();
 }
 // Turret drive per ground vehicle: traverse and elevation speeds (rad/s) and gun limits (rad). Heavier turrets turn slower.
-const GUN_DRIVES={lynx:{trav:.79,elev:.52,lo:-.16,hi:.42},warden:{trav:.52,elev:.35,lo:-.16,hi:.42},bastion:{trav:.31,elev:.21,lo:-.1,hi:.35},
+const GUN_DRIVES={titan:{trav:0,elev:.75,lo:-.32,hi:1.05},lynx:{trav:.79,elev:.52,lo:-.16,hi:.42},warden:{trav:.52,elev:.35,lo:-.16,hi:.42},bastion:{trav:.31,elev:.21,lo:-.1,hi:.35},
  hydra:{trav:.44,elev:.26,lo:.02,hi:.64},jackal:{trav:1.05,elev:.7,lo:-.17,hi:.61},falke:{trav:.96,elev:.87,lo:-.1,hi:1.57}};
 function gunDrive(){return GUN_DRIVES[VEH().id]||GUN_DRIVES.warden;}
 // With the pointer locked the mouse turns the look line directly, as in a tank sim; the browser frees it on Esc.
@@ -16000,21 +16149,23 @@ function aimTurret(dt){
  const a=aircraft,tf=modF(playerMods,'turret',.55,.25),traverse=(Number(heldKeys.has('TurretRight'))-Number(heldKeys.has('TurretLeft')))*tf;
  const response=v=>Math.sign(v)*Math.pow(Math.max(0,Math.abs(v)-.06)/.94,1.4);
  // The rocket pack cannot dip below its cab, but it can be laid far higher than a gun.
- const mlrs=SK()==='mlrs',flak=VEH().flak,lo=mlrs?.02:-.09,hi=mlrs?.64:flak?1.57:.42;
+ const walker=VEH().id==='titan',mlrs=SK()==='mlrs',flak=VEH().flak,lo=mlrs?.02:-.09,hi=mlrs?.64:flak?1.57:.42;
  if(view===0){
    const xx=steering.x,yy=-steering.y,magnitude=Math.hypot(xx,yy);
-   if(magnitude>.06){const goal=Math.atan2(xx*size.w/size.h,yy),delta=angle(goal-a.turret);a.turret=angle(a.turret+clamp(delta*4,-1.6,1.6)*tf*dt);}
-   a.turret=angle(a.turret+traverse*1.1*dt);a.elev=approach(a.elev,.05,3,dt);a.lookYaw=a.turret;a.lookPitch=a.aimPitch;
+   if(!walker&&magnitude>.06){const goal=Math.atan2(xx*size.w/size.h,yy),delta=angle(goal-a.turret);a.turret=angle(a.turret+clamp(delta*4,-1.6,1.6)*tf*dt);}
+   if(!walker){a.turret=angle(a.turret+traverse*1.1*dt);a.elev=approach(a.elev,.05,3,dt);}
+   a.lookYaw=a.turret;a.lookPitch=a.aimPitch;
  }else{
    // The mouse lays a look line (the camera follows it); turret and gun chase it at this vehicle's own drive speeds and stop at its limits.
    const D=gunDrive(),k=view===2&&sightZoom?.32:1;
    if(a.lookYaw===undefined){a.lookYaw=a.turret;a.lookPitch=a.aimPitch||0;}
    if(!aimLocked()){
      if(view===2){a.lookYaw=angle(a.lookYaw+response(steering.x)*.95*k*dt);a.lookPitch-=response(steering.y)*.32*k*dt;}
-     else{a.lookYaw=angle(a.lookYaw+response(steering.x)*1.55*dt);a.lookPitch=approach(a.lookPitch,.05-steering.y*(flak?1.6:.36),4,dt);}
+     else{a.lookYaw=angle(a.lookYaw+response(steering.x)*1.55*dt);a.lookPitch=approach(a.lookPitch,.05-steering.y*(flak?1.6:walker?1:.36),4,dt);}
    }
-   a.lookYaw=angle(a.lookYaw+traverse*1.1*dt);a.lookPitch=clamp(a.lookPitch,-.5,1.55);
-   const turn=angle(a.lookYaw-a.turret),step=D.trav*tf*dt;a.turret=angle(a.turret+clamp(turn,-step,step));
+   if(!walker)a.lookYaw=angle(a.lookYaw+traverse*1.1*dt);
+   a.lookPitch=clamp(a.lookPitch,-.5,1.55);
+   if(!walker){const turn=angle(a.lookYaw-a.turret),step=D.trav*tf*dt;a.turret=angle(a.turret+clamp(turn,-step,step));}
    const want=clamp(a.elev+a.lookPitch-(a.aimPitch||0),D.lo,D.hi),es=D.elev*tf*dt;a.elev=clamp(a.elev+clamp(want-a.elev,-es,es),D.lo,D.hi);
  }
  a.recoil=approach(a.recoil,0,5,dt);
@@ -16022,7 +16173,7 @@ function aimTurret(dt){
  // Where would a shell land? A short ballistic march feeds the reticle.
  if(view!==2||!a.aimPoint||clock%.1<dt){
    // Flown the way the round itself flies: constant speed, the nose dropping under gravity.
-   const h=mlrs?.06:.03,sp=mlrs?190:420;let p=modelPoint([0,0,mlrs?2.7:6.75],gunPivot,gunB),d=gunB.f.slice();a.aimPoint=null;
+   const h=mlrs?.06:.03,sp=mlrs?190:420;let p=modelPoint([0,0,mlrs?2.7:walker?KITS.tank.titan.bore:6.75],gunPivot,gunB),d=gunB.f.slice();a.aimPoint=null;
    for(let i=0,n=mlrs?320:70;i<n;i++){d=unit([d[0]*sp,d[1]*sp-9.8*h,d[2]*sp]);const q=madv(p,d,sp*h),hq=q[1]-floorAt(q[0],q[2]);
      if(hq<0){const hp=p[1]-floorAt(p[0],p[2]);a.aimPoint=lerpV(p,q,sat(hp/Math.max(1e-3,hp-hq)));break;}p=q;}
    if(!a.aimPoint)a.aimPoint=p;a.aimRange=length(sub(a.aimPoint,a.p));
@@ -16154,7 +16305,7 @@ function fireTank(){
  if(rail<0)return;nextRail=(rail+1)%4;reload[rail]=clock+playerReload()*(playerMods.crew<playerMods.crewMax?1.5:1);const auto=VEH().auto;a.nextShot=clock+(auto?playerReload()/4:.85);
  const p=cannonMuzzle(),target=null;
  const scatter=playerMods.gun<.5?.035:0,aimed=scatter?unit(add(gunB.f,[(random()-.5)*scatter,(random()-.5)*scatter,(random()-.5)*scatter])):gunB.f.slice();
- shots.push({p,dir:aimed,target,v:420,age:0,trail:[],sample:0,seed:random()*30,shell:true,dmg:VEH().fire*HERO().fire});
+ shots.push({p,dir:aimed,target,v:420,age:0,trail:[],sample:0,seed:random()*30,shell:true,dmg:VEH().fire*HERO().fire*(titanStance()?1.5:1)});
  a.recoil=auto?.35:1;a.speed-=(auto?.15:1.2)*Math.sign(Math.cos(a.turret-a.yaw));shakeStart=clock;shakeForce=auto?.2:.75;
  for(let i=0;i<(auto?2:9);i++){const s=madv(p,gunB.f,1+i*.6);motes.push({p:madv(s,gunB.r,(random()-.5)*2),v:add(mul(gunB.f,6+random()*8),[(random()-.5)*6,2+random()*4,(random()-.5)*6]),age:0,life:1.6+random(),r:1.4+random()*1.2,kind:'smoke',seed:random()*6});}
  raid.gunFlash=clock;burstCombat(madv(p,gunB.f,1.2),auto?1.8:3.4);qaStats.fired++;updateStores();playShot(auto?.3:.55);say('fire');
@@ -16329,6 +16480,10 @@ function special(){
  if(VEH().id==='vesper'){
    if(!heldKeys.has('Forward')){notifyCombat('THRUST FORWARD TO SWEEP WINGS');return;}
    aircraft.sweep=!aircraft.sweep;return;
+ }
+ if(VEH().id==='titan'){
+   aircraft.braced=!aircraft.braced;mechanism('flex',aircraft.p);
+   notifyCombat(aircraft.braced?'CROUCHING':'STANDING UP');return;
  }
  const k=SK();
  if(k==='mlrs')fireNuke();else if(k==='stealth')toggleCloak();else if(k==='carrier')launchWing();else if(k==='talon')recoverWing();else if(k==='gunship')seatCamera();
@@ -16680,6 +16835,10 @@ function drawWingProps(){
 // One line of status for the secret weapon, under the sector box.
 function specialHud(g,x,y){
  const k=SK(),a=aircraft,c=carrier;
+ if(VEH().id==='titan'){
+   const label=titanStance()?'LOW  +50% DMG':a.braced?'CROUCHING':a.kneel?'RISING':keyName(bindings.Special).toUpperCase()+'  CROUCH';
+   rect(g,x,y,80,12,'#252734');txt(g,label,x+5,y+3,'#ffcc81');rect(g,x,y+10,80*a.kneel,2,'#ffad52');return;
+ }
  if(VEH().id==='vesper'){
    const label=a.fold>.5?'SWEPT':a.speed<-1?'BACK':Math.abs(a.strafe)>1?'SLIDE':a.speed<1?'HOVER':a.beat<.28?'GLIDE':'FLAP';
    rect(g,x,y,66,12,'#252734');txt(g,label,x+4,y+3,'#ffe9b8');
@@ -16774,7 +16933,7 @@ function stepEffects(dt,below){
      if(random()<sat(Math.abs(a.speed)/20)){const s=random()<.5?-1:1,q=modelPoint([s*3*K.cam,0,K.bow-5],a.p,body);motes.push({p:[q[0],.8,q[2]],v:add(mul(body.r,s*(3+random()*5)),[0,4+random()*6,0]),age:0,life:.7+random()*.5,kind:'spray',r:.8+random(),seed:random()*6});}}
    if(random()<.25+.5*a.boost)motes.push({p:modelPoint(K.funnel,a.p,body),v:[(random()-.5),3+random()*2,0],age:0,life:1.6+random(),r:.8+.8*a.boost,kind:'smoke',seed:random()*6});
  }
- if(TANK&&!BOAT&&clock>=nextTrail){nextTrail=clock+.07;
+ if(TANK&&!BOAT&&VEH().id!=='titan'&&clock>=nextTrail){nextTrail=clock+.07;
    // Tread marks pressed into the ground behind each track.
    for(let i=0;i<2;i++){const t=tipTrails[i];
      if(moving){const q=modelPoint([i?2.32:-2.32,-1.5,-3.9*Math.sign(a.speed)],a.p,body),dry=ground(q[0],q[2])>.25;
@@ -18705,7 +18864,7 @@ function spatialAudio(){
  // The player's own tracks: a metallic clatter that quickens with the tank.
  if(!S.tread){const n=ac.createBufferSource(),f=ac.createBiquadFilter(),am=ac.createGain(),g=ac.createGain(),lfo=ac.createOscillator(),ld=ac.createGain();n.buffer=sound.noise;n.loop=true;f.type='bandpass';f.frequency.value=950;f.Q.value=2.2;am.gain.value=.5;ld.gain.value=.5;g.gain.value=0;lfo.type='square';lfo.frequency.value=6;
    n.connect(f).connect(am).connect(g).connect(sound.ambience);lfo.connect(ld).connect(am.gain);n.start(0,.3);lfo.start();S.tread={g,lfo};}
- const roll=engaged&&TANK&&!BOAT&&raid.hp?Math.min(1,Math.abs(aircraft.speed)/7):0;S.tread.g.gain.setTargetAtTime((S.own&&S.own.tracked?0:1)*roll*.045*(sndTone(selectedModel('tank')).wheels?.12:sndTone(selectedModel('tank')).body),t,.12);S.tread.lfo.frequency.setTargetAtTime(5+Math.abs(aircraft.speed)*1.3,t,.12);S.stats.tread=+roll.toFixed(2);
+ const roll=engaged&&TANK&&!BOAT&&VEH().id!=='titan'&&raid.hp?Math.min(1,Math.abs(aircraft.speed)/7):0;S.tread.g.gain.setTargetAtTime((S.own&&S.own.tracked?0:1)*roll*.045*(sndTone(selectedModel('tank')).wheels?.12:sndTone(selectedModel('tank')).body),t,.12);S.tread.lfo.frequency.setTargetAtTime(5+Math.abs(aircraft.speed)*1.3,t,.12);S.stats.tread=+roll.toFixed(2);
  if(sound.rumbleG){sound.rumbleG.gain.setTargetAtTime(.085*S.sub,t,.1);sound.jetG.gain.setTargetAtTime(.03*S.sub,t,.1);}
  // The player's turret: its traverse motor whirrs while the turret turns on the hull, faster and louder the quicker it goes.
  if(sound.turret&&!S.turret){const s=ac.createBufferSource(),g=ac.createGain();s.buffer=sound.turret;s.loop=true;s.loopStart=TURRET_LOOP[0];s.loopEnd=TURRET_LOOP[1];g.gain.value=0;s.connect(g).connect(sound.master);s.start(0,TURRET_LOOP[0]);S.turret={s,g,a:0,t:clock,w:0};}
@@ -19289,7 +19448,7 @@ function showKeys(){
  const rows=JET?[['LMB','Roll'],['HOLD','Boost'],[k('Missile')+' / RMB','Missile'],[k('Camera'),'View'],[k('Gun'),'Gun']]
   :HELI?[[['Forward','Left','Reverse','Right'].map(k).join(''),'Fly'],[k('Down')+' '+k('Up'),'Height'],['LMB / '+k('Rockets'),'Rockets'],['RMB / '+k('Gun'),'Gun'],[k('Camera'),'View']]
   :[[['Forward','Left','Reverse','Right'].map(k).join(''),BOAT?'Helm':'Drive'],[k('Boost'),MODE_INFO[MODE].boost],['LMB / '+k('Cannon'),'Fire'],['RMB / '+k('Gun'),'Gun'],[k('Camera'),'View'],[k('Zoom')+' / WHEEL','Zoom']];
- const kind=VEH().kind,extra={mlrs:'Nuke',stealth:'Cloak',carrier:'Launch jet',talon:'Ship / land'}[kind];
+ const kind=VEH().kind,extra=VEH().id==='titan'?'Crouch':{mlrs:'Nuke',stealth:'Cloak',carrier:'Launch jet',talon:'Ship / land'}[kind];
  if(kind==='gunship'){const wasd=['Climb','Left','Dive','Right'].map(k).join('');
    if(piloting())rows.splice(0,rows.length,[wasd+' / MOUSE','Fly'],[k('Boost'),'Boost'],[k('Camera'),'Gunner seat'],[k('Special'),'Camera']);
    else rows.splice(0,rows.length,[wasd,'Move orbit'],['LMB / '+k('Missile'),'105 mm'],['RMB / '+k('Gun'),'25 mm'],[k('Camera'),'Pilot seat'],[k('Special'),'Camera'],[k('Roll')+' / WHEEL','Zoom']);}
@@ -19600,8 +19759,8 @@ const previews=[],previewPad=document.createElement('canvas'),previewInk=documen
 let previewClock=0;
 function previewParts(cls,v,t,look=0){
  if(!KITS[cls]||!KITS[cls][v.id])return null;
- const kit=kitOf(cls,v,look),O=[0,0,0],parts=[[kit.hull,O,IDENT]];
- if(kit.turret){const fr=armorFrames(O,IDENT,0,.5*Math.sin(t*1.1),.05,kit.mount,kit.trun);parts.push([kit.turret,fr.tP,fr.tB],[kit.barrel,fr.gP,fr.gB]);}
+ const kit=kitOf(cls,v,look),O=[0,0,0],parts=kit.walker?titanParts(null,O,IDENT,kit,true):[[kit.hull,O,IDENT]];
+ if(kit.turret){const fr=armorFrames(O,IDENT,0,kit.walker?0:.5*Math.sin(t*1.1),.05,kit.mount,kit.trun);parts.push([kit.turret,fr.tP,fr.tB],[kit.barrel,fr.gP,fr.gB]);}
  if(kit.wings)return vesperParts(O,IDENT,kit,t*4,0,.26);
  if(kit.rotors)for(const r of kit.rotors)parts.push([r.mesh,r.at,r.side?spinSide(IDENT,t*7.15*r.rate):spinUp(IDENT,t*7.15*r.rate)]);
  if(kit.park&&KITS.jet.talon)parts.push([KITS.jet.talon.hull,kit.park,IDENT]);
@@ -19931,7 +20090,7 @@ function garagePave(){
    const seam=x%48===0||z%48===0,line=Math.abs(x)===24&&z>-40&&z<200;tintGround(x,z,line?[196,164,70]:seam?[104,104,102]:(x*7+z*13)%5?[134,133,128]:[126,125,121],r>240?.5:.93);}
 }
 function garagePose(dt){
- const a=aircraft,h=TANK?1.55:BOAT?2.75:HELI?2.3:2.5;a.p=[0,ground(0,0)+h,0];a.yaw=a.turret=a.aimYaw=0;a.speed=0;a.pitch=a.bank=a.turn=0;a.aimPitch=0;a.boost=0;a.agl=h;
+ const a=aircraft,h=VEH().id==='titan'?2.45:TANK?1.55:BOAT?2.75:HELI?2.3:2.5;a.p=[0,ground(0,0)+h,0];a.yaw=a.turret=a.aimYaw=0;a.speed=0;a.pitch=a.bank=a.turn=0;a.aimPitch=0;a.boost=0;a.agl=h;
  // Short strokes on the stand keep the tips clear of the concrete.
  if(HELI&&VEH().id==='vesper'){a.rotor=(a.rotor+dt*4)%TAU;a.beat=.14;a.fold=0;a.strafe=0;}
  if(TANK)tankFrames();else body=gunB=turretB=basis(0,0,0);
@@ -20002,13 +20161,13 @@ function findSpawn(){
  let yaw=a.yaw,low=Infinity;
  for(let i=0;i<16;i++){const th=i*TAU/16,h=ground(best[0]+Math.sin(th)*90,best[1]+Math.cos(th)*90);if(h>4&&h<low){low=h;yaw=th;}}
  if(M.landYaw!==undefined)yaw=M.landYaw;
- a.p=[best[0],ground(...best)+1.55,best[1]];a.yaw=a.turret=yaw;chaseYaw=yaw;tankFrames();
+ a.p=[best[0],ground(...best)+(VEH().id==='titan'?2.45:1.55),best[1]];a.yaw=a.turret=yaw;chaseYaw=yaw;tankFrames();
 }
 // Put the chosen vehicle where it belongs: in the air, on dry land, hovering, or afloat on open water.
 function spawnVehicle(){
  const a=aircraft;
  if(HELI&&VEH().id==='vesper')Object.assign(a,{fold:0,beat:1,sweep:false,strafe:0});
- Object.assign(a,{struts:null,wheelRoll:null,driveTone:null,lag:null,cobra:null,poweredVelocity:null,rearView:false,cameraRear:0,pitch:0,bank:0,speed:0,boost:0,roll:0,spin:-1,turn:0,vs:0,g:1,slip:0,guard:false,elev:.05,recoil:0,nextShot:0,aimPoint:null,aimRange:0,climb:0,rotor:0,blockedAt:-9,orbit:null,seat:'gunner',cloak:false,cloakE:1,ghost:0,salvo:0,revealUntil:0});
+ Object.assign(a,{gait:null,lookYaw:undefined,kneel:0,braced:false,struts:null,wheelRoll:null,driveTone:null,lag:null,cobra:null,poweredVelocity:null,rearView:false,cameraRear:0,pitch:0,bank:0,speed:0,boost:0,roll:0,spin:-1,turn:0,vs:0,g:1,slip:0,guard:false,elev:.05,recoil:0,nextShot:0,aimPoint:null,aimRange:0,climb:0,rotor:0,blockedAt:-9,orbit:null,seat:'gunner',cloak:false,cloakE:1,ghost:0,salvo:0,revealUntil:0});
  const M=MAPS[MAP];
  if(JET){Object.assign(a,{p:[M.air[0],415,M.air[1]],yaw:M.airYaw,pitch:.005,bank:-.18,speed:83,agl:100});a.turret=a.aimYaw=a.yaw;a.aimPitch=a.pitch;body=gunB=turretB=basis(a.yaw,a.pitch,a.bank);}
  else if(BOAT){
