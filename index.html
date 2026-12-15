@@ -9421,6 +9421,23 @@ const titanFeet=[[-1,1],[1,-1],[1,1],[-1,-1]];
 // Hold the planted diagonal in world space. Predict the next footholds from travel and yaw.
 // Transport a tangent direction across the edges of an oriented building or the inside of a hall.
 // Face 1- is the street outside the building footprint, with its own entrance edge.
+// Shared by the chassis, edge anticipation and each predicted foothold.
+const ROOF_TOLERANCE=.65;
+function roofBelow(p,limit,skip=null,level=null){
+ let best=null,top=-Infinity;
+ for(const b of bNear(p[0],p[2])){
+   if(b===skip||b.T.crush||b.fallAt!==null)continue;
+   const h=b.p[1]+bHeight(b);
+   if(h>limit||h<=top||level!==null&&Math.abs(h-level)>ROOF_TOLERANCE)continue;
+   const [x,z]=bLocal(b,p[0],p[2]),C=hitCells(b.T);
+   if(C){
+     const i=Math.floor((x-C.x0)/C.cs),j=Math.floor((z-C.z0)/C.cs);
+     if(i<0||j<0||i>=C.W||j>=C.H||!C.g[j*C.W+i])continue;
+   }else if(Math.abs(x)>b.T.hw||Math.abs(z)>b.T.hd)continue;
+   best=b;top=h;
+ }
+ return best;
+}
 function titanTrace(c,move){
  let {q,f,n,street}=c;
  for(let pass=0;pass<5;pass++){
@@ -9436,6 +9453,15 @@ function titanTrace(c,move){
    }
    q=madv(q,move,t);
    if(!next)break;
+   if(!street&&!c.inside&&n[1]>.99){
+     const end=madv(q,move,1-t),level=q[1];
+     const other=roofBelow(madv(q,next,.95),level+ROOF_TOLERANCE,c.b,level)||
+       roofBelow(madv(q,next,.08),level+ROOF_TOLERANCE,c.b,level);
+     if(other){
+       end[1]=other.p[1]+bHeight(other);
+       return {q:end,f,n,street:null,other};
+     }
+   }
    const out=street?street:next[1]<-.9?[0,1,0]:mul(next,c.inside?-1:1);
    const fold=v=>add(madv(v,next,-dot(v,next)),mul(n,-dot(v,next)*Math.sign(dot(next,out))));
    f=fold(f);move=mul(fold(move),1-t);
@@ -9490,7 +9516,7 @@ function titanNeighbour(c,speed){
  const dir=mul(c.f,Math.sign(speed)),roof=c.q[1];
  let best=null,near=Infinity;
  for(const b of bNear(c.q[0],c.q[2])){
-   if(b===c.b||b.T.crush||b.fallAt!==null||b.p[1]+bHeight(b)<=roof+.1)continue;
+   if(b===c.b||b.T.crush||b.fallAt!==null||b.p[1]+bHeight(b)<=roof+ROOF_TOLERANCE)continue;
    const probe={p:c.q,yaw:Math.atan2(dir[0],dir[2])};
    titanAttach(probe,()=>roof,b);
    const v=probe.climbPath;if(!v)continue;
@@ -9519,7 +9545,11 @@ function climbTitan(a,dt,floor,drive){
  }
  const next=titanNeighbour(c,a.speed);
  if(next){a.climbPath=c=next;a.gait=null;}
- Object.assign(c,titanTrace(c,mul(c.f,a.speed*dt)));
+ const contact=titanTrace(c,mul(c.f,a.speed*dt));
+ if(contact.other){
+   const roof=titanAttach({p:contact.q,yaw:Math.atan2(contact.f[0],contact.f[2])},floor,contact.other,true);
+   if(roof){roof.B=c.B;roof.f=contact.f;a.climbPath=c=roof;}
+ }else Object.assign(c,contact);
  let away=c.street&&dot(sub(c.q,c.center),c.street)+(c.inside?1:-1)*c.radius(c.street);
  if(c.lower&&c.street&&(away>5.65||Math.abs(dot(sub(c.q,c.center),cross(c.n,c.street)))>c.radius(cross(c.n,c.street)))){
    const lower=c.lower;
@@ -9572,7 +9602,7 @@ function walkTitan(a,dt,floor){
      if(hit.street)hit.q[1]=floor(hit.q[0],hit.q[2]);
      else if(!c.inside){
        const face=segBuilding(madv(hit.q,hit.n,2),madv(hit.q,hit.n,-2));
-       if(face?.b===c.b)hit.q=madv(hit.q,hit.n,2-4*face.t);
+       if(face?.b===(hit.other||c.b))hit.q=madv(hit.q,hit.n,2-4*face.t);
      }
      const foot=madv(hit.q,hit.n,.3);foot.normal=hit.n;return foot;
    }
@@ -16005,7 +16035,7 @@ function cameraStep(dt){
  }else{if(a.wallYaw!==undefined)a.orbitYaw=angle(a.wallYaw+a.wallPan);a.wallYaw=a.wallPitch=undefined;a.wallPan=a.wallTilt=0;}
  let d=desiredCamera(view);if(!a.climbPath)chaseLoad(d,a,dt);
  if(TANK&&VEH().id==='titan'&&a.wallView!==!!a.climbPath){
-   if(a.wallView!==undefined&&!transition)transition={from:cam,start:clock,duration:.48};
+   if(a.wallView!==undefined&&!transition&&cam.off?.every(Number.isFinite))transition={from:cam,start:clock,duration:.48};
    a.wallView=!!a.climbPath;
  }
  if(transition){const elapsed=(clock-transition.start)/(transition.duration??1.02),x=sat(elapsed),t=x*x*x*(10+x*(6*x-15)),old=transition.from;
@@ -16300,7 +16330,7 @@ function simulateTank(dt){
    // Only follow the aim with the hull beyond the casemate stops.
    const rate=(.65+.46*a.boost)*(1-.32*a.kneel);
    const delta=angle((a.lookYaw??a.yaw)-a.yaw);
-   const follow=delta-clamp(delta,-TITAN_ARC,TITAN_ARC);
+   const follow=a.climbPath?.n[1]===0?0:delta-clamp(delta,-TITAN_ARC,TITAN_ARC);
    const turn=steerHull?steerHull*rate:clamp(follow*2.7,-rate,rate);
    a.turn=mobile?approach(a.turn,turn+pull,4+4*a.boost,dt):0;
    if(a.leap){
@@ -16353,18 +16383,21 @@ function simulateTank(dt){
      if(j.age>=0){
        j.press=a.braced?.22:.52;a.braced=false;a.gait=null;
        if(j.normal)launchWall(a,j,hAt);
+       else if(a.climbPath&&!a.climbPath.street&&a.climbPath.n[1]>.99)launchRoof(a,j);
        mechanism('up',a.p);
      }
    }else{
      const t=sat(j.age/j.duration);
-     if(j.launch)wallFlight(a,j,t);
+     let landed=t===1;
+     if(j.free)landed=roofFlight(a,j,dt,hAt);
+     else if(j.launch)wallFlight(a,j,t);
      else{
        let lift=4*j.height*t*(1-t)-j.press*(1-smooth(0,.15,t));
        const hit=segBuilding(a.p,madv(a.p,up,lift+1),.3);
        if(hit)lift=Math.min(lift,Math.max(0,hit.t*(lift+1)-1));
        a.p=madv(a.p,up,lift);
      }
-     if(t===1||!raid.hp){
+     if(landed||!raid.hp){
        a.leap=null;a.speed=j.resume;a.gait=null;a.impact=.52;
        if(j.roof)a.climbPath=j.roof;
        mechanism('down',a.p);mechanism('spring',a.p);mechanism('plate',a.p);
@@ -16406,6 +16439,21 @@ function gunDrive(){return GUN_DRIVES[VEH().id]||GUN_DRIVES.warden;}
 const aimLocked=()=>document.pointerLockElement===world;
 function wantAimLock(){return !report.open&&TANK&&engaged&&ready&&view!==0&&!!raid.hp;}
 function syncAimLock(){if(aimLocked()&&!wantAimLock())document.exitPointerLock?.();}
+// Express the desired direction as an angular offset from the wall normal.
+// Project screen motion into that plane before converting back to the hull axes.
+function titanWallAim(a,dx,dy){
+ const c=a.climbPath;
+ if(!c||c.street||Math.abs(c.n[1])>.5||view!==1)return false;
+ const B=c.B,rel=angle((a.lookYaw??a.turret)-a.yaw),radius=Math.PI/2-(a.lookPitch??a.elev);
+ const right=unit(madv(cam.r,B.u,-dot(cam.r,B.u)));
+ const vertical=cross(right,B.u),up=mul(vertical,dot(vertical,cam.u)<0?-1:1);
+ const delta=add(mul(right,dx),mul(up,dy));
+ const x=Math.sin(rel)*radius+dot(delta,B.r),z=Math.cos(rel)*radius+dot(delta,B.f);
+ const d=Math.hypot(x,z);
+ if(d>.0001)a.lookYaw=angle(a.yaw+Math.atan2(x,z));
+ a.lookPitch=clamp(Math.PI/2-d,gunDrive().lo,Math.PI/2);
+ return true;
+}
 function titanOrbit(a,dx,dy){
  if(!a.climbPath){a.orbitYaw=angle((a.orbitYaw??a.yaw)+dx);return;}
  const wall=a.climbPath.street||Math.abs(a.climbPath.n[1])<.5;
@@ -16414,7 +16462,10 @@ function titanOrbit(a,dx,dy){
 }
 document.addEventListener('mousemove',e=>{if(!aimLocked()||!TANK)return;const a=aircraft,k=view===2?(sightZoom?.0006:.0016):.0026;
  if(a.lookYaw===undefined){a.lookYaw=a.turret;a.lookPitch=VEH().id==='titan'?a.elev:a.aimPitch||0;}
- if(VEH().id==='titan'&&view===1)titanOrbit(a,e.movementX*k,-e.movementY*k);
+ if(VEH().id==='titan'&&view===1){
+   titanOrbit(a,e.movementX*k,-e.movementY*k);
+   if(titanWallAim(a,e.movementX*k,-e.movementY*k))return;
+ }
  a.lookYaw=angle(a.lookYaw+e.movementX*k);a.lookPitch=clamp(a.lookPitch-e.movementY*k,-.5,VEH().id==='titan'?Math.PI/2:1.55);});
 // Turret: from above the mouse points it; otherwise the mouse lays a look line (locked pointer, or the cursor as a stick) and the gun chases it.
 function aimTurret(dt){
@@ -16441,7 +16492,7 @@ function aimTurret(dt){
    if(a.lookYaw===undefined){a.lookYaw=a.turret;a.lookPitch=VEH().id==='titan'?a.elev:a.aimPitch||0;}
    if(!aimLocked()){
      if(view===2){a.lookYaw=angle(a.lookYaw+response(steering.x)*.95*k*dt);a.lookPitch-=response(steering.y)*.32*k*dt;}
-     else{a.lookYaw=angle(a.lookYaw+response(steering.x)*1.55*dt);a.lookPitch=approach(a.lookPitch,.05-steering.y*(flak?1.6:walker?1.65:.36),4,dt);}
+     else if(!walker||!titanWallAim(a,response(steering.x)*1.55*dt,-response(steering.y)*1.55*dt)){a.lookYaw=angle(a.lookYaw+response(steering.x)*1.55*dt);a.lookPitch=approach(a.lookPitch,.05-steering.y*(flak?1.6:walker?1.65:.36),4,dt);}
    }
    a.lookYaw=angle(a.lookYaw+traverse*1.1*dt);
    a.lookPitch=clamp(a.lookPitch,-.5,walker?D.hi:1.55);
@@ -16449,10 +16500,11 @@ function aimTurret(dt){
    const want=clamp(walker?a.lookPitch:a.elev+a.lookPitch-(a.aimPitch||0),D.lo,D.hi),es=D.elev*tf*dt;a.elev=clamp(a.elev+clamp(want-a.elev,-es,es),D.lo,D.hi);
  }
  if(walker){
-   if(a.climbPath)a.lookYaw=angle(a.yaw+clamp(angle(a.lookYaw-a.yaw),-TITAN_ARC,TITAN_ARC));
+   const arc=a.climbPath?.n[1]===0?Math.PI:TITAN_ARC;
+   if(a.climbPath)a.lookYaw=angle(a.yaw+clamp(angle(a.lookYaw-a.yaw),-arc,arc));
    const step=gunDrive().trav*tf*dt;
    const yaw=angle(a.turret+clamp(angle(a.lookYaw-a.turret),-step,step));
-   a.turret=angle(a.yaw+clamp(angle(yaw-a.yaw),-TITAN_ARC,TITAN_ARC));
+   a.turret=angle(a.yaw+clamp(angle(yaw-a.yaw),-arc,arc));
  }
  a.recoil=approach(a.recoil,0,5,dt);
  tankFrames();
@@ -16768,6 +16820,32 @@ function titanCrouch(){
  notifyCombat(a.braced?'CROUCHING':'STANDING UP');
 }
 // A wall jump leaves the climbing solver. Keep a world-space heading throughout the flight.
+// Leave the roof at takeoff. Only a descending contact may reattach the walker.
+function launchRoof(a,j){
+ const c=a.climbPath,yaw=Math.atan2(c.f[0],c.f[2]),delta=yaw-a.yaw;
+ j.launch={start:a.p.slice(),f:c.f,yaw};j.free=true;j.pose=c.B;
+ j.g=8*j.height/(j.duration*j.duration);j.vy=4*j.height/j.duration;
+ j.position=a.p.slice();j.source=c.b;
+ a.climbPath=null;a.gait=a.struts=null;a.yaw=yaw;a.pitch=a.bank=0;
+ a.lookYaw=angle((a.lookYaw??a.turret)+delta);a.turret=angle(a.turret+delta);
+}
+function roofFlight(a,j,dt,floor){
+ const from=j.position,to=madv(from,j.launch.f,j.speed*dt);
+ to[1]+=dt*(j.vy-.5*j.g*dt);j.vy-=j.g*dt;
+ const obstacle=segBuilding(from,to,1);
+ if(obstacle&&obstacle.b!==j.source&&obstacle.b.p[1]+bHeight(obstacle.b)>from[1]-1){
+   to[0]=from[0];to[2]=from[2];j.speed=0;
+ }
+ j.position=to;a.p=to;a.odometer+=j.speed*dt;
+ j.pose=blendBasis(j.pose,basis(j.launch.yaw,0,0),1-Math.exp(-12*dt));
+ if(j.vy>0)return false;
+ const groundY=floor(to[0],to[2]),b=roofBelow(to,from[1]+.05);
+ const support=b?Math.max(groundY,b.p[1]+bHeight(b)):groundY;
+ if(to[1]>support+2.45)return false;
+ to[1]=support+2.45;
+ if(b&&support>groundY)j.roof=titanAttach(a,floor,b,true);
+ return true;
+}
 function launchWall(a,j,floor){
  const n=j.normal,c=a.climbPath,start=a.p.slice(),yaw=Math.atan2(n[0],n[2]);
  const range=j.duration*j.speed;
@@ -17803,7 +17881,10 @@ function combatOverlay(){
      ring(g,x,y,6,'#2c2932',20);ring(g,x,y,5,c,20);rect(g,x,y,1,1,c);line(g,x-11,y,x-8,y,c);line(g,x+8,y,x+11,y,c);line(g,x,y+8,x,y+11,c);
      txt(g,String(Math.round(aircraft.aimRange)).padStart(4,'0'),x,y+14,c,'center');}}
  // Where the mouse wants the gun: a small open square the reticle above chases at the turret's speed.
- if(TANK&&view!==0&&cam.panel<.5&&aircraft.lookYaw!==undefined){const a=aircraft,cp=Math.cos(a.lookPitch),rp=projectDir([Math.sin(a.lookYaw)*cp,Math.sin(a.lookPitch),Math.cos(a.lookYaw)*cp]);
+ if(TANK&&view!==0&&cam.panel<.5&&aircraft.lookYaw!==undefined){const a=aircraft,cp=Math.cos(a.lookPitch);
+   const dir=a.climbPath?armorFrames(a.p,body,a.yaw,a.lookYaw,a.lookPitch).gB.f:[Math.sin(a.lookYaw)*cp,Math.sin(a.lookPitch),Math.cos(a.lookYaw)*cp];
+   // A wall-facing camera can see the vehicle while looking against the requested direction.
+   const rp=projectDir(a.climbPath&&view===1?sub(madv(turretPivot,dir,9),cam.p):dir);
    if(rp){const [x,y]=rp.map(Math.round);for(const [dx,dy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){line(g,x+dx*3,y+dy*3,x+dx*3,y+dy*1,'#f4ead2');line(g,x+dx*3,y+dy*3,x+dx*1,y+dy*3,'#f4ead2');}}}
  rect(g,pad,9,80,24,'#252734');rect(g,pad,9,2,24,active.length?'#e29075':'#a6bfa0');
  const text=active.length?'HOSTILES '+String(active.length).padStart(2,'0'):'SECTOR CLEAR';
